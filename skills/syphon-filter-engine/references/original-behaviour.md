@@ -1,0 +1,19 @@
+# Looks like a port bug, but the original does it
+
+Each of these was reported as a bug during the SF3 port and turned out to be the PS1 game's own behaviour. Check a
+report against Classic (all enhancements off), 60 fps off, 4:3 and the Beetle PSX reference before you spend time
+on it. If the original does it, record it and leave it unless the user asks for an enhancement.
+
+| Report | What the game does | Enhancement possible? |
+|---|---|---|
+| Corridor camera pumps in and out when turning | The game's own follow camera, wall-driven (distance 351 -> 111 -> 351 every ~1.8 s in the Senate corridor). | A Steady option that holds the pulled-in distance. Removing the springs made it worse. |
+| Night-vision / infrared fade steps unevenly | The game fades in uneven 20 Hz steps. | Smooth fades in 60 fps in-betweens (option). |
+| Pistol sinks into the thigh and pops | Coarse OT depth buckets: gun and thigh share buckets, order is luck. | A depth test for characters and held objects only. |
+| ATF agent's hat cuts through the face | The face is nearer the camera than the cap brim in the model. | Left as is. |
+| Far ground shimmers (convoy, South Africa) | No mipmaps on the PS1. | Mipmaps and anisotropic filtering made SF3 worse (blockier far floors, more flicker); only supersampling cut shimmer, at a high cost. |
+| Hotel painting warps as you move | The game subdivides it on screen with in-between texture points. | Left as is (the user's call in SF3). |
+| Painting ledge bends, frame edge tears with the camera at the wall | Near subdivision from clamped points. | Left as is. |
+| Missing subtitles in some cutscenes | Same on Beetle. | No. |
+| Lian fades out when the camera is close | The game's own camera fade. | No. |
+| Texture of the painting scene breaks for 1-2 game frames | Seen in every build including 4:3 Classic. | Not investigated. |
+| Blue lines on the SF2 title screen | Open question: not yet compared with Beetle. | Check first. |

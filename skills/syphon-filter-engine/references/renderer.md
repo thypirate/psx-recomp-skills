@@ -1,0 +1,94 @@
+# Renderer: how the engine draws a frame
+
+Addresses are SF3 USA examples. Find the same code in another game with `scripts/find_sites.py`, then confirm.
+
+## Frame structure
+
+- One game frame = 3 vblanks (20 fps). The end-of-frame function waits on `VSync(-1)` until a vblank count is
+  reached ([enhancement-sites.md](enhancement-sites.md#frame-pacing)), then the game builds the next frame.
+- The game submits **6 ordering tables** per frame into the back buffer (a library DMA start call, `a0` = list
+  head). The picture is shown 3 vblanks later. Double buffers at y 0 and 240; main draw offset y 120 / 360.
+- **Draw offset is centred: (192,120).** Primitives use coordinates around 0, so a full-screen quad spans about
+  -192..192 x -120..120. Fades, cutscene letterbox bars and the glare tile are such quads.
+- **Primitive buffer**: one work pointer (`world_fog_primbuf_copy` prints its address), per-buffer bases, a per-level size (SF3 Mine
+  111,952 bytes, Rainforest 99,880, Dublin 107,672). Characters are drawn with **no overflow check**. Anything that
+  makes frames heavier (full models, extra geometry) needs a guard on measured use.
+
+## Packed projected vertex
+
+The world renderer stores each projected corner as one word:
+`x & 0x7FF | (y & 0x7FF) << 11 | (SZ >> 3) << 22`. Before NCLIP it rebuilds the SXY registers from that word
+(`mtc2 t4,gte12/13/14`). Depth has 10 bits: it **wraps past SZ 8191** (no clamp), and the OT index is bounded by
+that field. PGXP must follow exact positions through the `andi 0x7FF` / shift / or arithmetic, or "smooth"
+geometry covers almost nothing (SF3: 6.8% of triangles before, 95.5% after teaching PGXP these fields).
+
+SF2 does not pack (observed in its EXE): it stores SXY with `swc2` into 12-byte vertex records and loads them with
+`lwc2` before NCLIP, and its off-screen test reads a bound from the scratchpad instead of a constant
+([signatures.md](signatures.md#results-on-syphon-filter-2-usa-scus_94451)). SF1 is unchecked.
+
+## World renderer (rooms, scenery)
+
+`world_renderer_entry`, one function, the hottest in the game.
+
+1. Per cell: corner depth `SZ < far limit` (far limit = a global x 1.375) and on screen, else the cell is skipped.
+2. Vertex arrays are transformed 3 at a time with RTPT (0x18 bytes per 3 vertices, world coordinates, render y).
+   RTPT triples are **not** triangles.
+3. After the RTPT loop each vertex is packed (format above) and gets an **off-screen flag** from
+   `|SX| - 200 > 0` (`addiu a3,zero,0xc8` + test). This is the main widescreen bias site.
+4. Polygons are assembled later from indices into the packed cache, SXY rebuilt per triangle, NCLIP back-face
+   test, a size test, then linked into the OT. An OT overflow test (`slti 0x1001`) drops polygons past the end.
+5. Fully fogged polygons are dropped; the fog word sets where that happens.
+6. Big polygons near the camera are queued for a **deferred, recursive subdivision pass**: quads (2x2)
+   and triangles (`subdiv_entry`, two hits). New corners go at screen-space midpoints (with a 1-pixel
+   nudge), and the pass recurses into its own sub-packets. The game re-subdivides every frame, so sub-pieces have
+   no stable identity; the source packet is dropped (`sb zero,3(a0)`).
+7. A world-polygon hook point exists after transform and before culling (`world_poly_hook`, a `beqz t3`): every
+   world polygon passes it. Used to collect walls near the camera for camera collision.
+
+## Character renderers
+
+- One dispatcher draws every character (`character_dispatch`, `a0` = model, `a3` = entity). Bit 0 of the model's
+  word 0 picks the **Gouraud twin** (`char_gouraud_entry`) or the **flat** renderer (`char_flat_entry`). The twins have the
+  same structure; every hook needs both.
+- Per body part: `lwc2 VXY0-2` from the part's vertex list, RTPT, then SXY of each vertex stored into a **shared
+  transformed-vertex buffer in the scratchpad** (`0x1F800000 + offset`); the Gouraud twin interleaves SXY and
+  depth. A polygon loop then loads SXY0-2 from that buffer by offsets from the polygon record, runs NCLIP and
+  writes the packet.
+- Characters are rigid parts (15 per character in SF3: head, face plate, torso, limbs ...). On the PS1 their
+  edges meet because all corners round to the same pixels; with exact positions they miss by a fraction (face
+  slivers). The real cause of the slivers in SF3 was NCLIP on whole pixels skipping very thin triangles; run the
+  back-face test on exact positions.
+- Small-triangle keep test: a triangle is kept only if `|SX| < 0xC3` (195), after an area test (`MAC0 < 0x41`).
+  In both twins. A widescreen site.
+- **Shared face texture slot**: before drawing a character the game copies its face texture into one VRAM slot
+  (SF3 x 896, y 0). Anything that draws later from VRAM (60 fps in-betweens) must use its own copy per face.
+- Far characters swap to a simpler model by depth (type record: full model at +0x20, simple at +0x24); the swap
+  is off while aiming. See [enhancement-sites.md](enhancement-sites.md#draw-distance-fog-and-level-of-detail).
+
+## Object renderer (props, held items)
+
+- A second renderer (`object_renderer_entry`) draws objects and translucent effect polygons. Three copies of a
+  section/object **origin test** (half-widths 200, 240, 205 passed by callers) decide whether an object is
+  drawn.
+- **Held guns** are drawn by the object renderer after all characters, into the owner's OT entry (object `+0x18`
+  = owner). Their order against the owner's thigh is bucket luck (the "pistol in the leg").
+
+## Effects and 2D
+
+- **Fades**: one full-screen flat, untextured, semi-transparent quad (subtractive) whose grey steps once per game
+  frame, in uneven steps. Night vision / infrared switching on and cutscene fades use it. Steps are
+  uneven in the original.
+- **Night vision / thermal trail**: the character renderer's flat path builds the silhouette, and the game
+  re-sends the packets of the last few frames as trail layers (newest green/cyan, older blue). Layers are past
+  frames, not copies of one silhouette.
+- **Glare**: a full-screen additive TILE (semi-transparency mode 1) whose colour grows near lamps but
+  stays very faint. In 15-bit colour, 7/255 rounds to 0, so faint glare adds nothing on the PS1; keep 5-bit rounding
+  in anything that redraws it.
+- **Fire/particles**: libgs `GsSortSprite` rotated sprites (become quads), static 32x32 texture, additive; each
+  particle record has a life counter (SF3 `+0x26`).
+- **Aiming reticle**: drawn as layers, the current one plus fading copies of the last few frames.
+- **Cutscene letterbox**: two opaque black quads (SF3 -192..192 x -120..-70 and 70..120).
+- **HUD text** (ammo, ARMOR, countdown clock) is glowing see-through sprites, drawn in a fixed font (clock glyphs
+  5x8, 7 pixels apart). Post-processing masks that treat "semi-transparent" as 3D will touch the HUD.
+- **Movies**: 24-bit 512x240 MDEC frames (picture letterboxed to 160 lines) for cutscenes; the title background
+  is 15-bit MDEC uploaded in 20 strips of 16x240, with the menu drawn on top.

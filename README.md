@@ -6,6 +6,7 @@ Agent skills for recompiling PlayStation 1 games into native PC ports with
 | Skill | What it covers |
 |---|---|
 | [`ps1-recomp`](skills/ps1-recomp/SKILL.md) | Disc to playable build (probe, overlays, generate/rebuild, smoke test, coverage, differential testing against Beetle PSX, packaging), finding hook sites for enhancements (widescreen, PGXP, 60 fps in-between frames, camera collision, draw distance, filters, loading, input/latency), a bug-triage loop with a human playtester, and working with several agents. |
+| [`syphon-filter-engine`](skills/syphon-filter-engine/SKILL.md) | The engine shared by Syphon Filter 1, 2 and 3: boot flow, game-state word, overlay slots and FOG level packs, the lazy object linker, self-modifying renderer code, the renderers and their packed vertex format, the hook sites for each enhancement, and the game's own quirks that look like port bugs. Instruction-template signatures (no game bytes) and `find_sites.py` locate the sites in any of the three games. Use it on top of `ps1-recomp`. |
 
 The skills follow the open [Agent Skills](https://agentskills.io/specification) format: a folder with a `SKILL.md`
 (YAML frontmatter + instructions), `references/` loaded on demand and `scripts/`. They contain no game data: you need
@@ -19,7 +20,7 @@ Get the files:
 git clone https://github.com/thypirate/psx-recomp-skills
 ```
 
-Then copy or symlink `skills/ps1-recomp` into the folder your agent reads skills from. Locations checked against
+Then copy or symlink `skills/ps1-recomp` (and `skills/syphon-filter-engine` for a Syphon Filter port) into the folder your agent reads skills from. Locations checked against
 each tool's documentation in December 2026:
 
 | Agent | Personal (all projects) | Per project | Notes |
@@ -45,6 +46,7 @@ numpy and Pillow. Run each with `--help`.
 python -m venv .venv
 .venv/bin/pip install "git+https://github.com/agentskills/agentskills#subdirectory=skills-ref"   # Windows: .venv\Scripts\pip
 .venv/bin/skills-ref validate skills/ps1-recomp
+.venv/bin/skills-ref validate skills/syphon-filter-engine
 ```
 
 ## Licence
