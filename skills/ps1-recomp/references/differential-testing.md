@@ -46,7 +46,7 @@ earlier, all from the CD drive model). So:
 - Use the game EXE's entry PC (from its header) as the anchor on both sides (a cycle/PC watch, `cyc_watch*`), and
   count every later frame relative to it. Within the game phase the two ran within about 2% on that port.
 - A frame-anchored input schedule (a file of `frame mask duration` lines read by both backends) makes routes
-  repeatable. Upstream may not have one; a fork of the framework added it (`PSX_INPUT_SCHEDULE` there). If yours
+  repeatable. Upstream may not have one; the fork https://github.com/thypirate/psxrecomp (branch `feat/input-schedule`) added it as `PSX_INPUT_SCHEDULE`. If yours
   lacks it, build it as a framework feature rather than polling `set_input` from a script.
 - Expect remaining offsets from menus that accept input only after a movie or a timer: a press can land on a frame
   one side ignores. Schedule presses after the input window opens, or repeat them.
