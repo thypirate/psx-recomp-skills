@@ -35,7 +35,8 @@ docs if a skill does not show up.
 ## Scripts
 
 `skills/ps1-recomp/scripts/` holds small, game-independent tools (disc extraction, EXE/overlay to ELF, boot smoke
-test, one-frame flash detector, version from commit subjects, release audit). Python 3; `flash_detect.py` needs
+test, a small MIPS cross-reference and overlay-base scorer, one-frame flash detector, version from commit
+subjects, release audit). Python 3; `flash_detect.py` needs
 numpy and Pillow. Run each with `--help`.
 
 ## Validate

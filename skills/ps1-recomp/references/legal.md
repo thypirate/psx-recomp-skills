@@ -13,6 +13,10 @@ This is practical guidance, not legal advice. When in doubt, ask the user and le
 - Runtime dumps (RAM, VRAM, traces), savestates, memory cards and replays: they contain game data.
 - Local notes that quote any of the above.
 
+The framework's own project scaffold commits `generated/` (its bundled-release model, so CI can build without the
+disc). That is a choice for the user to make knowingly, not a default to inherit: ask, and if they keep generated
+code local, add `/generated/` to `.gitignore` before the first `generate`.
+
 Keep these in gitignored folders from the first commit. If something slips into history, stop and tell the user: a
 history rewrite (and asking any host to purge caches) is their call.
 

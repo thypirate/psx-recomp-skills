@@ -12,6 +12,9 @@ machine except compiled into the executable). CI cannot build it, because it nev
 was published. Players bring their own disc (and a BIOS, or use a bundled open-source BIOS if the framework ships
 one and the game boots with it).
 
+The framework's scaffold offers the other model: commit `generated/` and let CI build releases from it. Which one
+the project uses is the user's call (see legal.md); this file assumes generated code stays local.
+
 ## Versions from commit subjects
 
 Use `scripts/version.sh` (SemVer from `feat:` / `fix:` / `chore:` subjects after the newest `vX.Y.Z` tag; `feat!:` or a

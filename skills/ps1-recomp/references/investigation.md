@@ -33,12 +33,23 @@ later session hours.
 If a source cannot be reached (a dead link, a tool that will not start), it is not evidence. Leave the claim out
 and say why, rather than copying a number from a secondary summary.
 
+No Beetle on this machine? Then "does the original do this?" is open. Ask the user to check on their console or
+emulator, log the item as open, and do not fix it blind.
+
+Native and interpreted execution of the same code should be frame-identical. If a change that only moves code
+between them (an overlay floor, a declared overlay) shifts when things happen in the game, that is a framework
+finding to log and check, not game behaviour.
+
 ## Tools
 
 - A disassembler/decompiler with MIPS R3000 support (Ghidra works). Many tools have no raw-binary MIPS loader;
   wrap code with `scripts/psxexe_to_elf.py` so addresses in the tool equal PS1 RAM addresses. For a headerless
   overlay use `--raw --load ADDR`; to see boot code and overlay code together, build a per-phase RAM image with
   `--overlay FILE@ADDR` (it refuses to overwrite non-zero bytes, so a wrong address cannot silently clobber code).
+- No disassembler installed (some toolchains' `objdump` has no MIPS target)? `scripts/mips_xref.py` disassembles a
+  range, finds the `lui`/`addiu` pairs and `jal`s that build an address, lists call targets and scores overlay load
+  bases. A Python MIPS library in a virtual environment (capstone, for example) is the next step up; the framework
+  also has a minimal decoder under `tools/`.
 - File offset in a PS-X EXE: `offset = addr - text_load_address + 0x800` (the header is 0x800 bytes).
 - The runtime's debug server (see `docs/TCP_COMMANDS.md`): `read_ram` / `write_ram`, write traces (`wtrace_*`:
   who wrote this address, with PC and frame), function traces (`fntrace_*`), cycle anchors (`cyc_watch*`),

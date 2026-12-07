@@ -7,17 +7,41 @@ the authority for commands; `docs/config_schema.md` for `game.toml`; `docs/BUILD
 ## 1. Scaffold
 
 - Create the game repo with the framework's New Project Layout scaffold
-  (`psxrecomp/tools/new_project_layout/setup_project.sh`): game code and config at the root, `psxrecomp/` as a
-  submodule. If the newest framework commit fails to configure or build, pin the submodule to the last commit that
-  does and record why; report the upstream breakage where the user allows.
+  (`psxrecomp/tools/new_project_layout/setup_project.sh`, or `setup_project.ps1` on Windows): game code and config
+  at the root, `psxrecomp/` as a submodule. If the newest framework commit fails to configure or build, pin the
+  submodule to the last commit that does and record why; report the upstream breakage where the user allows.
+- Read the script's flags before running it (they change; the set below worked at the time of writing). With the
+  answers from SKILL.md step 2, run it non-interactively:
+
+  ```sh
+  sh psxrecomp/tools/new_project_layout/setup_project.sh --yes --name "<Game Title>" --github-repo <folder> \
+     --players 1 --no-recomp-ui --no-wizard --no-netplay --no-ci --no-fetch-boxart \
+     --no-generate --no-build --no-github --disc "<path to the .cue>" --stage-disc
+  ```
+
+  - The target folder must not exist yet (create the running log afterwards). Its name comes from `--github-repo`,
+    not `--name`.
+  - `--stage-disc` copies the cue/bin into `disc/`; without it `game.toml` records the dump's absolute path, which
+    is machine-specific.
+  - The script calls `python3`. Check `python3 --version` prints a version first: on Windows either `python` or
+    `python3` can be the Microsoft Store stub depending on the toolchain; put a one-line shim on `PATH` if needed.
+  - Framework from a local clone (a fork checkout, or no network): run it with
+    `git -c url.<local path>.insteadOf=<remote URL>` so the submodule records the remote URL but clones locally.
+  - The scaffold makes the first commit itself (with a placeholder author) and already runs the disc probe:
+    `game.toml`, `catalog_identity.json`, `disc_probe.json`, `seeds/` and the boot EXE in `disc/` exist afterwards.
 - Put the disc dump in `disc/` and the BIOS in `bios/` (both gitignored). On Windows, symlinks need admin or
   Developer Mode, so copies are simpler. Committed files use repo-relative paths only.
 - Check `.gitignore` before the first commit: disc and BIOS folders, `*.bin`, `*.cue`, `SCPH*`, `analysis/`,
-  `generated/`, evidence folders, build trees, release zips, scratch notes.
+  evidence folders, build trees, release zips, scratch notes, savestates and replays.
+- **`generated/`**: the framework's scaffold does not ignore it and prints a `git add generated` hint, because its
+  bundled-release model commits the recompiled code so CI can build from it. This skill's default is the opposite
+  (generated code is derived from the disc; see [legal.md](legal.md)). Ask the user which model they want; for the
+  local model add `/generated/` to `.gitignore` before the first `generate` and ignore the hint.
 
 ## 2. Probe and identity
 
-- `psxrecomp/tools/new_project_layout/probe_disc.py <cue> --write-game-toml game.toml --write-catalog ...
+- The scaffold already ran the probe. To re-run it (after changing the disc path, say):
+  `psxrecomp/tools/new_project_layout/probe_disc.py <cue> --write-game-toml game.toml --write-catalog ...
   --write-seeds seeds/...` fills the identity (serial, disc hashes, boot EXE), a catalog entry and first-pass seeds
   (the boot EXE's direct-JAL targets plus the entry). See its `--help`.
 - Record the baseline in the log as a table: disc file(s), size, track mode, SHA-1/MD5/CRC, serial, `SYSTEM.CNF`
@@ -26,17 +50,23 @@ the authority for commands; `docs/config_schema.md` for `game.toml`; `docs/BUILD
 - Extract the filesystem for analysis: `python -I scripts/extract_disc.py <image.bin> analysis/extracted`. Files with
   Form 2 sectors (XA audio, STR video) are written raw. Treat the disc as untrusted input (`-I`, output away from
   scripts).
-- Make an analysis ELF of the boot EXE: `python -I scripts/psxexe_to_elf.py <BOOT_EXE> build/boot.elf`.
+- Make an analysis ELF of the boot EXE: `python -I scripts/psxexe_to_elf.py <BOOT_EXE> build/boot.elf`. With no
+  disassembler on the machine, `scripts/mips_xref.py` covers the first questions (see investigation.md, "Tools").
 - Identify the SDK startup stub at the EXE entry (zeroes BSS, sets `$gp` and the stack, calls the BIOS heap init,
-  jumps to `main`). Its BSS end and heap base usually tell you where the overlay arena starts.
+  jumps to `main`). Its BSS end and heap base usually tell you where the overlay arena starts. If that arena lies
+  inside the EXE's text range, read overlays.md "Arena inside the boot EXE text" before the first smoke test.
 - If the game exists in other editions (a later re-release, an emulator package for a newer console), it is rarely
   a better base: those packages are usually encrypted (DRM; out of scope) and contain the same PS1 disc image.
 
 ## 3. Emitters, generate, rebuild
 
-- Build the emitters (`psxrecomp/tools/ci/build_emitters.sh`, optionally `--build-dir`), then:
-  - `python psxrecomp/psxrecomp_cli.py generate --config game.toml --project-root . --disc <cue>`
-  - `python psxrecomp/psxrecomp_cli.py rebuild --config game.toml --project-root . --build-dir <dir> --no-pgo`
+- `python psxrecomp/psxrecomp_cli.py generate --config game.toml --project-root . --disc <cue> --bios <bios>`
+- `python psxrecomp/psxrecomp_cli.py rebuild --config game.toml --project-root . --build-dir <dir> --no-pgo`
+- `generate` builds the emitters itself when they are missing or unstamped; run `psxrecomp/tools/ci/build_emitters.sh`
+  only to debug an emitter build.
+- `--bios <dump>` makes `generate` produce the retail BIOS backend from the user's BIOS (the framework commits only
+  the open-source BIOS backend). Without it the build links that one only, and "full LLE boot with the user's BIOS"
+  in section 4 is not what you think it is. See the framework's `docs/BIOS_SELECTION.md`.
 - Use `rebuild`, not a bare `cmake --build`: it stages the overlay toolchain, without which every overlay gap stays
   interpreted. If `rebuild` cannot find what it stages, export the emitter paths (`PSXRECOMP_GAME`,
   `PSXRECOMP_BIOS`) and the BIOS ROM path its overlay pass reads (`PSXRECOMP_BIOS_ROM` at the time of writing).
@@ -44,35 +74,56 @@ the authority for commands; `docs/config_schema.md` for `game.toml`; `docs/BUILD
   ones copied from another OS) or export the emitter paths explicitly.
 - Editing `game.toml` does not always re-stage it: rerun `cmake <builddir>` (configure) after editing it, or the
   build keeps the old copy.
-- `generated/` is large (hundreds of MB) and derived from the disc: gitignored, regenerated locally, never edited.
+- `generated/` is large (hundreds of MB; one game: about 9,000 functions, 430 MB, under a minute) and derived from
+  the disc: regenerated locally, never edited. Whole-image discovery sweeps data as code too, so reserved-opcode
+  warnings by the hundred are normal (a reachable-only discovery mode is the opt-in alternative).
+- Configure warnings about a stale committed open-source BIOS backend are a framework pin issue, not yours; the
+  retail backend from `generate --bios` is fresh. The first configure may download dependencies that are not
+  vendored, so a fresh machine needs network once.
 - Generate output should be reproducible across hosts; when it is not byte-identical, find out which files differ
   and why (on one port only the overlay shards that record the compiler path differed).
 - A fresh build may compile the BIOS backend on its first start. Warm it up once before timing a smoke test.
 
 ## 4. Boot smoke test
 
-`scripts/smoke_boot.py --exe <runtime> --disc <cue> --bios <bios> --watch state=0xADDR:4 --expect state=VALUE`.
-It runs headless and muted with the debug server on, samples the frame counter and the watched words, takes
-screenshots, quits over TCP and reads the runtime's run report. PASS = stayed up, frames advanced, clean quit, the
-expected value seen.
+`scripts/smoke_boot.py --exe <runtime> --disc <cue> --bios <bios> --watch state=0xADDR:4 --expect state=VALUE
+--every-frames 600 --until-frame N [--press FRAME:BUTTONS ...]`. It runs headless and muted with the debug server
+on, samples the frame counter and the watched words, takes screenshots, quits over TCP and reads the runtime's run
+report. PASS = stayed up, frames advanced, clean quit, the expected value held for consecutive samples.
 
+- Headless runs are not paced to real time (one build ran 60-100 game frames per wall second), so schedule by
+  frame, not seconds. Long intro movies (several minutes on some games) need a Start press or a long run.
 - You need one "game state" word to watch: find the main loop's state variable statically (a `switch` on a global
   in `main`), then confirm it by watching it change across title, menu and gameplay (an O finding).
+- When `main` has no clean switch: snapshot RAM (`read_ram`) at least three times in state A and three times in
+  state B, keep words equal within each state and different across, prefer ones in BSS, then confirm over a whole
+  second run: the word must hold one value for the entire state and never take it elsewhere. A word that passes
+  one sighting may be a double-buffer pointer; screenshots, not the word, prove the screen until it is confirmed.
 - Run both BIOS paths: HLE (fast, skips the boot logo) and full LLE (the real shell; slower; the correctness
   oracle). Something that only breaks under LLE is usually a framework rule that assumes the game owns RAM from
   power-on (example: a lowered overlay-region floor classed the RAM-resident BIOS shell at `0x80030000` as game
   overlay code and crashed the cold LLE boot; the fix applies the floor at game entry instead).
-- Runtime facts that trip people up (check your version): Release builds open the debug server only with
-  `PSX_DEBUG_SERVER=1`; it takes one JSON command per connection; native listens on 4370 and Beetle on 4380 by
-  default; there may be no `--help` and an unknown flag may just launch the game. `screenshot` / `screenshot_file`
-  capture native VRAM and cannot show PGXP or upscaling; use the hi-res capture commands for that.
+- Runtime facts that trip people up (check your version):
+  - Release builds open the debug server only with `PSX_DEBUG_SERVER=1`; it takes one JSON command per connection;
+    native listens on 4370 and Beetle on 4380 by default; there may be no `--help` and an unknown flag may just
+    launch the game.
+  - `ping` may be answered by an I/O thread without a frame number; use `frame`. `quit` may reply "emu busy or
+    frozen" and still exit cleanly: the run report's `exit_origin` decides.
+  - The executable is named after the window title (underscores for spaces), not `psx-runtime`. It writes
+    `psx_last_run_report.json` beside itself, an overlay cache in the build folder, and may record a replay of
+    every run into the memory-card folder (check for a switch that turns boot recording off for test runs).
+  - Coverage counters: `overlay_loader_status` over the debug server, and the run report's `interp_detail`
+    (per-address counts by place: BIOS, EXE text, overlay; the hottest PCs).
+  - `screenshot` / `screenshot_file` capture native VRAM and cannot show PGXP or upscaling; use the hi-res capture
+    commands for that.
 - Multi-player games: set the player count in `game.toml` and the build if the game has a two-player mode.
 
 ## 5. Toolchain traps
 
 - **Windows**: follow `docs/WINDOWS_TOOLCHAIN_TRAPS.md`. Source the toolchain's environment script in every shell;
   Git Bash or MSYS put their own `bin` first, and a foreign `libstdc++`/`libc++` DLL makes tools exit non-zero with no
-  output. A bare `python` may be the Microsoft Store stub. Newer clang versions can reject vendored libraries
+  output. A bare `python` or `python3` may be the Microsoft Store stub (which one depends on the toolchain); check
+  both print a version. Newer clang versions can reject vendored libraries
   (one port needed a define to disable a consteval check in a bundled formatting library): fix it in the framework.
 - **macOS**: a stale partial libc++ under the Command Line Tools include path can shadow the SDK's (`#include
   <string>` fails with the system clang). Fixing it needs the user (admin rights); ask.

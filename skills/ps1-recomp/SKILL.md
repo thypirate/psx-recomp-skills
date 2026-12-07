@@ -4,7 +4,7 @@ description: Recompile a PlayStation 1 (PS1/PSX) game into a native PC port with
 license: MIT
 compatibility: Needs a PSXRecomp checkout (https://github.com/mstan/psxrecomp), git, Python 3, a C/C++ toolchain, and the user's own disc dump and BIOS. Bundled scripts are Python 3 (some need numpy and Pillow) and bash.
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   status: draft
 ---
 
@@ -22,16 +22,29 @@ relying on any of them, and trust the code over this skill when they disagree.
 
 ## Before you start
 
-1. Read the project's own instruction files (`AGENTS.md`, `CLAUDE.md`, a scratchpad or handoff notes) and the
-   framework's rules file (`psxrecomp/CLAUDE.md`). Project rules beat this skill.
-2. Ask the user (do not guess) and record the answers in the project's notes:
+1. Read the game project's own instruction files (`AGENTS.md`, `CLAUDE.md`, a scratchpad or handoff notes); the
+   game project's rules beat this skill. The framework's `psxrecomp/CLAUDE.md` and `AGENTS.md` are the rules for
+   *changing the framework*: keep their principles (faithful core, no stubs, no printf debugging, never edit
+   generated code, fix broken tools), but their session checklist, phase gates ("never load a game"), required
+   tools (a specific decompiler server, a browser assistant), the owner's machine paths and kill-by-image-name
+   commands do not apply to a game project. For game work follow the framework's `docs/GAME_PROJECT_SETUP.md` and
+   this skill.
+2. Ask the user (do not guess) and record the answers in the project's notes. Most are scaffold prompts, so asking
+   them first lets you run the scaffold non-interactively:
    - Which disc dump (region, serial, revision) and which BIOS they own. Never download either.
+   - The project folder, and which framework fork and branch the submodule tracks (the scaffold defaults to the
+     upstream repo's default branch).
+   - Whether to include the launcher UI, setup wizard, netplay and CI; the player count (two-player modes need it).
+   - Whether `generated/` is committed (the framework's bundled-release model) or stays local (this skill's
+     default, see [references/legal.md](references/legal.md)).
    - Where framework fixes go: upstream PRs, a personal fork, or nowhere without approval.
-   - Push and commit policy: commit only after their OK? push only when asked?
-   - Whether automated runs must be muted (assume yes) and which savestate/memory-card folders are theirs.
+   - Push and commit policy (commit only after their OK? push only when asked?) and the commit author identity.
+   - Whether automated runs must be muted (assume yes), which savestate/memory-card folders are theirs, and which
+     debug port you may use.
    - Which machine and OS builds the release, and whether other agents or sessions work in the same repo.
 3. Keep a running log (a gitignored scratchpad): baseline facts with how each was verified, findings tagged
    observed vs inferred, decisions, open questions, and a handoff section updated at the end of each session.
+   Start it right after the scaffold: the scaffold refuses a target folder that already exists.
 
 ## Ground rules
 
@@ -58,12 +71,15 @@ Follow the phases in order; each has a reference with commands, checks and traps
    boot EXE, first-pass seeds), extract the filesystem for analysis, wrap the boot EXE as an ELF for your
    disassembler. Read [references/pipeline.md](references/pipeline.md).
 2. **Understand the loader before generating.** Find how and where code overlays load (most 3D games have them;
-   many are headerless). Load addresses come from the loader's code, never from guessing.
-   Read [references/overlays.md](references/overlays.md).
-3. **Generate and rebuild.** Build the emitters, `generate` from the disc, `rebuild` (not a bare build: it stages
-   pieces a plain build skips). [references/pipeline.md](references/pipeline.md).
+   many are headerless). Load addresses come from the loader's code, never from guessing. If the overlay arena is
+   a zero hole inside the boot EXE's text, set the overlay-region floor now, not later: otherwise all overlay code
+   runs interpreted. Read [references/overlays.md](references/overlays.md).
+3. **Generate and rebuild.** `generate` from the disc (it builds the emitters; pass `--bios` with the user's BIOS
+   to get the retail BIOS backend), then `rebuild` (not a bare build: it stages pieces a plain build skips).
+   [references/pipeline.md](references/pipeline.md).
 4. **Boot smoke test.** Headless, muted, debug server on: the frame counter advances, a known game state is
-   reached, clean quit. Use `scripts/smoke_boot.py`. Try both the HLE and the full LLE BIOS boot.
+   reached and holds, clean quit. Use `scripts/smoke_boot.py` (it can press buttons at given frames to get past
+   long intros). Try both the HLE and the full LLE BIOS boot.
 5. **Coverage.** Play into real gameplay and count native vs interpreted dispatches; chase interpreted hot spots
    (undeclared overlay entries, self-modifying code, recompiler gaps). [references/overlays.md](references/overlays.md).
 6. **Differential testing against Beetle.** Same disc and BIOS on both, compare state writes, RAM and screens at
@@ -116,7 +132,8 @@ Run each with `--help` first. All take paths and addresses as parameters; none c
 |---|---|
 | `scripts/extract_disc.py` | Extract the ISO9660 filesystem of a MODE2/2352 image; manifest with LBA, size, form, SHA-1; prints the boot EXE header. Run with `python -I`; output goes to a gitignored folder. |
 | `scripts/psxexe_to_elf.py` | Wrap a PS-X EXE or a headerless overlay (`--raw --load ADDR`) as ELF32 MIPS for a disassembler; `--overlay FILE@ADDR` builds a per-phase RAM image and refuses to overwrite non-zero bytes. |
-| `scripts/smoke_boot.py` | Headless, muted boot test over the debug server, with `--watch` addresses and `--expect` values. |
+| `scripts/smoke_boot.py` | Headless, muted boot test over the debug server: `--watch` addresses, `--expect` values that must hold, `--press FRAME:BUTTONS`, sampling by frame. |
+| `scripts/mips_xref.py` | No disassembler installed? Disassemble a range, find who builds an address (`lui`/`addiu`, `jal`), list call targets, score a headerless overlay's load base by its internal calls. |
 | `scripts/flash_detect.py` | Find one-frame flashes in a folder of consecutive frames (burst captures or frames pulled from a video). |
 | `scripts/version.sh` | SemVer of a commit from `feat:` / `fix:` / `chore:` subjects since the newest `vX.Y.Z` tag. |
 | `scripts/audit_release.py` | Refuse a release zip or folder that holds disc images, BIOS files, saves, cards or generated code. |
