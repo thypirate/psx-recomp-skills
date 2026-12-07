@@ -1,0 +1,46 @@
+# Texture filtering, dithering, post shaders and movie filters
+
+Framework docs: `docs/STABLE_TEXTURE_FILTERING.md`, `docs/POST_EFFECTS.md`, `docs/HD_TEXTURE_PACKS.md`,
+`docs/FMV_HD_TIMELINE.md`, `docs/config_schema.md` ("Video block": the title baseline vs player settings).
+
+## Settings precedence
+
+The title's `game.toml` video section is the baseline; a player's saved settings override it (and an unsaved
+player profile may have its own defaults). When a test or benchmark looks wrong, first print the effective video
+state. Ship the defaults you tested, and remember that changing the title default does nothing for players who
+already saved settings.
+
+## Texture filtering
+
+- Bilinear-style filters must sample only texels the PS1 actually draws. The PS1 never draws the last column/row
+  of a polygon's texture range (right and bottom edges), and that texel often holds the neighbouring texture; a
+  filter that blends it in draws thin coloured lines between tiled panels. Keep a maximum UV only on edges where the
+  hardware samples it.
+- Texture windows and CLUT changes mid-frame affect filters; check `E2` (texture window) when seams appear.
+- No mipmaps on the PS1: far textures shimmer in every mode. That is original behaviour, not a filter bug.
+- Any 60 fps in-between must use the same filter and the same "which primitives get filtered" rule as game frames.
+
+## Dithering and shaders
+
+- At high internal resolution, use scaled (fine) dithering; native-scale dithering becomes a checkerboard.
+- The GPU dithers texture-modulated polygons but not rectangle primitives; renderer shortcuts that draw quads as
+  rectangles change dithering and can cause shimmer when another path draws the same thing as polygons.
+- Post shaders (sharpen, clarity, saturation): mask them to 3D so HUD and text stay untouched; keep sharpening light
+  (strong sharpening made small faces and far textures sparkle on one port); make sure "0" really means off.
+- Anti-aliasing and supersampling are player choices; measure cost.
+
+## Movies (MDEC)
+
+PS1 movies (STR) are decoded by the MDEC into either:
+
+- **24-bit** output, usually shown through a 24-bit display mode (cutscenes). The framework's movie filter can
+  upscale these (bicubic, optional chroma smoothing).
+- **15-bit** output, uploaded into the framebuffer like any image (often in vertical strips) and then drawn over
+  (title backgrounds with menus on top). A 24-bit-only movie filter misses these; recognising uploads whose source
+  is recent MDEC output and filtering them as they enter the high-resolution framebuffer fixed one title screen,
+  while menu text drawn afterwards stayed sharp.
+
+Measure before choosing: a typical cutscene is 512x240 letterboxed and stretched by non-integer factors, so nearest
+filtering makes uneven 2-3 pixel columns. On one port bicubic cut jaggies by about 70% with the same sharpness;
+chroma smoothing that samples the nearest source pixel added steps with bicubic, so it stayed off.
+Compare filter combinations on fixed movie frames (crop sheets) and let the user judge the look.

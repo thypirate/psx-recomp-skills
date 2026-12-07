@@ -1,0 +1,62 @@
+# Camera collision, draw distance and level of detail
+
+## Camera collision
+
+Many PS1 follow cameras pass through walls and show building interiors. Before adding collision, confirm it is the
+original behaviour (same spot on Beetle or the Classic build), then:
+
+**Find the camera.** Locate the final camera transform the renderer uses each frame (rotation + eye), the place it is
+copied into the render node, and the game's camera objects (pivot/target, desired position, spring step). Back-solve
+once to check: the world translation the GTE gets should equal `-R * eye`. Note the game's frame rate for camera
+updates (often every 2-3 vblanks).
+
+**Find the geometry.** The game's own collision lists are built for the player, usually only faces near the player
+(an axis box around the actor). A trailing camera is often outside that box, so walls arrive late. Collect wall
+polygons from the renderer itself (a hook after each world polygon is transformed, before culling) near the
+pivot-to-eye segment, plus scenery drawn by other renderers (objects: their world positions via the inverse of the
+camera matrix; note the GTE rotation rows may be scaled with the projection folded in). Cache faces briefly; clear the
+cache when the pivot jumps (a cut or a teleport).
+
+**Exact geometry beats margins.**
+
+- Count a wall only when the pivot-to-eye segment really crosses it. "Got a bit closer to any face" pulls the camera
+  into the player's head beside side walls; a slack margin past a wall's edge creates phantom walls at corners.
+- Hard limit: the first real crossing; then back off in small steps until the camera is a margin clear of every real
+  wall triangle (edges included).
+- Skip floors and flat ceilings by normal (nearly horizontal faces only); slopes and rock are walls.
+- Skip what the player carries (a held weapon drawn as a separate object can look like a wall); check the holder or
+  owner field when an object is drawn. Skip polygons very close to the pivot (the player's own model).
+
+**Pacing and feel.** The hard limit applies instantly; everything else eases.
+
+- Predict walls a couple of updates ahead from pivot/eye motion, but cap how far a prediction may pull in (for
+  example to half the current wall distance), drop predictions that do not arrive, and never let a prediction start
+  the pull-in too early.
+- With no wall in the way, follow the game's camera exactly (the game camera bobs while walking; holding then
+  stepping out reads as stutter).
+- Never back the view out while the game's own eye is moving in, and hold while it moves out: in-out-in reversals
+  read as flicker, especially with 60 fps in-betweens.
+- Measure with traces of every camera update (distance shown, game distance, wall limit), not with screen optical
+  flow: flow trackers fail on fast turns.
+- A wall-driven pumping of the game's own camera (pull in at a wall, spring back) is original behaviour; a
+  "steady" option can hold the pulled-in distance briefly. Removing the spring entirely made turns worse on one port.
+
+The near plane will cut walls the camera now sits against: near clipping (widescreen.md) and 60 fps in-betweens must
+handle those polygons, or collision trades one bug for another.
+
+## Draw distance and fog
+
+- The far limit is usually tied to the fog: fully fogged polygons are dropped, and the game puts its far limit past
+  the fog end. Raising the far limit alone changes nothing; move the fog end out and the far limit with it.
+- Watch the packed depth: if depth is stored in a few bits of a packed word, it wraps past its maximum, and the
+  ordering-table index is bounded by it. Stay below the wrap, or clamp.
+- Room/cell visibility may also have a far test; objects often have caller-given far limits.
+
+## Level of detail
+
+- Far characters may swap to a simpler model per draw (a "far model" pointer in the type record, chosen by depth;
+  often disabled while aiming). Forcing the full model is a one-instruction hook.
+- Check the primitive buffer: PS1 games often write draw commands without an overflow check. Measure peak use with
+  the bigger models in the busiest scenes and add a guard (fall back to the simple model for a while when a frame
+  came within a margin of the end).
+- Not every distant flicker is LOD: check whether the model actually has a far version before blaming the swap.

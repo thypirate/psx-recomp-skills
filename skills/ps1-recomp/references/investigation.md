@@ -1,0 +1,83 @@
+# Investigation discipline
+
+How to find out what a PS1 game does without fooling yourself. These rules come from the framework's own rules
+file (`psxrecomp/CLAUDE.md`) and from mistakes made on a real port.
+
+## Observed vs inferred
+
+Tag every finding in the running log:
+
+- **O (observed)**: you saw it. A debug-server reply (`read_ram`, `wtrace_dump`, `fntrace_dump`, a screenshot),
+  a disassembly listing of the exact bytes, a byte comparison. Cite the address and how you saw it.
+- **I (inferred)**: a reading of code you have not watched run, a guess from a string or a name, a pattern match.
+  It goes under "open questions" until something observes it.
+
+Static analysis (decompiler output, cross-references, reading the loader) never counts as observed execution.
+It tells you what code *could* do; a trace tells you what it *did*. A seed list, a decompiled call graph and a
+"this function is never called" are all inference.
+
+Good cross-checks turn inference into evidence cheaply. Example from one port: the overlay loader hard-coded
+"end of overlay" pointers; each equalled the guessed load address plus the overlay's file size exactly, which
+independently confirmed the load address and that the file loads whole and unrelocated.
+
+"Unknown" is an acceptable answer. Write it down with what would settle it. A confident wrong answer costs a
+later session hours.
+
+## Sources of truth, in order
+
+1. The bytes: the boot EXE, overlays and BIOS as they are on the disc (disassembled at the right load address).
+2. The running native build, observed over its debug server.
+3. The Beetle PSX reference (`psx-beetle`) for what real hardware does, observed the same way.
+4. Documentation (psx-spx, the framework's docs), checked against 1-3.
+
+If a source cannot be reached (a dead link, a tool that will not start), it is not evidence. Leave the claim out
+and say why, rather than copying a number from a secondary summary.
+
+## Tools
+
+- A disassembler/decompiler with MIPS R3000 support (Ghidra works). Many tools have no raw-binary MIPS loader;
+  wrap code with `scripts/psxexe_to_elf.py` so addresses in the tool equal PS1 RAM addresses. For a headerless
+  overlay use `--raw --load ADDR`; to see boot code and overlay code together, build a per-phase RAM image with
+  `--overlay FILE@ADDR` (it refuses to overwrite non-zero bytes, so a wrong address cannot silently clobber code).
+- File offset in a PS-X EXE: `offset = addr - text_load_address + 0x800` (the header is 0x800 bytes).
+- The runtime's debug server (see `docs/TCP_COMMANDS.md`): `read_ram` / `write_ram`, write traces (`wtrace_*`:
+  who wrote this address, with PC and frame), function traces (`fntrace_*`), cycle anchors (`cyc_watch*`),
+  `screenshot*`, `present_shot` bursts, `savestate`, `set_input` / `clear_input`, `mod_cmd` for your own mods.
+  Write traces work in Release builds and are the fastest way to answer "who writes this?".
+- Keep exported evidence (decompiler bundles, traces) in a gitignored folder and cite its ID in the log; it holds
+  decompiled game code, so it never goes into git.
+
+## Framework rules worth internalising
+
+- **No printf debugging, no log files.** If you need to see runtime state, add a debug-server command (or a
+  `mod_cmd` in your mod). Temporary instrumentation is reverted before commit.
+- **Never modify generated code.** Fix the recompiler or the config, then regenerate.
+- **Faithful core first.** A framework bug (CD drive model, recompiler decoding, a runtime rule) gets a general fix
+  with a regression test, never a per-game workaround or a `game.toml` hack that fakes correctness. Per-game hooks
+  are legitimate for enhancements once the core is right.
+- **Broken tooling is fixed when found.** "Two implementations agree" does not make a value right if both share
+  the bug. A screenshot command that returns black is a reason to fix it, not to skip the visual check.
+- **Don't accept partial milestones.** "The title screen shows" means pixels on screen, observed.
+
+## Framework fixes
+
+Where they go is the user's decision (upstream PR, a personal fork, or nothing without approval); ask once and
+record it. Then:
+
+- Develop on a branch of the framework submodule; add or extend a test that fails on the old code.
+- Run the framework's test suite before and after; compare failures by name. Pre-existing failures are common; what
+  matters is "no new failures". Generated headers (codegen hashes) may need a `generate` before some tests pass.
+- Pin the game repo's submodule to the fix deliberately and record why in the log.
+- When pushing, push the framework branch first so the game repo never references a commit the remote lacks.
+- Before proposing a rule change, scan for counter-examples. Example: a proposed recompiler rule "a JALR whose link
+  register is not `ra` never returns" was rejected after a scan found the game's own code and the retail BIOS using
+  non-`ra` links that do return; the rule that shipped was "follow the JALR continuation only if it decodes as code".
+
+## Counting things
+
+- Measure, then compare with a control. Run the unchanged build the same way to learn the noise floor; report the
+  median of repeats, not one run.
+- Make sure both sides of an A/B use the same settings. One port lost a day to a comparison between two builds whose
+  machine-local settings files set different internal resolutions.
+- If a number swings 2x between identical runs, find out why before using it (another process, a connected pad,
+  a capture bug, background load on the machine).

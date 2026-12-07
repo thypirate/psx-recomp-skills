@@ -1,0 +1,52 @@
+# psx-recomp-skills
+
+Agent skills for recompiling PlayStation 1 games into native PC ports with
+[PSXRecomp](https://github.com/mstan/psxrecomp). Status: first draft.
+
+| Skill | What it covers |
+|---|---|
+| [`ps1-recomp`](skills/ps1-recomp/SKILL.md) | Disc to playable build (probe, overlays, generate/rebuild, smoke test, coverage, differential testing against Beetle PSX, packaging), finding hook sites for enhancements (widescreen, PGXP, 60 fps in-between frames, camera collision, draw distance, filters, loading, input/latency), a bug-triage loop with a human playtester, and working with several agents. |
+
+The skills follow the open [Agent Skills](https://agentskills.io/specification) format: a folder with a `SKILL.md`
+(YAML frontmatter + instructions), `references/` loaded on demand and `scripts/`. They contain no game data: you need
+your own disc and BIOS, and the PSXRecomp framework under its own licence (PolyForm Noncommercial 1.0.0).
+
+## Install
+
+Get the files:
+
+```bash
+git clone https://github.com/thypirate/psx-recomp-skills
+```
+
+Then copy or symlink `skills/ps1-recomp` into the folder your agent reads skills from. Locations checked against
+each tool's documentation in December 2026:
+
+| Agent | Personal (all projects) | Per project | Notes |
+|---|---|---|---|
+| Claude Code | `~/.claude/skills/ps1-recomp/` | `.claude/skills/ps1-recomp/` | Follows the Agent Skills standard. Reads a repo's `AGENTS.md` when there is no `CLAUDE.md`. |
+| OpenAI Codex | `~/.agents/skills/ps1-recomp/` | `.agents/skills/ps1-recomp/` (from the working directory up to the repo root) | Follows the standard; may need a restart to see a new skill. Reads `AGENTS.md`. |
+| Gemini CLI | `~/.gemini/skills/` or `~/.agents/skills/` | `.gemini/skills/` or `.agents/skills/` | `gemini skills install https://github.com/thypirate/psx-recomp-skills --path skills/ps1-recomp` (unverified for this repo). Skills are on by default (`skills.enabled`). Reads `GEMINI.md`; add `AGENTS.md` through `context.fileName` in settings. |
+| Other agents | - | - | If the agent supports Agent Skills, use its skills folder. Otherwise point it at this repo's `AGENTS.md`, or tell it to read `skills/ps1-recomp/SKILL.md` before working on the project. |
+
+Install commands, flags and the exact behaviour of `.agents/skills` paths change often; check your tool's current
+docs if a skill does not show up.
+
+## Scripts
+
+`skills/ps1-recomp/scripts/` holds small, game-independent tools (disc extraction, EXE/overlay to ELF, boot smoke
+test, one-frame flash detector, version from commit subjects, release audit). Python 3; `flash_detect.py` needs
+numpy and Pillow. Run each with `--help`.
+
+## Validate
+
+```bash
+python -m venv .venv
+.venv/bin/pip install "git+https://github.com/agentskills/agentskills#subdirectory=skills-ref"   # Windows: .venv\Scripts\pip
+.venv/bin/skills-ref validate skills/ps1-recomp
+```
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). This covers the skill text and scripts only; PSXRecomp, Beetle PSX and every game keep
+their own licences and rights.

@@ -1,0 +1,68 @@
+# PGXP: sub-pixel geometry and perspective-correct textures
+
+The PS1 rounds every projected vertex to a whole pixel and draws textures affine. PGXP keeps each vertex's exact
+projection alongside the integer one, so the GPU can draw at precise positions (no wobble) and with perspective
+(no texture swim). Framework docs: `docs/ENHANCEMENTS.md` (section G1: how it works, validation, measured
+regressions and what reference implementations do), `docs/config_schema.md` (packed-coordinate options),
+`docs/STABLE_TEXTURE_FILTERING.md`.
+
+## Measure coverage first
+
+Use the runtime's geometry-correction statistics (`geom_correction` at the time of writing) with a hi-res capture
+(`screenshot_hires`; the plain screenshot is native VRAM and blind to PGXP). Report the share of precise triangles
+per scene, and which triangles are native or mixed. Mixed triangles (some vertices precise, some not) crack meshes;
+partial coverage can look worse than none.
+
+## Packed vertex formats
+
+PGXP follows exact values through moves, loads/stores and 16-bit halves. Many engines pack a projected vertex into
+one 32-bit word with bit fields (for example x in 11 bits, y in 11 bits, depth in the top 10) and unpack it per
+triangle with shifts and masks. Plain half-word tracking loses the exact value there (one port: 7% precise).
+Tracking fields at any bit offset through `sll/srl/sra`, `and/or/xor`, `andi/ori` restored it (95%). Pitfalls found:
+
+- An exact zero half produced by masking (`andi 0x7FF`) can crowd out the real field when OR-ed: let an exact
+  integer half yield its slot to a sub-pixel field, and track depth per slot.
+- Validate with a predictor: find which packed values lose precision (for example `(packed >> 16) & 0x7FF == 0`)
+  and check the loss rate before and after.
+- Write a unit test with a non-integer vertex (for example 10.5, 7.25) through the pack/unpack sequence.
+
+## Characters made of parts
+
+Models are often rigid parts (head, face plate, torso) transformed separately. On the PS1 their shared edges meet
+because both round to the same pixel; at exact positions they miss by a fraction and open slivers.
+
+- A weld (snap a precise vertex onto an earlier one at the same integer pixel) closes most, but on small distant
+  models it joins unrelated vertices and the shape changes as the model drifts across pixel boundaries. Weld only
+  when the triangle's longest precise edge is a few pixels or more, and only vertices at the same depth.
+- Stitching by distance cannot tell which corners belong together (jaw pulled into neck); a real stitch needs the
+  part structure from the renderer.
+- The hole that remained on one port was the **back-face cull on integer positions**: thin triangles edge-on on the
+  integer grid but front-facing at exact positions were culled, while their neighbours were drawn corrected. Running
+  the cull on precise positions (an opt-in the framework offers to mods) closed every hole.
+- Keep depth even when you snap a vertex to its PS1 pixel, or perspective texturing turns affine on those triangles.
+- If any per-frame "forget this word" or "mark depth" calls are added at store sites, cover every store site of
+  that renderer (a whole-EXE scan of the `swc2` sites tells you when you have them all).
+
+## Depth buffer
+
+The PS1 has no depth buffer; games sort triangles into coarse ordering-table buckets and rely on that order. A
+global depth buffer breaks scenes built around it (a far sky polygon wins over a near one drawn later) and makes
+coplanar decals and bodies on floors fight. A selective depth test (only characters and what they hold, against
+each other) fixes in-model sorting errors such as a gun inside a leg, without touching scenery and HUD. Keep it
+optional; check each "clipping" report against Classic first (the bucket sort causes some in the original).
+
+## Subdivided near polygons
+
+Games cut big near polygons into pieces on screen, placing new corners at screen midpoints (sometimes with a
+one-pixel nudge). Perspective does not put the midpoint there, so straight edges bend at each cut. Placing new
+corners where perspective puts them (within a few pixels of the game's choice), and giving every piece projection
+records, keeps paintings and walls straight. The game re-subdivides every frame, which matters for 60 fps.
+
+## Look and checks
+
+- At high internal resolution the PS1 dithering pattern becomes a visible checkerboard: use fine (scaled) dithering.
+  Dithering applies to texture-modulated polygons; the GPU does not dither axis-aligned rectangle primitives, so
+  drawing a textured quad as a rectangle changes its look.
+- Sharpening post shaders make small faces and far textures sparkle; keep them light and 3D-only (HUD untouched).
+- Things that look like PGXP bugs but are original: texture shimmer without mipmaps, animation quantisation,
+  ordering-table swaps. Check Classic.

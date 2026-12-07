@@ -1,0 +1,42 @@
+# Known gaps
+
+Topics this skill has no tested lessons for yet. Treat everything below as starting points, label your own findings
+as inferred until observed, and add what you learn back to the skill.
+
+## Audio
+
+Not covered: XA/CD-DA streaming and SPU timing at 60 fps presentation, under host turbo (fast loading) and with
+in-between frames. Unknowns: whether audio drifts when the host runs faster than real time during loads, and how
+streaming audio interacts with a faster emulated drive. Approach: measure with the framework's SPU event hooks and
+run reports; compare against Beetle with the same route; never "fix" audio timing in the game layer.
+Framework starting points: `docs/RUN_REPORT_CDROM.md`, the SPU event Beetle patch.
+
+## STR / MDEC internals
+
+Covered: filtering decoded movie frames (image-quality.md). Not covered: decoding correctness, frame pacing of movies,
+audio/video sync, high-resolution replacement (`docs/FMV_HD_TIMELINE.md`). Approach: compare decoded frames against
+Beetle at the same movie frame.
+
+## Library identification
+
+Not covered: identifying PsyQ/SDK library functions by signature (libgpu, libgte, libcd, libspu, libgs, libetc) to
+name them automatically. What helps meanwhile: the SDK banner string and version, library strings ("CDROM: unknown
+intr" and similar), the startup stub, BIOS call stubs (`A0`/`B0`/`C0` table calls). Framework starting point:
+`docs/SYMBOLS.md`, `docs/FUNCTION_DISCOVERY.md` (naming loop).
+
+## Two players
+
+Not covered: split-screen rendering with enhancements (widescreen per viewport, 60 fps with two cameras), second
+pad mapping, netplay (`docs/NETPLAY.md`). Set the player count in the config if the game has a two-player mode.
+
+## Replay determinism
+
+Not covered: replays that stay in sync across builds. Native replays desynced when the code digest changed. A
+frame-anchored input schedule from a memory-card save is the more robust route for tests; for players, ask the
+framework maintainers what replay compatibility is promised (`docs/PLAYER_REPLAYS.md`, `docs/TAS_CHECKPOINTS.md`).
+
+## Other
+
+- Lighting and shadow enhancements, mouse aim, modern movement: no lessons yet.
+- Linux/macOS/Steam Deck builds: the source port shipped and play-tested Windows zips only; other platforms were
+  built as source kits but not play-tested.

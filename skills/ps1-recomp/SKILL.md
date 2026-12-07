@@ -1,0 +1,128 @@
+---
+name: ps1-recomp
+description: Recompile a PlayStation 1 (PS1/PSX) game into a native PC port with the PSXRecomp static recompiler, starting from a disc the user owns - disc probe and identity, seeds, generate/rebuild, headerless overlays, boot smoke tests, coverage, differential testing against the Beetle PSX reference, packaging and releases. Also covers finding hook sites for enhancements (widescreen, PGXP sub-pixel geometry, 60 fps in-between frames, camera collision, draw distance, texture and movie filters, fast loading, analog input, latency) and running a bug-triage loop with a human playtester and several agents. Use this skill whenever the user works on a PSXRecomp game project or mentions recompiling, porting or enhancing a PS1/PSX game, game.toml, overlays, psx-runtime or psx-beetle, GTE/MIPS hook sites, or a recomp bug such as flicker, wobble or black wedges, even if they do not name PSXRecomp.
+license: MIT
+compatibility: Needs a PSXRecomp checkout (https://github.com/mstan/psxrecomp), git, Python 3, a C/C++ toolchain, and the user's own disc dump and BIOS. Bundled scripts are Python 3 (some need numpy and Pillow) and bash.
+metadata:
+  version: "0.1.0"
+  status: draft
+---
+
+# PS1 static recompilation with PSXRecomp
+
+PSXRecomp translates a PS1 game's MIPS code into C ahead of time and links it into a runtime that emulates the
+rest of the console (GPU, GTE, CD drive, SPU, pads). This skill is the workflow for one game project: from the
+user's own disc to a playable, tested, released build, then enhancements, then a bug loop with a human
+playtester. It was distilled from a complete port of one 3D action game; lessons that only apply to that game's
+engine are left out, and game addresses appear only as clearly labelled examples.
+
+The framework moves fast. Command names, config keys and debug commands below are the ones that existed when
+this was written; check the framework's own docs (named below, all under `docs/` in the PSXRecomp repo) before
+relying on any of them, and trust the code over this skill when they disagree.
+
+## Before you start
+
+1. Read the project's own instruction files (`AGENTS.md`, `CLAUDE.md`, a scratchpad or handoff notes) and the
+   framework's rules file (`psxrecomp/CLAUDE.md`). Project rules beat this skill.
+2. Ask the user (do not guess) and record the answers in the project's notes:
+   - Which disc dump (region, serial, revision) and which BIOS they own. Never download either.
+   - Where framework fixes go: upstream PRs, a personal fork, or nowhere without approval.
+   - Push and commit policy: commit only after their OK? push only when asked?
+   - Whether automated runs must be muted (assume yes) and which savestate/memory-card folders are theirs.
+   - Which machine and OS builds the release, and whether other agents or sessions work in the same repo.
+3. Keep a running log (a gitignored scratchpad): baseline facts with how each was verified, findings tagged
+   observed vs inferred, decisions, open questions, and a handoff section updated at the end of each session.
+
+## Ground rules
+
+These exist because breaking them cost real time on a real port. Read
+[references/investigation.md](references/investigation.md) for the reasoning and examples.
+
+- **Players bring their own disc and BIOS.** Never commit or publish disc images, BIOS files, files extracted from
+  the disc, `generated/` code, decompiled code, analysis evidence bundles, runtime dumps, savestates or memory
+  cards. Respect the framework licence (PolyForm Noncommercial). Details: [references/legal.md](references/legal.md).
+- **Evidence over inference.** A claim cites an address plus an observation (a debug-server trace, a RAM read, a
+  disassembly listing you produced). Everything else is an open question. Static analysis never counts as
+  having observed execution.
+- **Never edit generated code.** A wrong generated file means fixing the recompiler or the config.
+- **Framework bugs get framework fixes** (with a test), sent where the user decided, never kept as per-game
+  patches in the game repo. Per-game hooks are for enhancements, not for faking correctness.
+- **Check the original before calling it a bug.** Many "port bugs" are the PS1 game's own behaviour.
+- **Fix broken tools first.** A capture or probe that lies wastes more time than it saves.
+
+## The pipeline (disc to playable build)
+
+Follow the phases in order; each has a reference with commands, checks and traps.
+
+1. **Probe and identity.** Scaffold the project with the framework's New Project Layout, probe the disc (identity,
+   boot EXE, first-pass seeds), extract the filesystem for analysis, wrap the boot EXE as an ELF for your
+   disassembler. Read [references/pipeline.md](references/pipeline.md).
+2. **Understand the loader before generating.** Find how and where code overlays load (most 3D games have them;
+   many are headerless). Load addresses come from the loader's code, never from guessing.
+   Read [references/overlays.md](references/overlays.md).
+3. **Generate and rebuild.** Build the emitters, `generate` from the disc, `rebuild` (not a bare build: it stages
+   pieces a plain build skips). [references/pipeline.md](references/pipeline.md).
+4. **Boot smoke test.** Headless, muted, debug server on: the frame counter advances, a known game state is
+   reached, clean quit. Use `scripts/smoke_boot.py`. Try both the HLE and the full LLE BIOS boot.
+5. **Coverage.** Play into real gameplay and count native vs interpreted dispatches; chase interpreted hot spots
+   (undeclared overlay entries, self-modifying code, recompiler gaps). [references/overlays.md](references/overlays.md).
+6. **Differential testing against Beetle.** Same disc and BIOS on both, compare state writes, RAM and screens at
+   milestones, frame-locked at the game EXE entry. [references/differential-testing.md](references/differential-testing.md).
+7. **Package and release.** Versions from commit subjects, a test build after each push, an audited zip with a
+   checksum. [references/packaging-release.md](references/packaging-release.md).
+
+## Enhancements
+
+Enhancements are per-game hooks on top of a faithful core. Start with the generic recipe for finding hook sites,
+then the topic reference:
+
+| Task | Read |
+|---|---|
+| Find where the game transforms, culls, packs and draws (any enhancement) | [references/hook-sites.md](references/hook-sites.md) |
+| Widescreen (Hor+), black wedges or missing objects at the wide edges | [references/widescreen.md](references/widescreen.md) |
+| Sub-pixel geometry (PGXP), wobble, face slivers, holes, depth buffer | [references/pgxp-geometry.md](references/pgxp-geometry.md) |
+| 60 fps in-between frames and their flicker/stretch bugs | [references/smooth-motion-60fps.md](references/smooth-motion-60fps.md) |
+| Camera collision, draw distance, fog, level-of-detail swaps | [references/camera-and-draw-distance.md](references/camera-and-draw-distance.md) |
+| Texture filtering, dithering, post shaders, movie (MDEC) filters | [references/image-quality.md](references/image-quality.md) |
+| Fast loading, analog input, deadzone, late input read, VSync, latency | [references/input-latency-loading.md](references/input-latency-loading.md) |
+
+Two habits hold for every enhancement:
+
+- Keep the original reachable. Every enhancement has an off switch (player option or environment variable), and
+  "Classic" (all off) must render like the original. That is how you and the playtester tell port bugs from
+  game behaviour.
+- Expect the game's decisions to be made on rounded, clamped, 4:3, 15-bit, 20 fps data. Change the data and every
+  decision that reads it must change too. Most enhancement bugs are a decision you did not find yet.
+
+## Testing with a human playtester
+
+The slowest part of every fix is reproducing the bug. Set up the loop in
+[references/playtest-loop.md](references/playtest-loop.md): bug reports with build, save, settings and steps;
+savestates copied (never written in place); frame-exact routes; one-frame flash detection
+(`scripts/flash_detect.py`); compare against Classic / 4:3 / 60 fps off and Beetle before calling it a port bug;
+before/after numbers with repeats; a test zip; commit only after the playtester's OK; a plain-words fix log.
+
+## Several agents or sessions
+
+Give each task its own git worktree, build directory and debug port; never kill processes by image name; brief
+subagents with the save, the settings, what is ruled out and what "done" means.
+Read [references/multi-agent.md](references/multi-agent.md) before starting a second agent.
+
+## Bundled scripts
+
+Run each with `--help` first. All take paths and addresses as parameters; none contains game data.
+
+| Script | Purpose |
+|---|---|
+| `scripts/extract_disc.py` | Extract the ISO9660 filesystem of a MODE2/2352 image; manifest with LBA, size, form, SHA-1; prints the boot EXE header. Run with `python -I`; output goes to a gitignored folder. |
+| `scripts/psxexe_to_elf.py` | Wrap a PS-X EXE or a headerless overlay (`--raw --load ADDR`) as ELF32 MIPS for a disassembler; `--overlay FILE@ADDR` builds a per-phase RAM image and refuses to overwrite non-zero bytes. |
+| `scripts/smoke_boot.py` | Headless, muted boot test over the debug server, with `--watch` addresses and `--expect` values. |
+| `scripts/flash_detect.py` | Find one-frame flashes in a folder of consecutive frames (burst captures or frames pulled from a video). |
+| `scripts/version.sh` | SemVer of a commit from `feat:` / `fix:` / `chore:` subjects since the newest `vX.Y.Z` tag. |
+| `scripts/audit_release.py` | Refuse a release zip or folder that holds disc images, BIOS files, saves, cards or generated code. |
+
+## What this skill does not cover yet
+
+Audio (XA/SPU sync at 60 fps and under fast-forward), STR/MDEC decoding internals, identifying PsyQ library
+functions by signature, two-player split screen, and replay determinism across builds. See
+[references/gaps.md](references/gaps.md) for what is known and how to approach them carefully.

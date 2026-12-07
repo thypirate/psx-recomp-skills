@@ -1,0 +1,70 @@
+# Differential testing against the Beetle reference
+
+PSXRecomp runs the recompiled game (`psx-runtime`, default TCP 4370) and the Beetle PSX reference (`psx-beetle`,
+default 4380) as two independent processes with the same JSON debug protocol. A tool written against one works
+against the other by switching ports. Framework docs: `docs/TCP_COMMANDS.md`, `docs/beetle-macos.md`,
+`docs/beetle-linux.md` (and the `docs/beetle_*.patch` hooks), `docs/TESTING.md`, `docs/PARITY_CAMPAIGN.md`.
+
+## Rules
+
+- Two processes, never one with both backends; do not share input in lockstep (they desync and every press lands on
+  a different screen). Drive each to its own milestone and compare by querying both ports.
+- Do not fall back to another emulator for "what the hardware does". Where Beetle lacks visibility, add a hook.
+- Beetle is a reference, not hardware. When native and Beetle differ in a timing model (CD drive, spin-up), don't
+  change the framework on Beetle's say-so; real-hardware evidence decides.
+
+## Setting up Beetle
+
+- Build per the framework's Beetle doc for your OS, apply the `beetle_*.patch` hooks, build `psx-beetle`.
+- Beetle picks its BIOS by file name and region; without the expected name it may silently boot its own OpenBIOS.
+  Copy the user's BIOS under the name it expects into a gitignored folder, and check its log for the BIOS hash.
+- Some protocol details differ: Beetle may ignore `quit` (stop the process you started, by its PID), its `ping`
+  may carry different fields, write-trace entries may lack the old value or report BIOS writes as KSEG1 addresses.
+  Note these in the project's instructions as you find them.
+
+## Levels of comparison
+
+1. **State sequence** (cheap, robust): the same state-based input rules on both (for example "press Cross every
+   4 s while state = title"), log the game-state word over time. Both should pass through the same states in the
+   same order. Time differences of seconds are expected at this level.
+2. **End-of-run RAM**: code ranges should be identical (allocation-order pointers aside); data, BSS, heap and stack
+   differ with timing. Count differing words per region rather than diffing raw.
+3. **Frame-locked write traces** (no input): arm write traces on a few state words in the first frames on both, run
+   unpaced, dump after N frames. A faithful recompile writes the same values from the same PCs in the same order.
+4. **Input-locked** runs: the same pad schedule on both, frames counted from an anchor (below), then compare state
+   writes, RAM and screenshots at the same relative frame.
+
+Screenshots: compare at the same relative frame and size. A pixel score between captures of different widths or
+moments is noise. Native `screenshot` captures VRAM; capture both the same way.
+
+## Frame-lock at the game EXE entry
+
+Native and Beetle reach the game at different frames because the BIOS shell and CD timing differ (one port measured
+power-on to shell entry cycle-exact on both, then the native side reached the game EXE entry about 200 frames
+earlier, all from the CD drive model). So:
+
+- Use the game EXE's entry PC (from its header) as the anchor on both sides (a cycle/PC watch, `cyc_watch*`), and
+  count every later frame relative to it. Within the game phase the two ran within about 2% on that port.
+- A frame-anchored input schedule (a file of `frame mask duration` lines read by both backends) makes routes
+  repeatable. Upstream may not have one; a fork of the framework added it (`PSX_INPUT_SCHEDULE` there). If yours
+  lacks it, build it as a framework feature rather than polling `set_input` from a script.
+- Expect remaining offsets from menus that accept input only after a movie or a timer: a press can land on a frame
+  one side ignores. Schedule presses after the input window opens, or repeat them.
+
+## CD timing differences worth knowing
+
+- The drive's controller version (the `Test` command's date/version reply) can change how the BIOS shell boots
+  (an extra ReadTOC on later versions). A reference that reports a later controller than the BIOS's own console
+  takes a different path; known intentional differences may already be listed in the framework's trace-diff tool.
+- Status bits after a seek matter. A port's intro movie was skipped and the title ignored the pad because the native
+  drive model reported "reading" right after a seek; the game took it as the stream starting, retried for about 290
+  frames, and gave up in a broken state. The differential CD command log (same commands, same parameters, different
+  status) found it; the fix was the faithful standby status in the framework.
+- Log the CD command sequence on both sides and diff it before blaming the game code.
+
+## Things Beetle cannot do for you
+
+- It cannot play the native runtime's replay files. To compare a late scene, make a route from a memory-card save
+  (copy the card to both sides) plus an input schedule, or compare against a real-hardware video.
+- Visual enhancement bugs (PGXP, widescreen, 60 fps) have no Beetle counterpart; compare against the native
+  build's own Classic mode instead, then Beetle for the base behaviour.

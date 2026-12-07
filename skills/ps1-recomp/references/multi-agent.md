@@ -1,0 +1,50 @@
+# Working with several agents or sessions
+
+Recomp work parallelises well (one bug per agent) and collides badly (one build tree, one debug port, one game.toml).
+Agree on these rules with the user before starting a second agent, and write them into the project's instructions
+so every agent (whatever tool it runs in) reads them.
+
+## Isolation
+
+- **One git worktree and branch per task**, with its own build directory. Disc and BIOS can be hard-linked into the
+  worktree; local framework checkouts can stand in for submodule URLs (`git -c url.<local>.insteadOf=<remote>`),
+  but never write those local URLs into the main repo's config.
+- **One debug port per agent** (for example 4390 + n), passed with the runtime's port flag. Write the port into the
+  brief. Two agents on one port send each other's runtime `load`, `present_shot` and `quit` commands.
+- **Never kill processes by image name** (`taskkill /IM`, `pkill name`): other sessions run the same executable. Stop
+  the process you started, by its PID, or by asking it to quit over its own port.
+- **One owner per hot file.** Files every fix touches (the 60 fps renderer, the near-clip code, `game.toml`) get one
+  owner at a time; others send diffs. Concurrent edits to one TOML produced duplicate keys and a broken config on
+  one port.
+- Builds in a worktree may need what the main tree already has (generated code, the compiled BIOS backend). Copy them
+  only from a tree at the same commit, and say so in the report.
+- An executable locked by another session's probe cannot be rebuilt in place; build in the worktree instead.
+
+## Briefing a subagent
+
+A brief is all the context the agent gets. Include:
+
+- Goal and "done" criteria (what the playtester should see, which numbers must move).
+- The savestate (file path, mapped from the player's slot number, scene checked), settings, route, recording.
+- What is already ruled out and how (so it does not re-prove it), and suspected files.
+- Its worktree, branch, build directory, debug port, output folder for evidence, and the zip name to produce.
+- Rules: muted runs, pads blocked, never write the player's saves, never commit or push, no edits outside its files.
+- Deliverable: diff, zip, before/after numbers with repeats and a control, the evidence folder, open questions.
+
+Do not ask an agent to confirm your hypothesis; give it the observations and ask for the cause.
+
+## Collecting results
+
+- Read the agent's diff yourself; check it against the main branch (worktrees go stale while main moves: rebase
+  before commit).
+- Commit only the parts the playtester approved; never commit another agent's half-finished hunks. Stash or branch
+  work that is not yours instead of including it.
+- Re-measure merged builds on a quiet machine: agents' numbers from copied build trees can differ.
+- Clean up merged worktrees and build trees with the user's OK; leave worktrees you did not create alone.
+
+## Different agent tools
+
+If the user runs several agent tools (for example one for input/camera work and one for renderer work), give each
+its own worktree, branch, build dir and port, one owner per hot file, a written brief per feature, and have each side
+review the other's diff before the user playtests. The project's `AGENTS.md` (read by most tools) should state these
+rules; tool-specific files can point to it.
