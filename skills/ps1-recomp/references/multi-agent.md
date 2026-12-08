@@ -31,10 +31,22 @@ A brief is all the context the agent gets. Include:
 - Rules: muted runs, pads blocked, never write the player's saves, never commit or push, no edits outside its files.
 - Deliverable: diff, zip, before/after numbers with repeats and a control, the evidence folder, open questions.
 
+- Pointers to the agent's own earlier reports and test harnesses, so it reuses them instead of rewriting them;
+  drafts of project docs that are not on the main branch yet, copied into its worktree.
+- Builds to test: tell it to copy them into its worktree and run the copies (with an explicit memory-card
+  folder inside the copy), never to run or edit another tree in place.
+
 Do not ask an agent to confirm your hypothesis; give it the observations and ask for the cause.
+
+A report format that worked well with a second agent tool on research tasks: every finding tagged O or I with the
+address and a link to the evidence file; a table of every process it started (port, PID, exit status) and a
+statement that all have exited; open questions at the end; a short separate summary file for the hand-over.
 
 ## Collecting results
 
+- Before copying an agent's findings into the shared notes, reproduce the one or two that matter most yourself, on
+  your own build copy and port (for example: load the same savestate, or recompute an address from the format it
+  describes). Mark them as reviewed and spot-checked in the notes.
 - Read the agent's diff yourself; check it against the main branch (worktrees go stale while main moves: rebase
   before commit).
 - Commit only the parts the playtester approved; never commit another agent's half-finished hunks. Stash or branch

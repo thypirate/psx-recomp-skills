@@ -38,6 +38,13 @@ Framework docs: `docs/PLAYTEST_DIAGNOSTICS.md` (feedback bundles), `docs/PLAYER_
   black. For local tests you can restamp a copy by copying the stamp words from a fresh save of the new build; never
   ship that, never do it on the player's files without asking. Prefer a cookie that changes only when what a save
   holds changes (a framework fix one port made).
+- Loading in a probe: send the load request, then wait until the savestate status reports a new generation with
+  nothing pending and the last load OK, before reading anything. Read the game-state word and the level number
+  right after the load and again after a few hundred frames; the game's own main-loop counter must advance and the
+  debug server should report no dirty-RAM aborts. A screenshot taken in the first frames after a load can still
+  show the previously presented frame; take the scene check a few frames later.
+- Test loading after a cold LLE BIOS boot too, not only after HLE: a state made on one boot path should restore on
+  the other (record the BIOS backend and thread scheduler the run log reports).
 - Keep a save library: one save per bug (just before it), a clean save at the start of each level, a list of what
   each slot shows. Do not overwrite a slot a bug still depends on.
 - Replays: native replay files may desync on a build whose code changed. Block connected pads when playing them
