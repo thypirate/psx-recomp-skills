@@ -1,10 +1,10 @@
 ---
 name: syphon-filter-engine
-description: Engine knowledge for recompiling the PlayStation 1 Syphon Filter games (Syphon Filter 1, 2 and 3, Eidetic/Bend Studio engine) with PSXRecomp - boot flow and game-state word, overlay slots and FOG level packs, the lazy object linker, self-modifying renderer code, the world/character/object renderers and their packed vertex format, and the hook sites for widescreen, PGXP, 60 fps in-between frames, screen fades, camera collision, draw distance, frame pacing, analog input and fast loading. Includes instruction-template signatures (no game bytes) and a script that finds those sites in any of the three games. Use together with the ps1-recomp skill whenever the user works on a Syphon Filter port or asks about SF1/SF2/SF3 engine internals, overlays, renderers or enhancement hooks.
+description: Engine knowledge for recompiling the PlayStation 1 Syphon Filter games (Syphon Filter 1, 2 and 3, Eidetic/Bend Studio engine) with PSXRecomp - boot flow and game-state word, overlay slots and FOG level packs, DLF.RFF object handler archives, the lazy object linker, the two-disc swap, self-modifying renderer code, the world/character/object renderers and their packed vertex format, and the hook sites for widescreen, PGXP, 60 fps in-between frames, screen fades, camera collision, draw distance, frame pacing, analog input and fast loading. Includes instruction-template signatures (no game bytes) a script that finds those sites in any of the three games, and a FOG/DLF archive lister. Use together with the ps1-recomp skill whenever the user works on a Syphon Filter port or asks about SF1/SF2/SF3 engine internals, overlays, renderers or enhancement hooks.
 license: MIT
 compatibility: Builds on the ps1-recomp skill (same repository). Needs the user's own Syphon Filter disc, Python 3 for scripts/find_sites.py, and a PSXRecomp game project.
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   status: draft
 ---
 
@@ -25,7 +25,7 @@ addresses in the game project's own notes.
 | Game | Boot EXE (USA) | State of knowledge |
 |---|---|---|
 | Syphon Filter 3 | SCUS_946.40 | Full port: every site here observed and used. |
-| Syphon Filter 2 | SCUS_944.51 (disc 1), SCUS_944.92 (disc 2) | Booted to the title and attract demo; overlay layout observed. 52 of 59 SF3 site patterns match in the boot EXE (same code, shifted); the world renderer stores vertices unpacked and has an older off-screen test. Matches are not yet confirmed at run time. See [references/signatures.md](references/signatures.md). |
+| Syphon Filter 2 | SCUS_944.51 (disc 1), SCUS_944.92 (disc 2) | Plays into the first levels on both discs; game-state values, overlay and FOG layout, DLF handler archive, self-modifying renderer and disc swap observed. 52 of 59 SF3 site patterns match in the boot EXE (same code, shifted); the world renderer stores vertices unpacked and has an older off-screen test. Hook sites are not yet confirmed at run time. See [references/signatures.md](references/signatures.md). |
 | Syphon Filter 1 | (not checked) | Not tried. Expect the same families; confirm everything. |
 
 Treat any SF1/SF2 statement in this skill as inferred until you observe it in that game.
@@ -35,7 +35,8 @@ Treat any SF1/SF2 statement in this skill as inferred until you observe it in th
 1. Follow `ps1-recomp` phases 1-4 (probe, loader, generate, smoke boot).
 2. Map the overlays before generating. In SF2 and SF3 the overlay arena is a zero hole **inside** the boot EXE's
    text, so the framework's overlay-region floor must be set to the arena start, or overlay code runs interpreted
-   (in SF2 the floor took interpreted dispatches from 559M to 1.5k). Read
+   (in SF2 the floor took interpreted dispatches from 559M to 1.5k). Then lower it to 0x10000 as SF3 does, so the
+   self-modified renderer and the copied GTE routine also run native. Read
    [references/engine-map.md](references/engine-map.md).
 3. Run `scripts/find_sites.py` on the boot EXE (and on overlays with `--raw --load`) to get candidate addresses
    for every known site. Confirm each one before you hook it.
@@ -46,7 +47,7 @@ Treat any SF1/SF2 statement in this skill as inferred until you observe it in th
 
 | Task | Read |
 |---|---|
-| Boot, main loop, game-state word, overlays, FOG packs, slot entries, lazy linker, self-modifying code | [references/engine-map.md](references/engine-map.md) |
+| Boot, main loop, game-state word, overlays, FOG packs, slot entries, lazy linker, DLF handler code, self-modifying code, disc change | [references/engine-map.md](references/engine-map.md) |
 | How the engine transforms, packs, culls, subdivides and draws (world, characters, objects, particles, fades, HUD) | [references/renderer.md](references/renderer.md) |
 | Hook sites per enhancement: widescreen, PGXP, 60 fps, fades, camera collision, draw distance, pacing, input, loading | [references/enhancement-sites.md](references/enhancement-sites.md) |
 | Finding the sites in SF1/SF2 or another region; the pattern format; what matched in SF2 | [references/signatures.md](references/signatures.md) |
@@ -77,9 +78,11 @@ that reads it.
 | File | Purpose |
 |---|---|
 | `scripts/find_sites.py` | Search a PS-X EXE or a raw overlay for the engine's hook-site patterns; prints each site's address and instruction word, or MISSING/AMBIGUOUS. Run with `--help`. |
+| `scripts/sf_archives.py` | List or extract FOG pack members, and list a DLF.RFF's handler directory; checks extents and refuses files that do not fit. Run with `--help`. |
 | `assets/signatures.json` | The patterns: id, area, role, instruction templates (mnemonics with `*` wildcards, no game bytes), site offset, expected count, whether it matched in SF2. |
 
 ## Not covered yet
 
-SF1 entirely; SF2 past the attract demo (level FOG layout, state values, renderer confirmation); the two-disc
-swap flow; audio and XA streaming in this engine; the multiplayer/arena modes beyond their overlay entries.
+SF1 entirely; SF2 hook sites confirmed at run time, the natural disc-swap route after the last disc-1 outro, DLF
+base across independent load routes; audio and XA streaming in this engine; the multiplayer/arena modes beyond their
+overlay entries.

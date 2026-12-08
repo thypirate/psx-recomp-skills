@@ -20,6 +20,18 @@ Good cross-checks turn inference into evidence cheaply. Example from one port: t
 "end of overlay" pointers; each equalled the guessed load address plus the overlay's file size exactly, which
 independently confirmed the load address and that the file loads whole and unrelocated.
 
+Compare like with like. A count of differing words over a whole RAM region mixes code, data and storage reused
+after the load; restrict a code comparison to the code ranges a directory or loader gives you. An early report on
+one port called a module "relocated" from such a count; the code-only comparison showed it was not.
+
+The debug server's CD sector history (recent sector numbers with a prefix of their user data) shows which disc
+sectors a load really read. Matching that prefix and the RAM bytes after the load to the file is strong evidence for
+"this file, read from this place, lands here".
+
+When a later finding contradicts an earlier one, write it as a **CORRECTION** next to the old entry (what was
+claimed, what was observed, how), instead of silently editing the old line. Other sessions and agents may already
+rely on the old claim.
+
 "Unknown" is an acceptable answer. Write it down with what would settle it. A confident wrong answer costs a
 later session hours.
 

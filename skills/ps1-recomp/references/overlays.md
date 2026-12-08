@@ -14,6 +14,15 @@ object code. A static recompiler only sees the boot EXE unless you tell it about
   load address. Never guess it.
 - Look in the boot EXE for a hole of zero bytes inside the text image: that is often the reserved overlay arena (the
   EXE ships it empty, overlays are read into it). BSS ending exactly where the arena starts is a good sign.
+- Archives that the loader mounts as a virtual folder often fall back to the plain ISO search when a name is not in
+  the archive. The same overlay can then come from the archive copy or the loose file; compare the two by hash
+  before deciding which one the profile extracts. Archive tables often store sector *allocations*, not exact
+  lengths: the member is padded with a filler byte to the sector boundary and its exact size may be unknown.
+- Some games embed a small archive of overlay copies inside the boot EXE and check it before the CD. Look for a
+  second copy of an overlay's first bytes inside the EXE.
+- Check a container parser before trusting its listing: its member extents should cover the archive's sectors
+  with no gaps or overlaps, extracted members should match the loose files' hashes where both exist, and it should
+  reject a bad header, a truncated file and an extent past the end (test it with made-up inputs).
 
 ## Find load addresses from the loader
 
@@ -74,6 +83,31 @@ emitted. If emitted, they are dead weight guarded by byte checks (the dispatcher
 the image before running native code), not wrong code, but they bloat the build: prefer declaring the overlay so
 they become roots of the right image.
 
+## Code outside the arena
+
+Not all run-time code arrives through the overlay loader. Two kinds seen on real ports:
+
+- **Code copied into a zero hole of the EXE text.** The game copies a small routine (in one game a short GTE helper)
+  from one place in the EXE into a range the EXE ships as zeros. The static compile of that range is of zeros, so
+  it fails the text guard and runs interpreted every call. It shows as a hot interpreted PC whose bytes on disc
+  are all zero. Find the copy with a write trace on the hole, then declare the copied bytes as an image at that
+  address (it is served only when the overlay-region floor is below it; check the cold LLE boot after lowering).
+- **Object or script code read into the heap.** Level archives can carry per-object handler code that the game
+  reads into a heap allocation and calls through a name lookup (often via a lazy-link stub). Before planning
+  relocations, test whether the code is relocated at all:
+  - Compare the handler *code payloads* in RAM with the file bytes, using the directory to find them. A word count
+    over the whole allocation mixes in data, fix-ups of data tables and storage reused after the load, and can make
+    unrelocated code look relocated. On one port an early report claimed relocation from such a count; the payload
+    comparison then showed one changed word in about 5,000, a data word after the last return.
+  - Position-independent handler code (calls into the EXE by absolute address, calls inside the handler by
+    PC-relative branch-and-link) needs no relocation stream.
+  - Load the same level twice by the same route and once by another level: the base can repeat for one level and
+    differ between levels.
+  - If the base moves and the format has no relocation records, the AOT relocation methods (which need a tagged
+    fix-up stream; see `docs/AOT_SHARDING.md`) do not fit. Use the runtime compile cache for that code, and prove
+    it works (Coverage below). Fixed-placement AOT images are possible only after the base, the code bounds and the
+    callable entries are proven on several independent load routes.
+
 ## Coverage
 
 Play from the title into real gameplay (a scripted input route or a savestate) and read the dispatch counters
@@ -93,9 +127,27 @@ Typical causes of interpreted code, and fixes:
 | Small runtime-written stubs (lazy linkers, trampolines) | a few interpreted dispatches per second | correct and usually negligible; a recompiler gap if it decodes past the stub into data |
 | Recompiler cannot translate an instruction | `TODO`-style markers counted by the generated-code audit | fix the recompiler; a stub with more "unsupported" instructions than it has instructions means the walk ran into data |
 | BIOS kernel code | interpreted PCs in kernel RAM | usually framework scope |
+| Code copied into a zero hole of the EXE | hot interpreted PC whose disc bytes are zeros | declare the copied bytes as an image there; floor below it |
+| Handler code in a heap allocation | hot interpreted PCs in the heap, one object can dominate | runtime compile cache, proven per PC (below) |
 
 Lowering the overlay-region floor further, so more EXE text counts as overlay, can also let self-modified code
-compile; check the cold LLE BIOS boot afterwards each time.
+compile; check the cold LLE BIOS boot afterwards each time. On one port, lowering the floor to just above the BIOS
+area let both the self-modified renderer and the copied routine run native: interpreted instructions in 10,000
+gameplay frames fell from about 34 million to about 15 million, the rest being heap handler code and lazy stubs.
+
+### Proving that a hot PC runs native
+
+A session total such as "10 units compiled, 0 failed" does not show that a particular hot PC has native code. The
+runtime cache lookup is separate from the text guard: it needs a usable candidate whose checksum matches the live
+bytes at that PC, or it falls back to the interpreter. To prove one:
+
+1. Run a **control** with automatic run-time compilation turned off, from a savestate, for a fixed number of frames;
+   record the interpreted hits and instructions at the PC (the dirty-RAM / interpreter statistics).
+2. Build a cache unit from an execution capture that covers the PC, stage it, and repeat the same run with
+   automatic compilation still off. The overlay status should show a loaded candidate at the PC with expected
+   checksum equal to live checksum, and the PC should leave the interpreter counts.
+3. With automatic compilation on, a second process can gain extra units built in the first, which mixes up the
+   comparison. Keep it off until the added unit alone explains the change.
 
 Measure interpreted instruction counts per session before and after; a port went from about 29,000 interpreted
 dispatches in one level to about a hundred by declaring its level code. Whether the interpreter costs frame rate is a

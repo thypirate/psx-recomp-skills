@@ -16,12 +16,20 @@ RAM read); "inferred" means read from code only.
   typing before the load starts), 1 = level load (briefing screen while the CD reads), 3, 4 = title (loads TITLE/TITLE2 + MOVIE), 7 = menu (MENU/MENU2), 0xB / 0xC = full-screen 512x240 modes. Learn
   the sequence on the reference emulator with a write trace from boot (the same PCs write the same values in the
   same order on Beetle and on the port). `scripts/find_sites.py` prints the word's address in your EXE
-  (`game_state_read`). SF2: found by signature at a different `gp` offset than SF3; values not observed yet. A
-  nearby SF2 global that changes every frame is a double-buffer pointer, not the state.
+  (`game_state_read`). SF2 (observed, write trace from boot): 0 = gameplay and in-engine cutscenes, 1 = level load, 2 = teardown,
+  3 = in-game movie, 4 = title subsystem (TITLE keeps its own sub-state word: init, legal and intro movie, title,
+  attract demo, player-count menu, leaving), 7 = pause menu, 8 = briefing, 9 = asynchronous overlay load,
+  0xC = level-intro movie, 0xD = waiting for a disc change (pushed and popped on a state stack). Other values occur
+  in code only. The only writer is one setter routine; a byte next to the word is the transition flag. A nearby SF2
+  global that changes every frame is a double-buffer pointer, not the state.
 - `$gp` differs between SF2 and SF3, but the fog, far-limit and pacing globals sit at the same `gp` offsets.
 - **Level index**: the level loader indexes a level table (wraps past 0x26 to 0; SF2 bound
   0x2B, 43 levels), picks a
   directory by index range, mounts `\FOG<n>\<LEVEL>.FOG;1`, loads INIT, then opens files under `\<LEVEL>\`.
+  SF2 (inferred from code, level 0 observed): one folder, `\FOG\<name>.FOG;1`, from a 43-entry name table; IDs
+  0-20 are the campaign, 21-22 bonus movie packs, 23-42 multiplayer arenas (the loader sets an arena flag for
+  those). The current level number is a halfword the loader writes; a separate *pending* level value feeds it from
+  the title (see Disc change).
 
 ## Overlays
 
@@ -36,8 +44,16 @@ at fixed addresses, with no relocation.
 - **Layout (SF2, observed at the title)**: `\BIN\%s;1` files; MOVIE and MENU share a staging base, then TITLE,
   then INIT (TITLE ends at the INIT base; INIT ends exactly at the end of the zero arena). Loader helpers: a sync
   `load(name, dest, flag)` and an async `load(name, callback)` with a fixed destination and size limit.
-  Level code probably comes from `\FOG\%s.FOG` archives (`\%s\%s.BIN;1`); not checked. No TITLE2; adds
-  `\MPLAYER\MPTITLE.HOG`.
+  No TITLE2; adds `\MPLAYER\MPTITLE.HOG`.
+- **SF2 level code** (observed for the first level: RAM matched the pack member byte for byte, and the debug
+  server's CD sector history showed those sectors read): each level's `<LEVEL>.OVL` is a member of its FOG, loaded
+  whole into the title/level slot (the same slot as TITLE). There are 22 distinct level overlays; all arena packs
+  carry one identical arena overlay, and the bonus movie packs reuse a campaign level's overlay.
+- The shared overlays (MOVIE, MENU, TITLE, INIT) are repeated in every SF2 pack, byte-identical to the loose `\BIN\`
+  files on both discs. The file resolver looks in the mounted FOG first and falls back to the ISO search, so both
+  copies can be what loads.
+- SF2's boot EXE embeds a small archive (XLOAD.HOG) with copies of INIT, MOVIE and TITLE; during the intro the
+  synchronous loader checks this in-memory copy before the CD. Declare overlay images by content, not by source.
 - **Overlay header**: u32 ID + 9 zero words, content from +0x28. Code does not always start at +0x28 (some level
   overlays have data first). SF3 IDs: INIT 0, MENU 7, MENU2 8, MOVIE 9, TITLE2 0xB, TITLE 0xC, GENERIC 0xD,
   ARENA1 0xE, AFRICA1 0xF, AFRICA2 0x10, JUNGLE3 0x11. Some IDs match the game-state value the overlay serves.
@@ -46,9 +62,15 @@ at fixed addresses, with no relocation.
 
 ## Level packs (.FOG)
 
-- Container: a header of two u32 (a fixed tag, then the total sector count), then 18 entries of 28 bytes from
-  offset 0x10: `{char name[20] (padded with a filler byte); u32 start_sector; u32 sector_count}`, 2048-byte
-  sectors; an empty entry is 0,0.
+- Container: a header of four u32 (a fixed tag, the end of the indexed area in sectors including the header
+  sector, two words that are zero on disc), then 28-byte entries from offset 0x10:
+  `{char name[20] (padded with a filler byte); u32 start_sector; u32 sector_count}`, 2048-byte sectors; a named
+  entry with 0,0 is an absent member. SF3 packs have 18 named entries, SF2 packs 17 (no TITLE2); SF2's reader scans
+  20 slots. The extents cover the indexed area with no gaps; sizes are sector allocations, so exact member
+  lengths are unknown unless a loose copy exists. `scripts/sf_archives.py fog` lists and extracts members and
+  checks all of this (it parsed all SF2 and SF3 packs).
+- At mount the loader reads the header sector, copies the table into RAM and writes the pack's disc LBA into the
+  first zero word of the copy. A member's disc LBA = pack LBA + start sector.
 - A FOG holds the level's resource files (`SLF/VLF/DLF.RFF`, `*.HOG`, `<LEVEL>.BIN/.DAT`) and its code overlay.
 - Files opened under `\<LEVEL>\` do not exist on the disc: the loader mounts the FOG as a virtual folder and
   later opens resolve inside it. Extract FOG contents for analysis; ISO tools alone will not find them.
@@ -62,6 +84,9 @@ at fixed addresses, with no relocation.
   target is preceded by `jr ra` in the overlay that owns it. Valid entries differ per level overlay.
 - Entries not seen in play are listed in INIT's **per-level hook table**: read it to declare
   every entry, instead of waiting for a playtest to hit each mission.
+- SF2 adds a table of object-handler pointers in the EXE whose entries point into the slot (called through
+  `jalr`); they are candidates only where the target instruction in that level's overlay looks like a function
+  entry. One fixed slot address starts a function in several different level overlays.
 
 ## Lazy object linker
 
@@ -72,6 +97,28 @@ at fixed addresses, with no relocation.
   resolver. The resolver reads the record at `a1+8`, binds the handler (level object code loaded over EXE text),
   sets the flag.
 - The stubs and trampoline run interpreted in the port; the cost is negligible. Do not fight them.
+- SF2 (observed): record = stub, handler pointer at +0x10, flag at +0x14, name from +0x18; the resolver adds the
+  `.BNR` suffix and looks the name up in the level's DLF.RFF handler directory (below). The handler code is in the
+  heap, not over EXE text.
+
+## Object handler archive (DLF.RFF)
+
+Each level's `DLF.RFF` carries the object handler code (`OBJ_*.BNR` members) plus level data. SF2, observed:
+
+- INIT opens `\<LEVEL>\DLF.RFF` through the FOG resolver, allocates it from the top of the heap and reads it whole.
+  It copies the 0xB8-byte header to `base + header[0x2C]`, writes the allocation base into the copy at +0x30 and
+  keeps the copy's address in a global: read that global, then `copy + 0x30`, to get the live base.
+- Handler directory at `header[0x6C]` (size `header[0x70]`): id, count N, offset-table offset, name-table offset,
+  payload offset (all relative to the directory); N+1 payload-relative offsets, N names. `scripts/sf_archives.py
+  dlf` lists it; SF3's files parse the same way (static only).
+- **No relocation.** The handler code in RAM equals the file bytes (one changed word in about 5,000, a data word
+  after a handler's last return). Handlers call the EXE by absolute address and each other by PC-relative
+  branch-and-link. Data tables (the embedded level BIN, world cells) are fixed up field by field; code is not.
+- The base repeats for one level loaded twice by the same route and differs between levels. Not yet checked
+  across independent routes (restart, arena).
+- Cost: in the first level one weather handler alone was about 60% of all interpreted instructions. A runtime cache
+  unit built from an execution capture took it out of the interpreter (candidate checksum matched live bytes).
+  Use the runtime cache for this code; the framework's AOT relocation methods need fix-up streams DLF does not have.
 
 ## Self-modifying code
 
@@ -79,12 +126,41 @@ at fixed addresses, with no relocation.
   early in the function; signatures `smc_nop_writer` and `smc_patched_jalr`). From then on the renderer no longer
   matches the EXE image, fails the text guard and runs interpreted (~680,000 instructions per lobby visit).
 - Fix: compile the patched variant through the framework's runtime-patch profile (a profile image of the patched
-  function range plus a variant guard on its checksum). Check whether SF1/SF2 do the same: arm a write trace on
-  the renderer's text during gameplay.
+  function range plus a variant guard on its checksum). SF2 does the same (observed): the nop is written on the
+  first world-renderer call of each level. A table next to the writer looks like patch data but has no reader.
+  SF1: arm a write trace on the renderer's text during gameplay.
+- **Copied GTE routine** (SF2 observed; SF3 has the same copy code, unchecked at run time): early in a level the
+  engine copies a short GTE routine from one place in the EXE into a zero-filled hole further up the text. The
+  static compile of the hole is of zeros, so every call runs interpreted. Declare the copied bytes as an image at
+  the hole.
+- In SF2 both only run native with the overlay-region floor at 0x10000 (as in SF3), not at the arena start: in
+  10,000 gameplay frames interpreted instructions fell from about 34 million to about 15 million, the rest being
+  DLF handlers and lazy stubs. Needs a framework version that applies the floor at game entry, or the cold LLE BIOS
+  boot breaks.
+
+## Disc change (SF2)
+
+Observed on the port with the framework's disc roster (see the ps1-recomp skill, `references/multi-disc.md`):
+
+- Disc 1 holds the first eight campaign levels, the disc-1 bonus movie pack and all arenas; the rest need disc 2.
+  The required-disc rule is a condition on the level number, used in two places.
+- A signed byte holds the current disc (0, 1, or negative for unknown). The prompt routine looks for a root-folder
+  file that only the right disc has, then sets the byte and clears the mounted FOG.
+- **Gate**: after the last disc-1 mission's outro the level number advances, TITLE copies it to the pending level
+  value and enters a sub-state that polls for the right disc before the next FOG mounts. It rejected disc 1 and
+  accepted disc 2 on its own.
+- **In-game recovery**: the main loop pushes state 0xD only when the current-disc byte is negative. A tray change
+  alone during idle gameplay did not make it negative; the test wrote the unknown value by hand, then the game
+  showed the prompt, rejected disc 1 and resumed after disc 2.
+- Shortcut to a disc-2 level: from a savestate before One Player, press through to the gate sub-state and write
+  the level number into the pending value there; TITLE passes it to the pack loader, which derives the level, pack
+  and disc requirement from it. Writing a different same-disc level there worked the same way.
+- Disc 2's overlays need their own AOT profile (13 campaign overlays plus the shared files; `extract` passed).
 
 ## Disc and drive behaviour
 
-- The briefing screen is the level load (state 1); its bar is the real progress.
+- The briefing screen is the level load (state 1 in SF3; in SF2 the briefing is state 8 and the load state 1); its
+  bar is the real progress.
 - The engine dislikes a faster emulated CD drive: at 2x-4x the load gets slower, at 6x and above it hangs on the
   briefing. Speed up loading by running the host faster during the load state instead
   ([enhancement-sites.md](enhancement-sites.md#fast-loading)).
