@@ -37,6 +37,9 @@ executable; keep them local and private.
   and temporary commits.
 - On Windows, `git archive` with `core.autocrlf=true` wrote CRLF files and a vendor script then failed with
   `curl: (3) URL rejected`: archive with `core.autocrlf=false`.
+- Tell the player where the game ended up: when the kit's build finishes, open the file manager at the release
+  folder with the game executable selected (players did not find it when the launcher only started the game and
+  the build script only printed the path).
 - **First-build speed** matters to players. One kit went from 263 s to 103 s (116 s with a BIOS) at 16 threads with
   an empty personal cache: ship prebuilt emitters (the framework's staged-emitter set, keyed by a stamp of the
   framework sources) and a compiler-cache seed of the framework objects (about 500 objects, 12 MB). ccache keys on
@@ -104,5 +107,8 @@ bundles, scratch notes. `scripts/audit_release.py` does this with an allowlist.
 ## Windows packaging notes
 
 - The executable should import only system DLLs (check), or ship the ones it needs.
-- `zip` may be missing in Git Bash; fall back to 7-Zip and test the archive (`unzip -t`).
+- `zip` may be missing in Git Bash; fall back to 7-Zip and test the archive. Test with `unzip -t` when present,
+  else `7z t`, and stop with a message when neither exists: GitHub's Windows runner had 7-Zip but no `unzip`, so a
+  release job failed (`unzip: command not found`, exit 127) on a script that passed locally, where Git Bash had it.
+  Before relying on a tool in a release job, check the runner image has it.
 - High-DPI: windows sized in physical pixels look small at 150-200% scaling; decide with the user whether it matters.
