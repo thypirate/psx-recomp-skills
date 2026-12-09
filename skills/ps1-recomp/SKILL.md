@@ -16,6 +16,10 @@ user's own disc to a playable, tested, released build, then enhancements, then a
 playtester. It was distilled from a complete port of one 3D action game; lessons that only apply to that game's
 engine are left out, and game addresses appear only as clearly labelled examples.
 
+**"The framework"** in this skill means PSXRecomp itself: the recompiler and the runtime, the same for every game
+(usually the `psxrecomp/` submodule). **"The game project"** means the per-game repo built on it: its config, hooks,
+enhancements and release scripts. A framework bug can hit any game, and its fix goes into PSXRecomp, not the game.
+
 The framework moves fast. Command names, config keys and debug commands below are the ones that existed when
 this was written; check the framework's own docs (named below, all under `docs/` in the PSXRecomp repo) before
 relying on any of them, and trust the code over this skill when they disagree.
