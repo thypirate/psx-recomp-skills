@@ -7,13 +7,55 @@ release tooling; the notes below are what a game repo still has to decide.
 
 ## What a release is
 
-A build of the recompiled game, made on a machine that has the user's disc and BIOS (generated code never leaves that
-machine except compiled into the executable). CI cannot build it, because it never has the disc; CI can check what
-was published. Players bring their own disc (and a BIOS, or use a bundled open-source BIOS if the framework ships
-one and the game boots with it).
+Three models; which one the project uses is the user's call (see legal.md):
 
-The framework's scaffold offers the other model: commit `generated/` and let CI build releases from it. Which one
-the project uses is the user's call (see legal.md); this file assumes generated code stays local.
+1. **Build kit** (what one port settled on): the release holds the project source, the framework, a toolchain
+   recipe and a setup launcher, but no recompiled game code. The player picks their own disc and the kit
+   generates and builds the game on their machine. This is the only model in which the published files hold none of
+   the game's code: an executable compiled from `generated/` *is* the game's code in another form.
+2. **Prebuilt executable** made on a machine with the user's disc; generated code reaches players compiled in. One
+   port shipped this way first, then withdrew it for the reason above.
+3. The framework scaffold's bundled model: commit `generated/` and let CI build from it.
+
+This file assumes generated code stays local (1 or 2). Ad-hoc test zips for a playtester can still hold an
+executable; keep them local and private.
+
+## Build kits
+
+- Ship the framework's setup host as the launcher: the runtime with no game C, the open-source BIOS only, and the
+  setup wizard. The player double-clicks it, picks the `.cue` (a BIOS is optional); it runs `generate`, rebuilds
+  with the kit's flags into a release folder, and then forwards to the built game on later starts. Build the setup
+  host from tracked files only and refuse if `generated/` or retail BIOS C is present; check the build log says so
+  (on one framework version: "setup host (no game C" and "BIOS backends linked: OpenBIOS"). Name it so the release
+  checks can still refuse the real game executable.
+- **Test the kit the way a player builds it** before publishing: a fresh folder outside the repo, no `PSXRECOMP_*`
+  environment variables, an empty compiler cache (`CCACHE_DIR` pointing at an empty folder; a warm personal cache
+  made one baseline look 3x faster), then once with the CUE only and once with CUE + BIOS. A published kit failed
+  without a BIOS because the static overlay pass required the retail BIOS for its BIOS-resident recipes; CI with a
+  stand-in disc did not catch it. Get the user's OK on a locally built kit before publishing.
+- The packaging script archives `HEAD`. To test uncommitted work, use a throwaway clone with local submodule URLs
+  and temporary commits.
+- On Windows, `git archive` with `core.autocrlf=true` wrote CRLF files and a vendor script then failed with
+  `curl: (3) URL rejected`: archive with `core.autocrlf=false`.
+- **First-build speed** matters to players. One kit went from 263 s to 103 s (116 s with a BIOS) at 16 threads with
+  an empty personal cache: ship prebuilt emitters (the framework's staged-emitter set, keyed by a stamp of the
+  framework sources) and a compiler-cache seed of the framework objects (about 500 objects, 12 MB). ccache keys on
+  source bytes and flags, so build the seed from an extracted kit of the same commit, keep machine-specific
+  absolute paths out of compile flags, leave out sources that use `__DATE__`/`__TIME__`, verify with a rebuild from
+  a second folder (zero misses), and refuse a seed made for another version. What remains is the retail BIOS C (one
+  file of about 70 s) and configure time.
+
+## Executable audit
+
+For anything that does ship an executable (test zips, the setup host):
+
+- The framework links a recompiled retail BIOS whenever its generated C sits in the framework's `generated/`. One
+  zip shipped that way (63.5 MB instead of 56.2 MB). Refuse any BIOS backend symbol other than the open-source one
+  (stripped names too), allow only the open BIOS file and its licence in `bios/`, and treat a jump in executable
+  size as a warning.
+- Compare every 32-byte run of the executable with the disc's user data (2048 bytes per sector) and with the BIOS
+  dumps; skip low-entropy runs (fewer than 12 distinct bytes, short repeating steps). On one port this took about
+  45 s with numpy and caught planted 33-byte runs.
 
 ## Versions from commit subjects
 
@@ -27,7 +69,7 @@ into the build and write it into a `VERSION.txt` in the zip, with the commit for
   so local experiments cannot leak in. Keep the worktree for incremental builds.
 - After building: start the build once to warm up first-start work, run the boot smoke test (muted), package, audit
   (`scripts/audit_release.py`), write a `.sha256`.
-- A rolling "test build" pre-release after each push to main (for example from a pre-push hook that runs the builder
+- A rolling "test build" (a kit, or a private executable zip if the user allows it) after each push to main (for example from a pre-push hook that runs the builder
   in the background) gets builds to the playtester fast. Upload as a draft first and swap only when the upload
   worked; refuse to build if the main repo pins a framework commit the remote does not have.
 - Name ad-hoc fix zips with the version plus a suffix naming the fix (`0.4.8+camfix`).
@@ -53,6 +95,10 @@ bundles, scratch notes. `scripts/audit_release.py` does this with an allowlist.
 - A relative `--out-dir` used after a `cd` pointed somewhere else: make paths absolute first.
 - A `bash -e` test step that expects a failure ends at the first failure: capture exit codes explicitly.
 - Publishing a draft release can fire both "published" and "edited" events; filter on the type you mean.
+- A release created by a workflow with its own token triggers no other workflow: start the release check by hand.
+- A job that never ran in CI (a new kit or cache step merged without checks) is untested: watch it on the first
+  release run.
+- Windows PowerShell 5.1 with `$ErrorActionPreference = 'Stop'` treats a native tool's stderr output as fatal.
 - Line endings: keep shell scripts LF (`.gitattributes`); Windows checkouts with autocrlf can otherwise break them.
 
 ## Windows packaging notes

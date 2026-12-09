@@ -19,6 +19,10 @@ so every agent (whatever tool it runs in) reads them.
 - Builds in a worktree may need what the main tree already has (generated code, the compiled BIOS backend). Copy them
   only from a tree at the same commit, and say so in the report.
 - An executable locked by another session's probe cannot be rebuilt in place; build in the worktree instead.
+- A worktree made by another agent running under a different OS account makes git refuse it ("dubious
+  ownership"). Pass `safe.directory` for that command only (`GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory
+  GIT_CONFIG_VALUE_0=<path>`) instead of changing global config or ownership. Another session may rebase that
+  agent's branch meanwhile: check the branch reflog before merging.
 
 ## Briefing a subagent
 

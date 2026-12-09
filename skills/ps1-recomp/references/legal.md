@@ -25,8 +25,11 @@ normal research practice; copying the bytes is not.
 
 ## Players bring their own
 
-- The release contains the recompiled executable and the framework runtime, never the game data. It asks for the
-  player's disc (and BIOS) at first start and checks the disc identity (`docs/ORIGINAL_DISC_POLICY.md`).
+- The release never contains game data. A prebuilt recompiled executable is the game's code in compiled form;
+  a build kit (source, framework and a setup launcher that generates and builds from the player's disc on their
+  machine) avoids that, and one port moved to kits only for this reason. Ask the user which model they want
+  (packaging-release.md). Either way the game asks for the player's disc (and BIOS) and checks the disc identity
+  (`docs/ORIGINAL_DISC_POLICY.md`).
 - Do not link to or help find disc images or BIOS downloads. Do not circumvent DRM (for example encrypted re-release
   packages for newer consoles).
 - Bug reports from players: screenshots and clips are fine; saves, dumps and disc files are not to be shared publicly.

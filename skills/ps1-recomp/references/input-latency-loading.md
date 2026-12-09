@@ -18,6 +18,11 @@ Framework docs: `docs/CONTROLLER_MODE.md`, `docs/NATIVE_PERIPHERALS.md`, `docs/P
 - Connected physical pads feed input into hidden or headless test runs on some platforms. Block them in automated
   runs (SDL hints: disallow background joystick events and disable the joystick backends; see playtest-loop.md).
 
+- Button remapping UI: synthetic key events do not update SDL's held-key snapshot, so test remaps with an SDL
+  virtual gamepad and a keyboard-state fixture against the production input objects, and assert the active-low pad
+  word. Keep ImGui widget IDs stable (changing labels lose focus). On a controller, a tap binds and a
+  hold-and-release cancels. Warn when a binding overlaps a runtime shortcut, chords included.
+
 ## Latency and VSync
 
 - Model the pipeline before tuning: emulate frame N, pace to wall clock, re-read the pad late (low-latency input),

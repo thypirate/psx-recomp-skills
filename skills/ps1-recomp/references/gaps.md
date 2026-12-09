@@ -31,8 +31,9 @@ pad mapping, netplay (`docs/NETPLAY.md`). Set the player count in the config if 
 
 ## Replay determinism
 
-Not covered: replays that stay in sync across builds. Native replays desynced when the code digest changed. A
-frame-anchored input schedule from a memory-card save is the more robust route for tests; for players, ask the
+Not covered: player replays that stay in sync across builds. Native replays desynced when the code digest changed.
+For tests, use a frame-anchored input schedule, a determinism probe and a build-to-build equivalence gate
+(differential-testing.md, last section); for players, ask the
 framework maintainers what replay compatibility is promised (`docs/PLAYER_REPLAYS.md`, `docs/TAS_CHECKPOINTS.md`).
 
 ## Other

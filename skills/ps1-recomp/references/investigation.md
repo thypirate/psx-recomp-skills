@@ -102,6 +102,17 @@ record it. Then:
 - Run the framework's test suite before and after; compare failures by name. Pre-existing failures are common; what
   matters is "no new failures". Generated headers (codegen hashes) may need a `generate` before some tests pass.
 - Pin the game repo's submodule to the fix deliberately and record why in the log.
+- Compiled and interpreted code must charge the same guest time. On one port, run-time compiled kernel and BIOS
+  units charged no cycles for memory reads while the interpreter charged the reference cost, so a BIOS polling loop
+  ran a few cycles faster per pass, a cold run and a warm run (cache filled) saved different state at the same
+  frame, and an equivalence gate failed on its own baseline. Test: run from power-on once all-compiled and once
+  all-interpreted; the traces must be identical. The fix moved game entry by about 125 frames, so comparisons made
+  across that framework change differ.
+- A stale generated header in the framework's source tree can shadow the build's copy. On one port a code-generation
+  hash header left in the runtime's include folder by an earlier tool run made the host keep an old hash, refuse the
+  new BIOS module and silently boot the open-source BIOS instead. `ninja -t deps <object>` shows which copy an object
+  really compiled against; the fix put the build's include folder first (`BEFORE`) and made the tool delete the
+  source-tree copy. If the boot log names a different BIOS backend than you built, suspect this.
 - When pushing, push the framework branch first so the game repo never references a commit the remote lacks.
 - Before proposing a rule change, scan for counter-examples. Example: a proposed recompiler rule "a JALR whose link
   register is not `ra` never returns" was rejected after a scan found the game's own code and the retail BIOS using

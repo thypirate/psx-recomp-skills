@@ -156,6 +156,13 @@ Observed on the port with the framework's disc roster (see the ps1-recomp skill,
   the level number into the pending value there; TITLE passes it to the pack loader, which derives the level, pack
   and disc requirement from it. Writing a different same-disc level there worked the same way.
 - Disc 2's overlays need their own AOT profile (13 campaign overlays plus the shared files; `extract` passed).
+- All-levels smoke (SF2, both discs, method in the ps1-recomp skill, `references/overlays.md`): the flags that
+  were not failures were run-time data words in the level overlay (1-30 words in 8 levels, stable from the briefing
+  on), interpreter fallback in the level slot on disc 2 without its AOT profile (native after +177 to +1,282
+  frames), and a black end frame from an idle-death reload (picture back by +3,150). To start a disc-2 level by
+  script, open the disc-2 prompt with any known disc-2 level first, change the pending level while the prompt
+  waits, then answer it with `disc_select`: TITLE reads the pending value on entry and each frame, so a late write
+  leaves the prompt unarmed.
 
 ## Disc and drive behaviour
 

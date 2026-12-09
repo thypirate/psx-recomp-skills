@@ -44,6 +44,23 @@ cache when the pivot jumps (a cut or a teleport).
 The near plane will cut walls the camera now sits against: near clipping (widescreen.md) and 60 fps in-betweens must
 handle those polygons, or collision trades one bug for another.
 
+## Orbit camera on the right stick
+
+- Check first whether the game already reads the right stick (some read both sticks for movement). If it does, the
+  orbit camera is opt-in and the default stays the original controls.
+- Hide the stick from the game by centring the game's *decoded* copy before game logic reads it; give the camera
+  the raw packet.
+- Hook the camera update after the game computes its fresh eye and before its own wall test, so the stock collision
+  clamps the rotated eye for free. Rotate eye and look direction together: rotating only the eye missed the pivot by
+  79 degrees on one port, because the stock look target sits far ahead. Clamp the pitch offset, not the absolute
+  elevation.
+- Take the stick only when the orbit will use it. One eligibility check (the camera follows the controlled
+  character, the eye is where expected, distances in range) shared by the input hook and the camera hook; otherwise
+  the stick goes dead. Hand control back within one game frame on aim, pause, state change, transition or a
+  scripted camera; ease out only on a plain release.
+- A camera that jumps must tell the 60 fps in-between renderer (smooth-motion-60fps.md, camera cuts). Check the
+  hook registration results and expose failures through a debug command.
+
 ## Draw distance and fog
 
 - The far limit is usually tied to the fog: fully fogged polygons are dropped, and the game puts its far limit past

@@ -44,3 +44,10 @@ Measure before choosing: a typical cutscene is 512x240 letterboxed and stretched
 filtering makes uneven 2-3 pixel columns. On one port bicubic cut jaggies by about 70% with the same sharpness;
 chroma smoothing that samples the nearest source pixel added steps with bicubic, so it stayed off.
 Compare filter combinations on fixed movie frames (crop sheets) and let the user judge the look.
+
+A dedicated movie enhancer beat bicubic on the same port (no AI upscaling, no new detail): in the presentation path,
+pass 1 removes the 8x8 block grid and rebuilds chroma from 2x2 cells weighted by luma and chroma distance; pass 2
+is a directional (edge-following) pass on a fixed 2x grid; then a linear sample to the output size. Cache the result
+by comparing the scanout bytes, so a still frame is not filtered again. Measured against bicubic: block-edge step
+0.53 vs 1.01, ringing 0.0006% vs 0.076% of pixels, cost 0.29 ms at 1440p. Keep an environment variable and a debug
+command to force each filter for A/B.

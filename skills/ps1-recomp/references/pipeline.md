@@ -108,7 +108,12 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
     native listens on 4370 and Beetle on 4380 by default; there may be no `--help` and an unknown flag may just
     launch the game.
   - `ping` may be answered by an I/O thread without a frame number; use `frame`. `quit` may reply "emu busy or
-    frozen" and still exit cleanly: the run report's `exit_origin` decides.
+    frozen" and still exit cleanly: the run report's `exit_origin` decides. Wait for the exit before killing, and
+    kill only PIDs you started.
+  - `psx_freeze_dump_*.json` pairs (slow frames + hard freeze, one frame, a PC in the BIOS) written at shutdown,
+    even on clean exits, came from the watchdog at process exit on one framework version: not a game freeze.
+  - Menu screenshots (the runtime menu's capture key) failed in headless runs; test menu behaviour through debug
+    commands instead. On Windows an open handle on the compile cache can block the next launch's setup: retry.
   - The executable is named after the window title (underscores for spaces), not `psx-runtime`. It writes
     `psx_last_run_report.json` beside itself, an overlay cache in the build folder, and may record a replay of
     every run into the memory-card folder (check for a switch that turns boot recording off for test runs).

@@ -60,7 +60,11 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
   in-between read the last character's face; snapshot per draw.
 - **2D screens** (title, menus, memory card): skip in-betweens when neither frame has projected 3D.
 - **Camera cuts and teleports**: interpolating across a cut draws a swoop through the level. Detect cuts (eye jump
-  over a threshold, or a large change in orientation) and show the newer frame unblended. Camera mods that move the
+  over a threshold, or a large change in orientation) and show the newer frame unblended. A mod that moves the
+  camera itself (an orbit camera handing back on pause) must signal the cut explicitly: triangle matching still
+  pairs most of the scene and blends a torn frame (22,400 flagged pixels vs about 600). One port's fix: the mod
+  bumps a handoff counter; the scene capture records it when capture *starts* (input and camera run before the
+  frame ends); a different counter between the two paired scenes means no in-between. Camera mods that move the
   view in and out (collision) must not reverse direction between game frames, or the in-betweens show it as flicker.
 - **Fades and night-vision steps** are often the game's own uneven 20 Hz steps; check with 60 fps off.
 

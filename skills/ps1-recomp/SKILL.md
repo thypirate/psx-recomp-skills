@@ -2,9 +2,9 @@
 name: ps1-recomp
 description: Recompile a PlayStation 1 (PS1/PSX) game into a native PC port with the PSXRecomp static recompiler, starting from a disc the user owns - disc probe and identity, seeds, generate/rebuild, headerless overlays, boot smoke tests, coverage, multi-disc games and disc swaps, differential testing against the Beetle PSX reference, packaging and releases. Also covers finding hook sites for enhancements (widescreen, PGXP sub-pixel geometry, 60 fps in-between frames, camera collision, draw distance, texture and movie filters, fast loading, analog input, latency) and running a bug-triage loop with a human playtester and several agents. Use this skill whenever the user works on a PSXRecomp game project or mentions recompiling, porting or enhancing a PS1/PSX game, game.toml, overlays, psx-runtime or psx-beetle, GTE/MIPS hook sites, or a recomp bug such as flicker, wobble or black wedges, even if they do not name PSXRecomp.
 license: MIT
-compatibility: Needs a PSXRecomp checkout (https://github.com/mstan/psxrecomp), git, Python 3, a C/C++ toolchain, and the user's own disc dump and BIOS. Bundled scripts are Python 3 (some need numpy and Pillow) and bash. Optional: a MIPS-capable decompiler such as Ghidra, directly or through the REA MCP server.
+compatibility: Needs a PSXRecomp checkout (https://github.com/mstan/psxrecomp), git, Python 3, a C/C++ toolchain, and the user's own disc dump and BIOS. Bundled scripts are Python 3 (some need numpy and Pillow) and bash. Optionally a MIPS-capable decompiler such as Ghidra, directly or through the REA MCP server.
 metadata:
-  version: "0.4.0"
+  version: "0.5.0"
   status: draft
 ---
 
@@ -84,8 +84,13 @@ Follow the phases in order; each has a reference with commands, checks and traps
    (undeclared overlay entries, self-modifying code, recompiler gaps). [references/overlays.md](references/overlays.md).
 6. **Differential testing against Beetle.** Same disc and BIOS on both, compare state writes, RAM and screens at
    milestones, frame-locked at the game EXE entry. [references/differential-testing.md](references/differential-testing.md).
-7. **Package and release.** Versions from commit subjects, a test build after each push, an audited zip with a
-   checksum. [references/packaging-release.md](references/packaging-release.md).
+7. **Package and release.** Decide the model with the user (a build kit that builds from the player's disc, or a
+   prebuilt executable), versions from commit subjects, a kit tested in a fresh folder the way a player builds it,
+   audited archives with checksums. [references/packaging-release.md](references/packaging-release.md).
+
+Before and after each fix, a determinism probe and a build-to-build equivalence gate prove that the new build still
+plays the game like the old one ([references/differential-testing.md](references/differential-testing.md), last
+section).
 
 Game on more than one disc? Compare the discs, find the disc-change gate and test the swap on the port before the
 first release: [references/multi-disc.md](references/multi-disc.md).
@@ -144,5 +149,5 @@ Run each with `--help` first. All take paths and addresses as parameters; none c
 ## What this skill does not cover yet
 
 Audio (XA/SPU sync at 60 fps and under fast-forward), STR/MDEC decoding internals, identifying PsyQ library
-functions by signature, two-player split screen, and replay determinism across builds. See
+functions by signature, two-player split screen, and player replays across builds. See
 [references/gaps.md](references/gaps.md) for what is known and how to approach them carefully.

@@ -46,7 +46,9 @@ disc. Framework docs: `docs/config_schema.md` (`[game].discs`), `docs/TCP_COMMAN
   frames. Then the recovery path the same way.
 - With a disc roster set, the runtime may look up savestates per disc (a disc tag in the file name). A savestate
   made before the roster existed may need copying under the per-disc name. Check the file names the runtime
-  actually opens before concluding a state "does not load".
+  actually opens before concluding a state "does not load". In the version used here the files were
+  `state_<id>_discN_slotNN` in one folder per BIOS setup: each disc has its own copy of every slot number, the
+  mounted disc's file wins, and an empty slot can load the other disc's state and mount that disc by itself.
 
 ## Reach a later disc's levels without playing through
 

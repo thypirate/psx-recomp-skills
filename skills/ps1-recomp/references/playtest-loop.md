@@ -45,10 +45,24 @@ Framework docs: `docs/PLAYTEST_DIAGNOSTICS.md` (feedback bundles), `docs/PLAYER_
   show the previously presented frame; take the scene check a few frames later.
 - Test loading after a cold LLE BIOS boot too, not only after HLE: a state made on one boot path should restore on
   the other (record the BIOS backend and thread scheduler the run log reports).
+- Slot limits: the runtime may keep a fixed number of slots per save folder (12 in the version used here, files
+  00-11, and the menu wraps). Check the capacity before a brief asks for more; use another memory-card / save folder
+  for each batch beyond it.
+- Frame-exact saves (for example "first gameplay frame"): accept a save only if its stored guest cycle falls
+  between the cycles of the target frame and the next one; otherwise retry from an earlier checkpoint, clearing any
+  held press first. Verify every save in a fresh process: game state, level, disc, 600 frames, a screenshot, and a
+  checksum of the exported files.
 - Keep a save library: one save per bug (just before it), a clean save at the start of each level, a list of what
   each slot shows. Do not overwrite a slot a bug still depends on.
 - Replays: native replay files may desync on a build whose code changed. Block connected pads when playing them
   (a pad press can stop playback).
+
+## A playtest kit
+
+When the playtester should check many levels, hand over one folder: a copy of the build, the disc roster set up
+(multi-disc games), the savestates (plus an overflow folder past the slot limit), one launcher script per disc or
+save folder, and a slot map (UI slot = file slot + 1; what each shows). Add a short checklist of only what automation
+cannot judge (looks, controls, audio, mission scripts, the natural disc change), each item with its disc and UI slot.
 
 ## Captures and detectors
 
