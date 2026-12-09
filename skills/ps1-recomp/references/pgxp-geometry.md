@@ -51,6 +51,16 @@ coplanar decals and bodies on floors fight. A selective depth test (only charact
 each other) fixes in-model sorting errors such as a gun inside a leg, without touching scenery and HUD. Keep it
 optional; check each "clipping" report against Classic first (the bucket sort causes some in the original).
 
+Whole-scene depth fails in a specific way worth knowing: engines link sky and backdrop packets into the first
+ordering-table bucket, give them a depth nearer than the world drawn later, and write depth. Later walls then fail
+the depth test, so the sky covers interiors and black wedges cross alleys (5 of 18 missions on one port). Blanket
+rules (ignore opaque, push far, exempt the HUD, a larger tolerance) did not fix it. Mark backdrops where they are
+emitted, or treat that bucket as painter-ordered only after proving it at every mission start; keep whole-scene
+depth opt-in. A/B depth changes with `screenshot_hires` (native `screenshot` cannot see PGXP) from the same
+savestate and frame, count pixels that differ by more than 16 levels, and attribute a pixel through its
+ordering-table bucket plus submission order (the GPU packet ring may exist only in debug builds). Frame-rate samples
+of 4 s were noise (depth on measured faster than off): use 20 s or more, three runs, mean and p95.
+
 ## Subdivided near polygons
 
 Games cut big near polygons into pieces on screen, placing new corners at screen midpoints (sometimes with a

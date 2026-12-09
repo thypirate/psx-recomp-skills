@@ -41,6 +41,11 @@ General method: `ps1-recomp` `references/pgxp-geometry.md`.
   screen midpoint; otherwise keep the game's point.
 - Depth buffer: leave it off for scenery (the game relies on draw order; a big far sky polygon wins inside the
   cargo plane). A depth test for characters and what they hold only fixes the pistol-in-the-leg.
+  Why whole-scene depth fails (observed in 3 SF3 missions, inferred for 2 more): the engine links sky and backdrop
+  packets into ordering-table rank 1, which draws first, at a depth (about 1,100-1,250) nearer than world geometry
+  drawn later (about 1,580-1,810). The sky then covers interiors and black wedges cross alleys in 5 of 18 missions,
+  and whole-scene mode also displaced the character-only mode. Mark backdrops at their emitter, or prove rank 1 is
+  painter-ordered at every mission start, before offering whole-scene depth; keep it opt-in.
 
 ## 60 fps in-between frames
 
@@ -67,6 +72,9 @@ the other frame, or an in-between that draws differently from the game frame.
 - **Colour**: round in-between colours to 5 bits per channel like the PS1 (faint glare 7/255 must add nothing).
 - **Screen-edge clip**: in-betweens must cut behind-camera triangles at the screen edges as the game frame does,
   or Gouraud colour from a far off-screen corner darkens the wall in two of every three pictures.
+- **Camera mod handoffs** (orbit camera released on pause or R1): triangle matching passes them as "no cut". The
+  mod bumps a handoff counter, the scene capture records it at the first ordering-table capture of the frame, and
+  a changed counter between the paired scenes skips the in-between. Peak torn pixels 22,000+ -> about 1,100.
 - Rotors turn about 60 degrees per game frame: fit each spinning part as a rigid body and rotate it; a straight
   per-vertex lerp makes a grey slab.
 
@@ -93,7 +101,13 @@ General method: `ps1-recomp` `references/camera-and-draw-distance.md`.
   the current wall distance; never back the view out while the game's eye moves in; hold while the game's eye
   moves out; drop predictions after two updates with no wall coming; follow the game's eye exactly when no wall is
   in the way (it bobs with the steps).
-- The right stick already moves the character in SF3: a right-stick camera conflicts with it.
+- **Right-stick orbit camera** (shipped as opt-in in SF3; general method in `ps1-recomp`
+  `references/camera-and-draw-distance.md`): the stock analog control reads both right-stick axes for movement, so
+  the default stays original. Centre only the game's decoded copy of the stick, in the pad decode, before game
+  logic reads it. The camera update runs: copy the previous transform, compute a fresh eye and direction, then a
+  shake pass that ends in the wall test. Rotate eye and direction together right after the eye compute, so the
+  stock wall test clamps the rotated eye. Hand back on aim, pause, state change, transition or a scripted camera
+  mode (the camera objects' mode field), and signal the in-between renderer at each handoff.
 
 ## Draw distance, fog and level of detail
 

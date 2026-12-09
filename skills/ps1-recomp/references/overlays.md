@@ -152,3 +152,36 @@ bytes at that PC, or it falls back to the interpreter. To prove one:
 Measure interpreted instruction counts per session before and after; a port went from about 29,000 interpreted
 dispatches in one level to about a hundred by declaring its level code. Whether the interpreter costs frame rate is a
 separate measurement: compare at equal settings.
+
+### Every level, automated
+
+Before a playtester sees the game, run every level once by script. One port covered 21 levels on two discs with one
+harness:
+
+- Route per level: load a title or menu savestate, press through to the level-select point, write the requested-level
+  variable there (see multi-disc.md, "Reach a later disc's levels"), wait for the briefing or load state with the
+  target level, press on, then run 3,000 guest frames with a neutral pad.
+- Anchor the frame count at the first write of the gameplay state after that press. A write of the same value just
+  before the briefing fooled two pilot runs. After the state change, clear the input override and read the pad at
+  entry and at the end to prove it was neutral.
+- Record per level: frames to the briefing and to gameplay, the state trace, a freeze check, interpreted blocks and
+  instructions with the top PCs per region, overlay RAM compared with the disc file, screenshots at the briefing and
+  at the end, and whether the process was still alive.
+- Keep runs comparable: restore the same hash-checked compile cache before every process (one A/B was reversed for a
+  level because one side's cache already held that level's handler code), run at most two game processes at once,
+  and never quote fps from overlapping headless runs as performance.
+- Put the end screenshots on one contact sheet per disc and look at them.
+
+Triage the flags before calling anything a failure:
+
+- Flag only interpreted PCs outside known heap handler code and lazy stubs, with at least 2 hits or 100
+  instructions. Code that runs once per level (a renderer patcher) shows one hit everywhere; keep it in the
+  receipts, not as a flag.
+- Overlay RAM that differs from the disc file by a few words, already at the briefing and stable afterwards, is
+  data the game writes into its own overlay, not code corruption.
+- Interpreter fallback on a disc without an AOT profile is expected; measure the first native frame and the late
+  interpreted instructions instead.
+- A black end frame can be a death-and-reload fade (an idle pad lets the player die): read the state trace, run
+  past the end point, and let the playtester confirm.
+- A stall at level select can be the harness: if the game reads the requested level once on entry and again each
+  frame, a late write leaves the prompt unarmed. Write it before the screen that reads it.
