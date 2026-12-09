@@ -45,7 +45,10 @@ General method: `ps1-recomp` `references/pgxp-geometry.md`.
   packets into ordering-table rank 1, which draws first, at a depth (about 1,100-1,250) nearer than world geometry
   drawn later (about 1,580-1,810). The sky then covers interiors and black wedges cross alleys in 5 of 18 missions,
   and whole-scene mode also displaced the character-only mode. Mark backdrops at their emitter, or prove rank 1 is
-  painter-ordered at every mission start, before offering whole-scene depth; keep it opt-in.
+  painter-ordered at every mission start, before offering whole-scene depth. SF3 then made whole-scene depth the
+  default of its enhanced look: the backdrop is marked at three guarded sites in the title-time background emitter,
+  by an observer that stays loaded with 60 fps off, and in-between frames exclude it from the depth test (method in
+  `ps1-recomp` `references/pgxp-geometry.md`). Find SF1/SF2's backdrop emitter the same way before turning it on.
 
 ## 60 fps in-between frames
 

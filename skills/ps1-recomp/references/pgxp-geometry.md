@@ -55,8 +55,14 @@ Whole-scene depth fails in a specific way worth knowing: engines link sky and ba
 ordering-table bucket, give them a depth nearer than the world drawn later, and write depth. Later walls then fail
 the depth test, so the sky covers interiors and black wedges cross alleys (5 of 18 missions on one port). Blanket
 rules (ignore opaque, push far, exempt the HUD, a larger tolerance) did not fix it. Mark backdrops where they are
-emitted, or treat that bucket as painter-ordered only after proving it at every mission start; keep whole-scene
-depth opt-in. A/B depth changes with `screenshot_hires` (native `screenshot` cannot see PGXP) from the same
+emitted, or treat that bucket as painter-ordered only after proving it at every mission start. With that done,
+whole-scene depth can be a default of the enhanced look: one port turned it on after (1) an observer that is always
+loaded (not only when 60 fps is on) marked the backdrop at its guarded emit sites, so it draws in the game's own
+order; (2) 60 fps in-between frames recorded the validated GTE SZ of ordinary projected triangles and left the marked
+backdrop out of the depth test; (3) a survey of every mission (54 on/off pairs over 18 missions) found no new sky,
+HUD, text or effect occlusion (the largest differences were foliage edges); (4) the equivalence gate showed both
+profiles identical before and after. Keep the classic look on the original draw order, and keep a switch to turn
+depth off. A/B depth changes with `screenshot_hires` (native `screenshot` cannot see PGXP) from the same
 savestate and frame, count pixels that differ by more than 16 levels, and attribute a pixel through its
 ordering-table bucket plus submission order (the GPU packet ring may exist only in debug builds). Frame-rate samples
 of 4 s were noise (depth on measured faster than off): use 20 s or more, three runs, mean and p95.

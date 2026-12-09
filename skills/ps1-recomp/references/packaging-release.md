@@ -75,6 +75,10 @@ into the build and write it into a `VERSION.txt` in the zip, with the commit for
 - A rolling "test build" (a kit, or a private executable zip if the user allows it) after each push to main (for example from a pre-push hook that runs the builder
   in the background) gets builds to the playtester fast. Upload as a draft first and swap only when the upload
   worked; refuse to build if the main repo pins a framework commit the remote does not have.
+- Root the test build in the main checkout (the parent of git's common dir), not in the checkout the hook started
+  from. A push from a linked worktree once nested the test tree inside that worktree, which has no disc or BIOS, and
+  the nested checkout's submodules took over the worktree's own submodule folders: the build stopped at
+  "pathspec ... did not match", and the worktree's framework pointed at the nested tree.
 - Name ad-hoc fix zips with the version plus a suffix naming the fix (`0.4.8+camfix`).
 
 ## Release
@@ -102,6 +106,15 @@ bundles, scratch notes. `scripts/audit_release.py` does this with an allowlist.
 - A job that never ran in CI (a new kit or cache step merged without checks) is untested: watch it on the first
   release run.
 - Windows PowerShell 5.1 with `$ErrorActionPreference = 'Stop'` treats a native tool's stderr output as fatal.
+- Artifact globs: the publish job downloaded every artifact matching `kit-*`, and a helper artifact named
+  `kit-cache-...` landed beside the kits ("unexpected files in dist"). Give helper artifacts names no download glob
+  matches.
+- Two allow-lists drift: the verify step refused a folder the publish audit allowed on purpose (an open BIOS and its
+  licence). Keep one list, or check both when the kit's contents change.
+- A tool that configure found through hints may not be on the runner's PATH (bare `ccache` failed on the Windows
+  runner). Read the path configure chose (for example `CCACHE_PROGRAM` in `CMakeCache.txt`), with PATH as fallback.
+- Write a carriage return in a script as the escape `'\r'`, not a literal character an editor or line-ending
+  conversion can drop.
 - Line endings: keep shell scripts LF (`.gitattributes`); Windows checkouts with autocrlf can otherwise break them.
 
 ## Windows packaging notes
