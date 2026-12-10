@@ -54,6 +54,27 @@ Framework docs: `docs/PLAYTEST_DIAGNOSTICS.md` (feedback bundles), `docs/PLAYER_
   checksum of the exported files.
 - Keep a save library: one save per bug (just before it), a clean save at the start of each level, a list of what
   each slot shows. Do not overwrite a slot a bug still depends on.
+
+### All-levels save library
+
+Many users want every feature and fix tested on every level, not only where the bug was seen. Build an all-levels
+savestate library as soon as the all-levels smoke passes (overlays.md, "Every level, automated"), and keep it
+current:
+
+- One save per campaign level (and per stage, where a level has several), plus the title and the first menu.
+  Make each at the same well-defined point, for example the first guest frame of gameplay after the briefing or
+  load state, so runs from different levels compare.
+- Reuse the smoke harness route (menu save, write the requested-level variable, press through) to make the
+  saves; verify each one in a fresh process (game state, level, disc, 600 frames, screenshot).
+- Put a README with the library: an install step, the BIOS and boot backend used, a slot map (folder, UI slot,
+  file slot, disc, level number, level name) and how to load a slot. Past the runtime's slot limit, use one
+  save folder per batch, each with its own launcher or `--memcard-dir` line.
+- Keep it separate from the player's own saves and never write the library in place; copy it into each task's
+  build or scratch folder.
+- When a build changes the compatibility stamp, remake or restamp the library (and say which) before the next
+  test round, so no test is skipped because a save was refused.
+- Brief every test or fix agent with the library: which slots cover the levels the change touches, and a pass
+  over all levels before the change goes to the playtester.
 - Replays: native replay files may desync on a build whose code changed. Block connected pads when playing them
   (a pad press can stop playback).
 

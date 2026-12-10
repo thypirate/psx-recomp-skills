@@ -4,7 +4,7 @@ description: Engine knowledge for recompiling the PlayStation 1 Syphon Filter ga
 license: MIT
 compatibility: Builds on the ps1-recomp skill (same repository). Needs the user's own Syphon Filter disc, Python 3 for scripts/find_sites.py, and a PSXRecomp game project.
 metadata:
-  version: "0.4.0"
+  version: "0.5.0"
   status: draft
 ---
 
@@ -42,6 +42,11 @@ Treat any SF1/SF2 statement in this skill as inferred until you observe it in th
    for every known site. Confirm each one before you hook it.
 4. Find the game-state word and the level-load state early. Smoke tests, fast loading and many gates key off them.
 5. Expect self-modifying code in the world renderer. Plan for a runtime-patch profile (see engine-map).
+6. After the all-levels smoke, build the all-levels save library (ps1-recomp `references/playtest-loop.md`): one
+   save per campaign level at its first gameplay frame after the briefing, plus title and menu. The same
+   pending-level write that starts a level by script makes the saves (engine-map, "Disc change"). Count the
+   levels from the game's own level-name table, and leave out arenas and multiplayer maps unless the user asks.
+   SF2 needed 21 campaign saves on two discs and two save folders (12-slot limit).
 
 ## Where to read
 
