@@ -60,3 +60,9 @@ widening one cull constant filled the empty widescreen margins immediately, whic
 - Code that is patched at run time or lives in an overlay needs its own guards per variant.
 - A hook shared by several mods at one site must be allowed by the framework (hooks per mod id); check before adding.
 - Each new hook site may change the savestate compatibility stamp (see playtest-loop.md).
+- The 16-bit offset of a load or store is sign-extended (made-up example: `lui a0,0x8016` + `lw a0,0x9000(a0)` as
+  raw bits reads `0x80159000`, not `0x80169000`). Reading the offset as unsigned once sent one port to a word inside
+  overlay code; always add the signed offset to the `lui` value.
+- A hook on a branch the game can patch at run time (a self-patch table that flips `bltz` to `bgez`, for example)
+  matches only the variant you registered; the other runs the stock code. Decide whether that is what you want, and
+  count both.

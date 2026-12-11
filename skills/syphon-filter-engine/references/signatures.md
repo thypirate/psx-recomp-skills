@@ -1,6 +1,6 @@
 # Finding the sites in another game: signatures
 
-`assets/signatures.json` holds instruction templates (3-8 instructions; the VSync wait needs 13) for 61 engine
+`assets/signatures.json` holds instruction templates (3-8 instructions; the VSync wait needs 13) for 64 engine
 sites, written from Syphon Filter 3 (USA) and checked against Syphon Filter 2 (USA, disc 1). The file holds no
 game bytes: only instruction descriptions with wildcards. `scripts/find_sites.py` searches a boot
 EXE or an overlay for them.
@@ -49,7 +49,11 @@ re-checked.
 
 ## Results on Syphon Filter 2 (USA, SCUS_944.51)
 
-52 of the 59 SF3-form signatures hit once, and both SF2-form variants hit. Matches checked side by side were the
+53 of the 60 SF3-form signatures hit (the linker-stub family with its own per-build count; both character
+renderers match the Gouraud entry and `lwc2` fetch patterns, so those two show 2 hits), and all four SF2-form
+variants hit. Run on the SF3 EXE, all 60 SF3-form signatures hit and the four SF2 forms are absent, as expected.
+The SF2 widescreen, near-clip, character-geometry and 60 fps modules hook these sites and were confirmed at run
+time (hook counters in gameplay) and in a playtest. Matches checked side by side were the
 same code apart from wildcarded fields: world RTPT loop, world-polygon hook, quad links, origin tests, character
 small-triangle keep (0xC3 in both), renderer select by bit 0, VSync wait (same globals), size bounds
 +-0xC0, self-modifying-code writer, camera objects, eye writers, right-stick sites, level wrap, far-model select.
@@ -60,8 +64,13 @@ What differs (observed in the SF2 EXE):
   them with `lwc2` before NCLIP (signature `world_sxy_lwc2_var`). The off-screen flag compares `|SX|` with a
   scratchpad halfword at `+0x3A0`, not the constant 200 (`world_offscreen_bound_var`). That bound is computed when
   the renderer starts from `addiu t1,zero,0xC0`, scaled and clamped below 0x400. For SF2 widescreen, widen that
-  bound or the 0xC0, not a constant in the vertex loop. PGXP needs no packed-field tracking for SF2 world geometry.
-- **Same-side flag test and facing test** at the SF3 places do not exist in SF2 (inferred: added in SF3).
+  bound or the 0xC0, not a constant in the vertex loop. The SF2 port hooks the store of that bound
+  (`world_offscreen_bound_store`, the same code exists in SF3). PGXP needs no packed-field tracking for SF2 world
+  geometry.
+- **Same-side flag test and facing test** at the SF3 places do not exist in SF2 (inferred: added in SF3). SF2 drops
+  a polygon when the sum of its vertices' off-screen flags shows all flagged (`world_flag_sum_drop_var`), and
+  branches on the NCLIP result with no `mtlo zero` before it (`world_facing_branch_var`); both are hooked by the
+  SF2 near-clip port.
 - **Flat character renderer** has a different prologue: both SF2 renderers match the Gouraud entry pattern, and
   both fetch SXY with `lwc2` (no packed fetch). Tell them apart with `char_renderer_calls` (the call
   order picks Gouraud or flat, as in SF3).

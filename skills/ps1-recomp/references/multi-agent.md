@@ -55,8 +55,24 @@ statement that all have exited; open questions at the end; a short separate summ
   before commit).
 - Commit only the parts the playtester approved; never commit another agent's half-finished hunks. Stash or branch
   work that is not yours instead of including it.
-- Re-measure merged builds on a quiet machine: agents' numbers from copied build trees can differ.
+- Re-measure merged builds on a quiet machine: agents' numbers from copied build trees can differ. Before a timing
+  run, check that no other agent's game or build is running (measuring-performance.md).
 - Clean up merged worktrees and build trees with the user's OK; leave worktrees you did not create alone.
+
+## Stacked pull requests
+
+Features ported one per branch, each from the previous, give a stack of pull requests: each one's base is the
+branch below it. If the bottom one merges into the main branch first, merging the others on the hosting site
+merges each into its *base feature branch*, not into main. The site shows them merged, but main lacks their work.
+
+- Before merging, retarget each pull request's base to main. With the GitHub CLI, `gh pr edit --base` failed once on
+  an unrelated GraphQL error (Projects classic); the REST API worked:
+  `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -f base=main`.
+- Or merge bottom-up and retarget the next one to main after each merge.
+- Afterwards, check that each feature's last commit is on main: `git fetch` then
+  `git merge-base --is-ancestor <commit> origin/main` (exit code 0 = it is). If not, open one more pull request
+  from the top branch, or ask the user how to recover.
+- A pull request left open whose changes are already on main changes nothing; close it, with the user's OK.
 
 ## Different agent tools
 

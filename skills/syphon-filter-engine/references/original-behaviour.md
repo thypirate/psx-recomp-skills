@@ -17,3 +17,6 @@ on it. If the original does it, record it and leave it unless the user asks for 
 | Lian fades out when the camera is close | The game's own camera fade. | No. |
 | Texture of the painting scene breaks for 1-2 game frames | Seen in every build including 4:3 Classic. | Not investigated. |
 | Blue lines on the SF2 title screen | Open question: not yet compared with Beetle. | Check first. |
+| SF2: black frames when a level restarts after death (Gulag) | The game's own fade (confirmed in a playtest). | No. |
+| SF2: seam along a ceiling light (Airbase) | Also with 60 fps off; native. | Not investigated. |
+| SF2: Moscow snow falls in 20 Hz steps with 60 fps on | The flakes' own motion is per game frame; in-betweens only carry them with the camera. | Would need snow tagged at its level-object code. |

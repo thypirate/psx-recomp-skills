@@ -19,10 +19,15 @@ stay unchanged.
 | Facing (NCLIP) and quad-half tests | `world_facing_test`, world renderer | Fooled by clamped corners (behind the camera or far past the edge): take the winding from the true 3D corners and keep such quads whole for the GPU near clip. |
 | Full-screen quads (fades, glare, photo frame) | draw offset 192,120 | Test full-screen quads in screen space (with the offset), not only in raw coordinates. Continue the photo-view black frame across the wide screen. Letterbox bars: extend opaque full-width bars. |
 
-- SF2 differs: its per-vertex off-screen bound is a scratchpad halfword computed at renderer start from
-  `addiu t1,zero,0xC0`; widen that. The SF3 same-side and facing test sites do not exist in SF2.
-- **21:9 is not viable.** The engine picks which rooms to draw for a 4:3 view; a much wider view sees into rooms
-  that are never drawn (holes behind stairwell walls). 16:9 rarely shows it.
+- SF2 differs: its per-vertex off-screen bound is a scratchpad word stored at renderer start
+  (`world_offscreen_bound_store`); widen its low half there, keeping the game's 0x3FF cap. The SF3 same-side and
+  facing test sites do not exist in SF2 (see "Porting SF3 modules to SF2" below).
+- **21:9 works with a better near clip.** SF3 first capped widescreen at 16:9 for a black wedge on the Tokyo hotel
+  stairs, read as rooms never drawn for a wider view. The real cause: a wall corner just behind the camera kept
+  in-range screen x/y and packed a zero depth, so the near-clip fix (which looked for saturated corners) missed it and
+  the game's facing test dropped the wall. Recovering every zero-depth corner with negative view depth (any wide
+  view, 16:9 too) fixed it; SF3 then offered "fit to window" up to 21:9. Small gaps at the left edge in two levels
+  stay open, so room visibility may still limit very wide views.
 - Kabul-alley "stripes": walls passing beside the camera were dropped when one corner went behind the camera
   (all-off-one-side cull plus clamping). The fix is a real near clip, below.
 
@@ -137,8 +142,15 @@ General method: `ps1-recomp` `references/camera-and-draw-distance.md`.
 - The DualShock boots digital and the game never switches it to analog, so the stick acts as an 8-way D-pad.
   Lock the emulated pad in analog mode; add a deadzone (20% against drift) and map full stick travel to the full
   range (a full push otherwise reached about 72%, so the character walked instead of ran).
+- SF2 is the same (observed in a playtest: the stick did nothing at the start of a level). Locked analog plus a 20%
+  deadzone fixed it, config only: full tilt runs, half tilt walks, D-pad and buttons unchanged.
 - Button masks (active low): L1 `0xFBFF` = manual aim, R1 `0xF7FF` = lock-on, Start `0xFFF7`. Square fires,
   Circle crouches.
+- **Mouse aim** (SF3, opt-in; method in `ps1-recomp` `references/input-latency-loading.md`): the game updates its aim
+  angles in two places, one in aiming mode and one while walking. Add mouse motion there once per game update. L1
+  takes about 5 game frames to switch into aiming, with the walking code still running: hold the motion for the first
+  aiming update. No signature yet: find the two angle updates by a write trace on the aim angles while turning with
+  the pad.
 
 ## Fast loading
 
@@ -146,3 +158,42 @@ General method: `ps1-recomp` `references/camera-and-draw-distance.md`.
 - Instead, run the host as fast as possible while `state == 1 && CD busy` (framework load predicate). SF3 Tokyo
   briefing: 6.1 s -> 4.6 s, and the game sees exactly the same frames. The briefing text typing (state 0) stays
   at normal speed. A generic "CD busy" speed-up misses this load because the drive plays music meanwhile.
+- SF3 audio around the briefing load (observed): Cross on the title silences the music itself, the cutscene before
+  the briefing is faded out by the game before the load, and the briefing music starts while the drive is still
+  busy. A speed-up still running then swallows the music's start. Speed up only after the game has been silent for
+  about half a second, and present on the wall clock during the speed-up so the briefing bar moves smoothly
+  (`ps1-recomp` `references/input-latency-loading.md`).
+
+## Porting SF3 modules to SF2
+
+SF2's widescreen, character-geometry, near-clip and 60 fps modules are ports of SF3's, and all passed a playtest.
+General method: `ps1-recomp` `references/sibling-ports.md`. Every site was found by pattern (`scripts/find_sites.py`
+plus reading the code around it) and registered on its exact SF2 instruction word. What differed:
+
+- **PGXP.** SF2 does not pack projected vertices: world and character renderers store whole SXY words and reload them
+  with `lwc2` before NCLIP, and the world quad's fourth corner is copied with `lw`/`sw`. The default runtime flavour
+  drops PGXP at those reloads; the framework's PGXP hook flavour keeps it (0.3-2% -> 74-97% precise triangles over
+  seven levels), with no game module. Snow in the Moscow levels is a level object, projected one vertex at a time
+  and repacked on the CPU: PGXP's CPU mode fixed it (79% -> 96% precise there).
+- **Character geometry.** The face-plate slivers SF3 had appeared in SF2 once PGXP was on. All of SF3's character
+  and object hook words matched SF2 exactly (precise culling, weld, character depth test).
+- **Widescreen.** See the SF2 bullet in "Widescreen" above: hook the bound's store, not a constant. The cell bound,
+  the three origin tests, the size bounds and both small-triangle keep tests are the same code as SF3. 16:9 only so
+  far.
+- **Near clip.** SF2 has no same-side test: it sums the vertices' off-screen flags and drops a polygon whose vertices
+  are all flagged, on either side (`world_flag_sum_drop_var`). Hook that drop and keep a polygon with a corner
+  nearer than H/2. The facing test has no spare instruction between the GTE read and the branch, so hook the branch
+  itself (`world_facing_branch_var`); the game's self-patch table can rewrite it to `bgez`, and then the stock test
+  runs. Detect clamped corners by IR1/IR2 overflow too (`ps1-recomp` `references/widescreen.md`). World vertex records
+  are 12 bytes from 8-byte sources ([renderer.md](renderer.md#packed-projected-vertex)). The port fixed streaks on a
+  wall pressed against the camera, kinked wall tile lines beside it and a black wedge at the 16:9 right edge.
+- **60 fps in-betweens.** Same cadence and list roles as SF3 ([renderer.md](renderer.md#frame-structure)). Tags go into
+  the 12-byte world records and the character renderers' 12- and 8-byte records. SF2 turns some linked quads into the
+  triangle of their second half: one more hook re-binds that packet. Moscow snow carries no tag (drawn outside the
+  hooked renderers): it follows the scene's motion in between, and its own fall still steps at 20 Hz. SF2's
+  frame-build vblank already takes 19-21 ms of host time, so in-betweens on the emulation thread slowed heavy levels
+  to 44-58 vblanks a second; the render thread plus a governor timed on the two-second vblank rate fixed it
+  (`ps1-recomp` `references/smooth-motion-60fps.md`). The port moved the framework pin to SF3's (on the fork thypirate/psxrecomp,
+  branch `feat/input-schedule`), which refused all earlier savestates (new overlay ABI).
+- **Parity with SF3 still to port** (at the time of writing): rendering defaults and colour presets, movie filter,
+  button remapping, camera collision, draw distance, wider than 16:9, right-stick camera, fast loading, mouse aim.

@@ -67,12 +67,47 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
   frame ends); a different counter between the two paired scenes means no in-between. Camera mods that move the
   view in and out (collision) must not reverse direction between game frames, or the in-betweens show it as flicker.
 - **Fades and night-vision steps** are often the game's own uneven 20 Hz steps; check with 60 fps off.
+- **Spinning parts cut near the camera.** When the game subdivides a rotor blade near the camera at each game
+  frame's angle, turning the cut pieces makes wedges. Record each original polygon before the game cuts it; in the
+  in-betweens turn the original corners, clip them at the near plane and the viewport yourself, and draw the polygon
+  once with its original texture coordinates, colours and texture page. Hold the newer frame only when no original
+  was recorded.
+- **Bind every texture slot the shader declares.** In-betweens that reuse the game frame's shader must bind a
+  texture to every sampler it has, used or not. One port left an unused HD-texture slot empty: Windows and Linux
+  drivers said nothing, a macOS driver warned and substituted a zero texture. A per-draw sampler audit found about
+  119,000 such draws in under a minute (the audit is on the fork thypirate/psxrecomp, branch
+  `feat/input-schedule`, as `gl_sampler_audit`).
 
 ## Latency and pacing
 
 - Presenting every vblank exposes the driver's frame queue: with VSync, drivers may queue 2-3 frames. Limit frames
   in flight (fence after each swap) and measure aim/shoot feel against 60 fps off.
-- Measure cost per in-between (build + submit) and watch for swap-bound pacing on weak GPUs.
+- Measure cost per in-between (build + submit) and watch for swap-bound pacing on weak GPUs. Measure the way
+  measuring-performance.md describes; most early pacing numbers on one port were wrong for a reason listed there.
+- **Find out whether emulation has slack before budgeting.** If emulation already fills most of each vblank in heavy
+  scenes, any in-between work on the emulation thread slows the game, however cheap the presentation is. The
+  framework's render thread (`[video] render_thread`, `docs/RENDER_THREAD.md`) builds and presents the in-betweens
+  beside emulation: in one heavy level 59.4 vblanks a second with it, 50.0 without, with identical RAM, game frames
+  and in-between images. Two frames in flight (its default) gave the same input-to-swap latency as one.
+
+### A governor that skips in-betweens
+
+Keep a safety net for slow PCs: skip in-betweens while the game cannot keep its speed, never the game frames.
+
+- **Measure lateness as a rate over seconds.** Compare the time of the newest few vblanks with the time of the same
+  number of vblanks about two seconds earlier, minus the nominal periods. A game that keeps up slips 0 however its
+  frames jitter, because the runtime's pacer pays back each late vblank.
+- **Do not read instant lateness.** At full speed, vblank times jitter 10-45 ms around the schedule. A governor timed
+  at present time on the render thread, and one that kept pacer debt per vblank, both read that jitter as lateness
+  and skipped most in-betweens: 20 pictures a second at full game speed.
+- **React only to a lasting shortfall.** Limits of 30/60 ms of slip skipped 5-15% of in-betweens at full speed for
+  nothing; 100 ms (about 5% of two seconds) for the second in-between of a hold and 150 ms for the first did not.
+- **Never step back.** If the second in-between of a hold is skipped after the first was drawn, show the first one
+  again, not the older game frame. A governor that flips between drawn and skipped in-betweens is itself visible as
+  ground jitter.
+- **Reset it on savestate restore** and after a stall the pacer forgives, as the runtime's pacer resets. A governor
+  that was not reset stayed stuck after in-game savestate loads; loads at boot never showed it.
+- Give it an off switch (environment variable and debug command) and counters (drawn, skipped, slip) for A/B runs.
 
 ## Testing
 

@@ -22,6 +22,10 @@ RAM read); "inferred" means read from code only.
   0xC = level-intro movie, 0xD = waiting for a disc change (pushed and popped on a state stack). Other values occur
   in code only. The only writer is one setter routine; a byte next to the word is the transition flag. A nearby SF2
   global that changes every frame is a double-buffer pointer, not the state.
+- The state word is a push/pop stack in SF3 too (observed: one writer, called from a push and a pop path). SF3 new
+  game, observed: 4 (title) -> 6 -> 4 -> 0 (menu) -> 0xC/9 (movie) -> 3 (load) -> 0xC -> 0 -> 2 -> 0 -> 1 -> 8
+  (briefing) -> 0 (gameplay). Some levels have no briefing page; state 8 then passes by itself. The intro movie
+  ignores Cross for its first ~200 frames.
 - `$gp` differs between SF2 and SF3, but the fog, far-limit and pacing globals sit at the same `gp` offsets.
 - **Level index**: the level loader indexes a level table (wraps past 0x26 to 0; SF2 bound
   0x2B, 43 levels), picks a
@@ -30,6 +34,11 @@ RAM read); "inferred" means read from code only.
   0-20 are the campaign, 21-22 bonus movie packs, 23-42 multiplayer arenas (the loader sets an arena flag for
   those). The current level number is a halfword the loader writes; a separate *pending* level value feeds it from
   the title (see Disc change).
+- SF3 pending level for a new game (observed): TITLE zeroes a pending-level word on the title Cross, and the level
+  loader reads it about 6 frames later. Holding it at N while the state is the title starts level N; that is how
+  SF3's all-levels savestate library was made. The second title overlay reads a different word (not used by One
+  Player). Find the word from the loader call in TITLE (a `lui`/`lw` pair right before the level-index call;
+  the `lw` offset is sign-extended).
 
 ## Overlays
 
@@ -148,7 +157,9 @@ Observed on the port with the framework's disc roster (see the ps1-recomp skill,
   file that only the right disc has, then sets the byte and clears the mounted FOG.
 - **Gate**: after the last disc-1 mission's outro the level number advances, TITLE copies it to the pending level
   value and enters a sub-state that polls for the right disc before the next FOG mounts. It rejected disc 1 and
-  accepted disc 2 on its own.
+  accepted disc 2 on its own. A human playtest confirmed the natural route: the disc-1 outro, the swap, and the
+  weapons, health and mission flow carried over to disc 2.
+- Both discs' boot EXEs are byte-identical (observed by hash), so one recompiled EXE serves both.
 - **In-game recovery**: the main loop pushes state 0xD only when the current-disc byte is negative. A tray change
   alone during idle gameplay did not make it negative; the test wrote the unknown value by hand, then the game
   showed the prompt, rejected disc 1 and resumed after disc 2.

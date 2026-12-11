@@ -313,6 +313,27 @@
    }
   },
   {
+   "id": "world_offscreen_bound_store",
+   "area": "widescreen",
+   "role": "Renderer start stores the per-call off-screen bound word to the scratchpad: x half-width in the low half (H*192/38, or H*a1/38, capped at 0x3FF), y in the high half. SF2 reads the low half per vertex (world_offscreen_bound_var); SF3 builds the same word but flags vertices against the 0xC8 constant (world_offscreen_bias).",
+   "pattern": [
+    "addiu t1,zero,0x26",
+    "nop",
+    "div t0,t1",
+    "mflo t1",
+    "sll t1,t1,16",
+    "or t2,t2,t1",
+    "sw t2,0x3a0(v1)"
+   ],
+   "site_offset": 24,
+   "expect_count": 1,
+   "confidence": "medium",
+   "sf2_usa": {
+    "result": "matched",
+    "note": "Matched; the SF2 widescreen port hooks this store and widens the low half by the wide margin (keeping the 0x3FF cap), because SF2 has no immediate to widen. Same code in SF3; whether SF3 reads the word anywhere is unchecked."
+   }
+  },
+  {
    "id": "world_sxy_unpack",
    "area": "renderer",
    "role": "World polygon set-up rebuilds SXY0 from the packed vertex word (11-bit x/y) and loads it with mtc2 gte12 (SXY1/SXY2 follow at +0x20/+0x40).",
@@ -393,6 +414,27 @@
    }
   },
   {
+   "id": "world_flag_sum_drop_var",
+   "area": "renderer",
+   "role": "SF2-style polygon drop: the off-screen flags of the 3-4 vertex records are summed, shifted into the sign bit (sll 13) and bltz drops the polygon when every vertex is flagged, off either side.",
+   "pattern": [
+    "addu t4,t4,t5",
+    "addu t4,t4,t6",
+    "addu t3,t4,t7",
+    "sll t3,t3,13",
+    "bltz t3,*",
+    "lw t3,0x4(t0)"
+   ],
+   "site_offset": 16,
+   "expect_count": 1,
+   "variant_of": "world_same_side_test",
+   "confidence": "high",
+   "sf2_usa": {
+    "result": "matched (SF2 form)",
+    "note": "SF2 form of world_same_side_test, hooked by the SF2 near-clip port (every world polygon passes it; a polygon with a corner nearer than H/2 is kept). Unlike SF3's same-side test it also drops polygons whose corners lie off screen on both sides."
+   }
+  },
+  {
    "id": "world_facing_test",
    "area": "renderer",
    "role": "SF3 world polygon facing test (mtlo zero, then bltz on the NCLIP result).",
@@ -410,6 +452,27 @@
    "sf2_usa": {
     "result": "missing",
     "note": "Not present: SF2 has no mtlo zero before the bltz on the NCLIP result."
+   }
+  },
+  {
+   "id": "world_facing_branch_var",
+   "area": "renderer",
+   "role": "SF2-style world facing test: bltz on the NCLIP result (MAC0 read by mfc2) with no mtlo zero in between; hook the branch itself.",
+   "pattern": [
+    "mfc2 t7,gte24",
+    "lui t6,0xfeff",
+    "bltz t7,*",
+    "ori t6,t6,0xffff",
+    "addu t4,t8,zero",
+    "beq s4,zero,*"
+   ],
+   "site_offset": 8,
+   "expect_count": 1,
+   "variant_of": "world_facing_test",
+   "confidence": "high",
+   "sf2_usa": {
+    "result": "matched (SF2 form)",
+    "note": "SF2 form of world_facing_test, hooked by the SF2 near-clip port. The game's self-patch table can rewrite this branch to bgez; a hook registered on the exact bltz word then does not match and the stock test runs."
    }
   },
   {

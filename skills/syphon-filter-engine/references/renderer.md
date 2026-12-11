@@ -8,6 +8,13 @@ Addresses are SF3 USA examples. Find the same code in another game with `scripts
   reached ([enhancement-sites.md](enhancement-sites.md#frame-pacing)), then the game builds the next frame.
 - The game submits **6 ordering tables** per frame into the back buffer (a library DMA start call, `a0` = list
   head). The picture is shown 3 vblanks later. Double buffers at y 0 and 240; main draw offset y 120 / 360.
+- **Hold cadence and list roles** (observed in SF2 and SF3, every level): the frame-end function waits for its
+  minimum of 3 vblanks. In the vblank after the second repeated present the game builds the next frame and sends its
+  six lists to the hidden buffer; that frame is shown one hold later. So at both repeated presents of a hold, the
+  frame on screen and the next one are complete: in-betweens at 1/3 and 2/3 add no latency. List order: the clears,
+  then the scene (world, characters, objects, shadows), then HUD lines and panels, then the HUD font (the scene and
+  HUD lists are numbered 3, 4 and 5 in both ports' debug output). Holds are always 3 vblanks
+  in gameplay; 2 or 4 around cutscene skips, longer at death. Find the scene list per frame; do not hard-code it.
 - **Draw offset is centred: (192,120).** Primitives use coordinates around 0, so a full-screen quad spans about
   -192..192 x -120..120. Fades, cutscene letterbox bars and the glare tile are such quads.
 - **Primitive buffer**: one work pointer (`world_fog_primbuf_copy` prints its address), per-buffer bases, a per-level size (SF3 Mine
@@ -22,9 +29,17 @@ The world renderer stores each projected corner as one word:
 that field. PGXP must follow exact positions through the `andi 0x7FF` / shift / or arithmetic, or "smooth"
 geometry covers almost nothing (SF3: 6.8% of triangles before, 95.5% after teaching PGXP these fields).
 
-SF2 does not pack (observed in its EXE): it stores SXY with `swc2` into 12-byte vertex records and loads them with
-`lwc2` before NCLIP, and its off-screen test reads a bound from the scratchpad instead of a constant
+SF2 does not pack (observed in its EXE and at run time): it stores SXY with `swc2` into 12-byte vertex records and
+loads them with `lwc2` before NCLIP, and its off-screen test reads a bound from the scratchpad instead of a constant
 ([signatures.md](signatures.md#results-on-syphon-filter-2-usa-scus_94451)). SF1 is unchecked.
+
+SF2 world vertex records (observed): +0 SXY (GTE-saturated, -1024..1023), +4 SZ with bit 16 set when `|SX|` is over
+the bound, +8 colour. The sources are 8 bytes each (VXY, VZ), transformed three at a time, so a record pointer maps
+to its source vertex as `source_base + (ptr - record_base) / 12 * 8`. Polygons index records by byte offset. The bound
+is stored once per renderer call: x half-width `H * 192 / 38` (or the caller's size instead of 192), capped at 0x3FF,
+and y `H * 120 / 38`, as one scratchpad word (`world_offscreen_bound_store`); the per-vertex test is its only reader.
+SF3 builds the same word but tests its vertices against the constant 200. SF2's two character renderers keep 12-byte
+(SXY, SZ, colour) and 8-byte (SXY, SZ) records in the scratchpad.
 
 ## World renderer (rooms, scenery)
 
@@ -86,6 +101,9 @@ SF2 does not pack (observed in its EXE): it stores SXY with `swc2` into 12-byte 
   in anything that redraws it.
 - **Fire/particles**: libgs `GsSortSprite` rotated sprites (become quads), static 32x32 texture, additive; each
   particle record has a life counter (SF3 `+0x26`).
+- **Snow** (SF2 Moscow levels, observed): a level object whose handler code comes from the level's DLF archive. It
+  projects each flake with RTPS outside the hooked renderers and splits and repacks the result on the CPU. It needs
+  PGXP's CPU mode to stay precise and carries no 60 fps identity tag; its fall steps at 20 Hz in the original.
 - **Aiming reticle**: drawn as layers, the current one plus fading copies of the last few frames.
 - **Cutscene letterbox**: two opaque black quads (SF3 -192..192 x -120..-70 and 70..120).
 - **HUD text** (ammo, ARMOR, countdown clock) is glowing see-through sprites, drawn in a fixed font (clock glyphs

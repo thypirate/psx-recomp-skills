@@ -1,10 +1,10 @@
 ---
 name: ps1-recomp
-description: Recompile a PlayStation 1 (PS1/PSX) game into a native PC port with the PSXRecomp static recompiler, starting from a disc the user owns - disc probe and identity, seeds, generate/rebuild, headerless overlays, boot smoke tests, coverage, multi-disc games and disc swaps, differential testing against the Beetle PSX reference, packaging and releases. Also covers finding hook sites for enhancements (widescreen, PGXP sub-pixel geometry, 60 fps in-between frames, camera collision, draw distance, texture and movie filters, fast loading, analog input, latency) and running a bug-triage loop with a human playtester and several agents. Use this skill whenever the user works on a PSXRecomp game project or mentions recompiling, porting or enhancing a PS1/PSX game, game.toml, overlays, psx-runtime or psx-beetle, GTE/MIPS hook sites, or a recomp bug such as flicker, wobble or black wedges, even if they do not name PSXRecomp.
+description: Recompile a PlayStation 1 (PS1/PSX) game into a native PC port with the PSXRecomp static recompiler, starting from a disc the user owns - disc probe and identity, seeds, generate/rebuild, headerless overlays, boot smoke tests, coverage, multi-disc games and disc swaps, differential testing against the Beetle PSX reference, RAM equivalence checks between builds, packaging and releases. Also covers finding hook sites for enhancements (widescreen, PGXP sub-pixel geometry, 60 fps in-between frames, camera collision, draw distance, texture and movie filters, fast loading, analog input, latency) and running a bug-triage loop with a human playtester and several agents. Use this skill whenever the user works on a PSXRecomp game project or mentions recompiling, porting or enhancing a PS1/PSX game, game.toml, overlays, psx-runtime or psx-beetle, GTE/MIPS hook sites, or a recomp bug such as flicker, wobble or black wedges, even if they do not name PSXRecomp.
 license: MIT
 compatibility: Needs a PSXRecomp checkout (https://github.com/mstan/psxrecomp), git, Python 3, a C/C++ toolchain, and the user's own disc dump and BIOS. Bundled scripts are Python 3 (some need numpy and Pillow) and bash. Optionally a MIPS-capable decompiler such as Ghidra, directly or through the REA MCP server.
 metadata:
-  version: "0.7.0"
+  version: "0.8.0"
   status: draft
 ---
 
@@ -92,9 +92,10 @@ Follow the phases in order; each has a reference with commands, checks and traps
    prebuilt executable), versions from commit subjects, a kit tested in a fresh folder the way a player builds it,
    audited archives with checksums. [references/packaging-release.md](references/packaging-release.md).
 
-Before and after each fix, a determinism probe and a build-to-build equivalence gate prove that the new build still
-plays the game like the old one ([references/differential-testing.md](references/differential-testing.md), last
-section).
+Before and after each fix, enhancement and framework move, a RAM equivalence check proves that the new build still
+plays the game like the old one: a write-order gate from power-on, or RAM checkpoints from savestates
+(`scripts/ram_checkpoints.py`). What it proves, how to make it deterministic and how to read a difference:
+[references/ram-equivalence.md](references/ram-equivalence.md).
 
 Game on more than one disc? Compare the discs, find the disc-change gate and test the swap on the port before the
 first release: [references/multi-disc.md](references/multi-disc.md).
@@ -131,6 +132,16 @@ level; frame-exact routes; one-frame flash detection
 (`scripts/flash_detect.py`); compare against Classic / 4:3 / 60 fps off and Beetle before calling it a port bug;
 before/after numbers with repeats; a test zip; commit only after the playtester's OK; a plain-words fix log.
 
+Frame-rate and pacing numbers are easy to get wrong (debug polling, other processes, background compilation,
+loads at boot instead of in-game): read [references/measuring-performance.md](references/measuring-performance.md)
+before any speed A/B.
+
+## A second game on the same engine
+
+Porting a finished port's features to a sibling game (sequel, prequel): find sites by pattern, re-derive each data
+layout, re-measure cost, walk a feature-parity checklist, and plan savestates for the framework pin move. Read
+[references/sibling-ports.md](references/sibling-ports.md).
+
 ## Several agents or sessions
 
 Give each task its own git worktree, build directory and debug port; never kill processes by image name; brief
@@ -147,6 +158,7 @@ Run each with `--help` first. All take paths and addresses as parameters; none c
 | `scripts/psxexe_to_elf.py` | Wrap a PS-X EXE or a headerless overlay (`--raw --load ADDR`) as ELF32 MIPS for a disassembler; `--overlay FILE@ADDR` builds a per-phase RAM image and refuses to overwrite non-zero bytes. |
 | `scripts/smoke_boot.py` | Headless, muted boot test over the debug server: `--watch` addresses, `--expect` values that must hold, `--press FRAME:BUTTONS`, sampling by frame. |
 | `scripts/mips_xref.py` | No disassembler installed? Disassemble a range, find who builds an address (`lui`/`addiu`, `jal`), list call targets, score a headerless overlay's load base by its internal calls. |
+| `scripts/ram_checkpoints.py` | Hash guest RAM and the scratchpad at fixed frames from a savestate with scheduled input, then compare two builds' runs (frame offsets reported apart from real differences). |
 | `scripts/flash_detect.py` | Find one-frame flashes in a folder of consecutive frames (burst captures or frames pulled from a video). |
 | `scripts/version.sh` | SemVer of a commit from `feat:` / `fix:` / `chore:` subjects since the newest `vX.Y.Z` tag. |
 | `scripts/audit_release.py` | Refuse a release zip or folder that holds disc images, BIOS files, saves, cards or generated code. |
