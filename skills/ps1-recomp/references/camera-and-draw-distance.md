@@ -68,6 +68,13 @@ handle those polygons, or collision trades one bug for another.
 - Watch the packed depth: if depth is stored in a few bits of a packed word, it wraps past its maximum, and the
   ordering-table index is bounded by it. Stay below the wrap, or clamp.
 - Room/cell visibility may also have a far test; objects often have caller-given far limits.
+- Ask the user before offering a longer draw distance at all. It shows scenery the original never showed, so a
+  port that aims to feel like the original may not want it, even as an option. One port shipped Far, Farther and
+  Maximum and then removed all three, keeping only the level-of-detail fix below (it removes a flaw of the original
+  and changes nothing else in the level).
+- Removing a shipped option: keep the package, feature and option ids so the player's saved settings still load,
+  and change only the names shown in the menu. Keep the old test-run override (environment variable) in RAM gates
+  or A/B scripts that still run base builds which have the option, pinned to the original value.
 
 ## Level of detail
 
