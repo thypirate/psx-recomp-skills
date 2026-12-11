@@ -28,6 +28,12 @@ The debug server's CD sector history (recent sector numbers with a prefix of the
 sectors a load really read. Matching that prefix and the RAM bytes after the load to the file is strong evidence for
 "this file, read from this place, lands here".
 
+Check a suspected cause's premise before designing its fix. When two setups differ and the difference is blamed on
+a file, compare the files' hashes first, and repeat the A/B that pointed there. On one port a disc-2 slowdown was
+blamed on a test kit that lacked the local boot EXE file; both discs' boot EXEs were byte-identical, and the one-run
+A/B behind it was confounded by background compilation (measuring-performance.md). A framework fix branch had been started for it and was
+thrown away.
+
 When a later finding contradicts an earlier one, write it as a **CORRECTION** next to the old entry (what was
 claimed, what was observed, how), instead of silently editing the old line. Other sessions and agents may already
 rely on the old claim.

@@ -50,6 +50,13 @@ disc. Framework docs: `docs/config_schema.md` (`[game].discs`), `docs/TCP_COMMAN
   `state_<id>_discN_slotNN` in one folder per BIOS setup: each disc has its own copy of every slot number, the
   mounted disc's file wins, and an empty slot can load the other disc's state and mount that disc by itself.
 
+- The disc roster lives in the staged config in the build folder. In the version used here the post-build step
+  re-staged `game.toml` and wiped the roster: re-run the roster script after every rebuild, or later-disc savestates
+  fail to load.
+- Before blaming something on one disc (a guard image, a per-disc file), extract the boot EXEs of all discs and
+  compare their hashes. In one game both discs' boot EXEs were byte-identical; a fix branch for a "disc 2 boot EXE"
+  cause had been made before that check and was thrown away.
+
 ## Reach a later disc's levels without playing through
 
 Playing to the end of disc 1 for every test is too slow. Find the variable that holds the *requested* level at a

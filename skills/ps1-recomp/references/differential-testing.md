@@ -71,43 +71,6 @@ earlier, all from the CD drive model). So:
 
 ## Same game, two builds: determinism and the equivalence gate
 
-Beetle tells you whether the port matches the console. A cheaper question comes up after every fix: does the new
-build play the game exactly like the old one? Answer it with the native runtime alone.
-
-**1. Prove determinism first.** Run one build several times on the same frame-anchored input schedule and compare a
-per-frame fingerprint from the debug server (one framework version had a `frame_fingerprint` ring: hashes and
-counts of RAM, scratchpad and device-register writes, plus guest cycles; it works in Release builds with the debug
-server on). On one port 3 sequential and 3 parallel runs matched over about 6,100 frames. Traps found on the way:
-
-- Give every run its own fresh, empty memory-card folder. With a full card the title asked "not enough space,
-  continue?" with No preselected, the scripted Cross picked No, and the probe still reported "identical" because
-  only boot and title were compared. Always assert a checkpoint (gameplay state reached), not only equal
-  fingerprints; fail fast when the guest frame stops for a minute or game entry is not reached in time.
-- A cold and a warm run-time compile cache diverged a few frames after game entry (compiled code charged different
-  memory timing than the interpreter; see investigation.md, "Framework fixes"). Until that is fixed, rerun any pair
-  where the build's cache grew.
-
-**2. The gate.** Run BASE and NEW on the same schedules and compare:
-
-- Same game-entry frame: compare writes in order from power-on. Different entry frame: compare frame by frame from
-  game entry. A locate mode that reruns with recording and names the first differing write (address, value, PC,
-  return address) turns a failure into a lead. Exit codes: identical, differs, run failed.
-- Pin the options in two profiles: *faithful* (every enhancement off) and *shipped* (player defaults, where gameplay
-  options may cause expected differences). Run each build from a private staged copy with one common options file,
-  so a build folder's own settings file cannot leak in.
-- Compare the memory-card images after shutdown too: a deliberate one-byte fault in card saving matched all 3,100
-  frame fingerprints and was caught only by the card diff.
-- Add checkpoints that read RAM (`ram8|ram16|ram32@addr = value`) at points of the route (health after damage, an
-  item after a pickup). Heap object addresses belong to one fixture savestate, not to the game. Routes are brittle
-  (a turn of 12-15 frames reached a pickup; 10, 11 and 16+ missed): record the frame counts in the schedule header.
-  An input schedule that carries analog axes (`frame pad [hold [lx ly rx ry]]`, axes 0-255 with 128 at centre)
-  needs the same parser in both builds.
-- Prove the gate with controls: a host-only change (60 fps in-betweens) must pass; a gameplay change (a camera wall
-  margin) must fail and the locate mode must name the code; a debugger write on NEW only must be caught at the next
-  checkpoint.
-- Savestates carry the codegen hash and an ABI tag. A runtime change that alters either refuses older fixtures:
-  re-save fixtures into a new folder per runtime, keep the old ones apart, and report a refusal as a result.
-- Hook-site coverage from Release traces sees only dispatch targets and block leaders: 47 of 68 hook sites showed
-  no hit on one port, including one whose effect the gate did detect. Report "no hit" as unconfirmed, not unreached.
-- Cost: 11 scenarios took 6-11 minutes per profile with BASE and NEW in parallel. The gate proves equivalence for
-  those inputs only; console fidelity still needs Beetle.
+Beetle tells you whether the port matches the console. Whether a new build still plays the game exactly like the old
+one (after every fix, enhancement or framework move) is answered with the native runtime alone: see
+[ram-equivalence.md](ram-equivalence.md).

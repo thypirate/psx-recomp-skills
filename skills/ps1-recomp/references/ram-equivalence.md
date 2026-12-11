@@ -1,0 +1,99 @@
+# RAM equivalence: does the new build still play the game the same way?
+
+Beetle tells you whether the port matches the console (differential-testing.md). A cheaper question comes up after
+every fix, enhancement and framework move: does the new build play the game exactly like the old one? Answer it with
+the native runtime alone, by comparing guest RAM.
+
+## What it proves, and what it does not
+
+- **Proves**: for these starts, these inputs and these frames, the two builds left the guest in the same state. A
+  change meant to be presentation only (widescreen, PGXP, 60 fps in-betweens, filters, launcher, a framework render
+  fix) must pass. A pass also shows the enhancement's off switch really turns it off (mod off == build without the
+  mod).
+- **Does not prove**: anything about frames, inputs, levels or options you did not run; that the picture is right
+  (compare images for that); that the game matches the console (Beetle); that code you never reached is safe.
+  Hook-site coverage from Release traces sees only dispatch targets and block leaders: 47 of 68 hook sites showed no
+  hit on one port, including one whose effect the gate did detect. Report "no hit" as unconfirmed, not unreached.
+- A **gameplay** change (a camera wall margin, a mouse-aim mod that is on) should fail, and the failure should name
+  the code that writes differently. An enhancement that is on in the shipped profile may differ there by design;
+  it must still match in the profile where it is off.
+
+## Two ways to build it
+
+**A. Write-order gate from power-on** (thorough, slower). Both builds boot, replay one input schedule, and compare a
+per-frame fingerprint of every write.
+
+1. *Prove determinism first.* Run one build several times on the same frame-anchored input schedule and compare a
+   per-frame fingerprint from the debug server (one framework version had a `frame_fingerprint` ring: hashes and
+   counts of RAM, scratchpad and device-register writes, plus guest cycles; it works in Release builds with the
+   debug server on). On one port 3 sequential and 3 parallel runs matched over about 6,100 frames.
+2. *Compare.* Same game-entry frame: compare writes in order from power-on. Different entry frame (a different BIOS
+   phase): compare frame by frame from game entry. A locate mode that re-runs with recording and names the first
+   differing write (address, value, PC, return address) turns a failure into a lead. Exit codes: identical, differs,
+   run failed.
+3. Cost: 11 scenarios took 6-11 minutes per profile with BASE and NEW in parallel.
+
+**B. RAM checkpoints from a savestate** (quick, per level). Both builds load the same savestate, get the same input
+at the same frames, pause at fixed frames, and hash main RAM and the scratchpad. One port compared every enhancement
+this way: module on, module off and a build without the module, at fixed frames on five levels, plus screenshots and
+in-between images, and later all 21 levels. `scripts/ram_checkpoints.py` does the RAM part: `run` once per build,
+then `compare`. With the savestate library (playtest-loop.md) this covers every level in minutes.
+
+## Make it deterministic
+
+- **Start**: power-on with a fresh, empty memory-card folder per run, or one savestate copied into each run's own
+  folder. With a full card one title screen asked "not enough space, continue?" with No preselected; the scripted
+  Cross picked No, and the probe still reported "identical" because only boot and title were compared.
+- **Anchor frames to the guest, never to the wall clock.** Count frames from process start, game entry or the load,
+  as the debug server's counter gives them. A frame number taken when a poll happened to see a state change varies
+  from run to run (by a few frames on one test), and every checkpoint then differs.
+- **Input**: a frame-anchored schedule (`frame pad [hold [lx ly rx ry]]`; active-low pad word; axes 0-255 with 128 at
+  centre), sent while the host is paused at that frame. Both builds need the same schedule parser. Block physical
+  pads (playtest-loop.md, "Automated runs").
+- **Options pinned**: run each build from a private staged copy with one common options file, so a build folder's
+  own settings cannot leak in. Use two profiles: *faithful* (every enhancement off) and *shipped* (player defaults).
+  Name every option and its value in the report.
+- **Compile cache**: a cold and a warm run-time compile cache diverged a few frames after game entry on one framework
+  version (compiled code charged different memory timing than the interpreter; investigation.md, "Framework fixes").
+  Restore the same cache before each run, or turn background compilation off, and re-run any pair whose cache grew.
+- **Assert checkpoints, not only equality**: the game state or level you expect at a frame, a RAM value after an
+  action (`ram16@addr = value`: health after damage, an item after a pickup). Fail fast when the guest frame stops or
+  game entry is not reached in time. Routes are brittle (a turn of 12-15 frames reached a pickup; 10, 11 and 16+
+  missed): record frame counts in the schedule header.
+- **Memory cards**: compare the card images after shutdown. A deliberate one-byte fault in card saving matched all
+  3,100 frame fingerprints and was caught only by the card diff.
+- **List coverage**: write which scenarios, levels, frames and options each run covered, and which hook sites were
+  seen to run. A pass is only as wide as that list.
+
+## Read a difference before calling it a regression
+
+- **Frame offset.** A host pause can land a frame late, and one frame of game time changes thousands of words. On one
+  port a build without the module differed only where the harness pressed or captured one frame late; another run
+  stopped at frame 601 instead of 600. Record the frame each checkpoint really stopped at, and treat unequal frames as
+  "re-run", not as a difference. Exact pausing (the runtime or a mod stopping the host at vblank N) removes it.
+- **Timers.** Render work changes how long the GPU and DMA take, and a game can read that time through hardware
+  timers. On one port a shipped-profile widescreen change differed from main only in render-side state (primitive
+  pool, ordering tables, render counters) and a controller serial timer baseline; no serial timeout was taken and
+  the pad buffer matched in every snapshot. Name each differing word, show the gameplay-side words (pad buffer,
+  player state, mission script) match, and say so in the report. Exclude a word from the hash only after that.
+- **Random numbers.** Not seen on these ports, but expect it in games that seed or step a generator from a timer,
+  from the pad or once per drawn object: one timing or render-count difference then spreads into AI and effects.
+  Find the generator's state word, check whether it is the first word to differ, and trace what fed it.
+- **Heap addresses** belong to one fixture savestate, not to the game; an allocation-order change moves them.
+- **Lead from the first difference**: the earliest frame and the first differing write (address, value, PC, return
+  address) name the code. The 64 KB blocks that differ tell you the region (stack, game globals, heap, overlay).
+- **Prove the gate with controls**: a host-only change (60 fps in-betweens) must pass; a gameplay change must fail
+  and locate the code; a debugger write on NEW only must be caught at the next checkpoint. Run BASE against itself
+  too.
+
+## When to run it
+
+- **Every enhancement**, before the playtester sees it: module on vs off vs a build without the module, at least in
+  the faithful profile, on the levels the change touches and then on all levels.
+- **Every framework move**, before and after: same game commit, old pin vs new pin. A pin move can change the
+  savestate ABI tag or codegen hash, and the runtime refuses older savestates (`abi_tag=...(want ...)` or
+  `codegen_hash` in the log). Then compare from power-on routes, re-save the fixtures on the new runtime in a new
+  folder, or stage header-patched copies (rewrite only the ABI field, payload byte-identical) for diagnostics only.
+  Report a refusal as a result, not a pass.
+- **Before a release**, on the release commit against the previous release.
+- Never quote such runs as performance numbers (measuring-performance.md).

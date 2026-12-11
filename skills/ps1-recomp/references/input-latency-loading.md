@@ -9,7 +9,11 @@ Framework docs: `docs/CONTROLLER_MODE.md`, `docs/NATIVE_PERIPHERALS.md`, `docs/P
 - A DualShock powers up in **digital** mode. Many games read analog sticks only if the pad is already analog and never
   switch it themselves; then the stick acts as an 8-way D-pad. Lock the emulated pad to analog (controller mode config)
   if the game supports analog; check the pad mode the game sees (`pad_status`).
+  Test the stick at the very start of a level with a fresh process: on one port a playtester found the stick dead
+  there, though automated runs (which send D-pad input) never showed it. In the version used here the fix was
+  config only (a `[controller]` block: analog default mode, locked).
 - Use a radial deadzone (around 20% fixed stick drift on common pads) applied to sticks and to any stick-to-D-pad fold.
+  A 10% default let a worn stick that rests just off centre walk the player.
 - Map full physical travel to the full PS1 range; a mapping that reaches only ~70% makes characters walk instead of run.
 - Button masks are active low (`0xFFFF` = nothing pressed). In the debug protocol `set_input` took buttons as a hex
   string and stayed in effect until `clear_input` in the version used here; check yours.
@@ -18,6 +22,13 @@ Framework docs: `docs/CONTROLLER_MODE.md`, `docs/NATIVE_PERIPHERALS.md`, `docs/P
 - Connected physical pads feed input into hidden or headless test runs on some platforms. Block them in automated
   runs (SDL hints: disallow background joystick events and disable the joystick backends; see playtest-loop.md).
 
+- **Mouse aim** (opt-in mod on one port; the framework side is on the fork thypirate/psxrecomp, branch
+  `feat/input-schedule`): add the mouse's motion to the game's own aim angles at the places the game updates them
+  (one for aiming, one for walking), once per game update. Carry the leftover fraction so rounding loses no motion;
+  drop motion older than a few game frames (8 on that port), so a stall never becomes a jump. A mode switch that
+  takes the game a few frames (pressing the aim button: about 5 frames of walking code still running) must hold the
+  motion for the first aiming update instead of dropping it: a flick right after the press arrived at about 60%
+  before that fix. Save motion not yet applied in savestates. Keep it off by default.
 - Button remapping UI: synthetic key events do not update SDL's held-key snapshot, so test remaps with an SDL
   virtual gamepad and a keyboard-state fixture against the production input objects, and assert the active-low pad
   word. Keep ImGui widget IDs stable (changing labels lose focus). On a controller, a tap binds and a
@@ -45,3 +56,16 @@ Framework docs: `docs/CONTROLLER_MODE.md`, `docs/NATIVE_PERIPHERALS.md`, `docs/P
   covers them. Measure wall time and guest frames before and after; guest frames must not change.
 - Phases inside a "load" (text typing animation, the actual read) may need separate signals; a state shared with
   gameplay cannot be accelerated blindly.
+- **Present on the wall clock during host turbo.** A turbo that presented one in every N guest frames made a loading
+  bar move in jumps (6-9 pictures in a 2.8 s load, gaps of 340-650 ms). Presenting once per wall-clock frame period
+  instead, and letting presented turbo frames skip the wall pacer, showed every game frame of the bar with no longer
+  load (fork thypirate/psxrecomp, branch `feat/input-schedule`, at the time of writing). Headless runs may return
+  before the present path, so an equivalence gate cannot see this change; test it with a window.
+- **Turbo and sound.** Running the host fast does not change guest audio (the SPU output per guest frame was identical
+  with and without turbo), but the host's audio sink drops what plays during turbo. One game started its briefing
+  music while the drive was still busy, so the speed-up swallowed the music's start and it jumped in late and quiet.
+  Fix that kept the original feel: start a requested speed-up only after about 500 ms of silence (queued output
+  included), and keep audible output queued instead of discarding it (the fork branch above has it). That load
+  then took about as long as at normal speed (4.2 s, against 2.9-3.5 s with the old turbo), which the user accepted. A host-side fade was tried and dropped because the user wanted the original behaviour: ask
+  the user which they want before shaping audio. Earlier turbo-vs-normal audio differences on that port came from
+  wall-clock button presses in the test, not from turbo.

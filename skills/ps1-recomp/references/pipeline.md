@@ -120,7 +120,14 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
   - Coverage counters: `overlay_loader_status` over the debug server, and the run report's `interp_detail`
     (per-address counts by place: BIOS, EXE text, overlay; the hottest PCs).
   - `screenshot` / `screenshot_file` capture native VRAM and cannot show PGXP or upscaling; use the hi-res capture
-    commands for that.
+    commands for that. `screenshot_file` replied before the file existed (wait for the file), and failed with
+    "display disabled" while the game had the display off.
+  - `write_ram` wrote one byte in the version used here; write words with the bulk write command.
+  - The build folder holds a staged copy of `game.toml`, made when CMake configures. After editing `game.toml`,
+    copy it into the build folder (or re-configure), then re-run any script that edits the staged copy (the disc
+    roster, multi-disc.md).
+  - Packaged player builds may link only the open BIOS: a `--bios` option for the user's retail BIOS is then
+    ignored and saves go to the open-BIOS folder. Make retail-BIOS savestates with a development build.
 - Multi-player games: set the player count in `game.toml` and the build if the game has a two-player mode.
 
 ## 5. Toolchain traps
@@ -128,8 +135,19 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
 - **Windows**: follow `docs/WINDOWS_TOOLCHAIN_TRAPS.md`. Source the toolchain's environment script in every shell;
   Git Bash or MSYS put their own `bin` first, and a foreign `libstdc++`/`libc++` DLL makes tools exit non-zero with no
   output. A bare `python` or `python3` may be the Microsoft Store stub (which one depends on the toolchain); check
-  both print a version. Newer clang versions can reject vendored libraries
-  (one port needed a define to disable a consteval check in a bundled formatting library): fix it in the framework.
+  both print a version (the `py -3` launcher is a reliable fallback). Newer clang versions can reject vendored
+  libraries (one port needed a define to disable a consteval check in a bundled formatting library): fix it in the
+  framework.
+- **Windows shells, for scripts and agents:**
+  - Git Bash's `sed` drops carriage returns: `sed` on a CRLF file writes LF lines, also with `-i`. Use `sed -b` to
+    keep CRLF, or edit such files with a tool that keeps line endings.
+  - A script (Python, PowerShell) that runs a bare `bash` may start WSL's bash, not Git Bash; `cd /d/...` then
+    fails. Call Git Bash by its full path (for example `C:/Program Files/Git/usr/bin/bash.exe`; ask the user where
+    it is installed).
+  - On one setup, a doubled backslash inside a shell heredoc sent through an agent's shell tool reached the program
+    as a single one, so `\a` in a Windows path became a control character in a written file (seen once, not
+    reproduced in a later check). Write files that contain Windows paths with a file-editing tool, and check scripted
+    edits for control characters.
 - **macOS**: a stale partial libc++ under the Command Line Tools include path can shadow the SDK's (`#include
   <string>` fails with the system clang). Fixing it needs the user (admin rights); ask.
 - **Disk space**: probes and burst captures fill disks fast (tens to hundreds of GB of PNGs). Delete raw frames after

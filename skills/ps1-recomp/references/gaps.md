@@ -33,11 +33,12 @@ pad mapping, netplay (`docs/NETPLAY.md`). Set the player count in the config if 
 
 Not covered: player replays that stay in sync across builds. Native replays desynced when the code digest changed.
 For tests, use a frame-anchored input schedule, a determinism probe and a build-to-build equivalence gate
-(differential-testing.md, last section); for players, ask the
+(ram-equivalence.md); for players, ask the
 framework maintainers what replay compatibility is promised (`docs/PLAYER_REPLAYS.md`, `docs/TAS_CHECKPOINTS.md`).
 
 ## Other
 
-- Lighting and shadow enhancements, mouse aim, modern movement: no lessons yet.
+- Lighting and shadow enhancements, modern movement: no lessons yet. Mouse aim: one port's approach is in
+  input-latency-loading.md.
 - Linux/macOS/Steam Deck builds: the source port shipped and play-tested Windows zips only; other platforms were
   built as source kits but not play-tested.

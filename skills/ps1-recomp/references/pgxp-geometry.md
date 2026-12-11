@@ -13,6 +13,18 @@ Use the runtime's geometry-correction statistics (`geom_correction` at the time 
 per scene, and which triangles are native or mixed. Mixed triangles (some vertices precise, some not) crack meshes;
 partial coverage can look worse than none.
 
+- **Try the framework's PGXP build flavour first.** The default runtime flavour can drop the precise value where a
+  renderer stores projected XY and reloads it (`swc2` then `lwc2`), or copies a corner with plain `lw`/`sw`. The
+  PGXP hook flavour (at the time of writing an argument to the game runtime's CMake function) keeps it. On one game
+  that alone took precise triangles from 0.3-2% to 74-97% across seven scenes, with no game module. The flavour
+  changes the savestate ABI tag, so older savestates are refused (sibling-ports.md, "Framework pin and savestates").
+- **Attribute what is left.** Split the non-precise share by what it is (effects, letterbox bars, HUD). In one
+  scene snow was 67% of it, letterbox bars 20% and HUD 6%; world, characters and objects were already all precise.
+- **Values split and rebuilt on the CPU.** Effects projected one vertex at a time (RTPS), then split into halves and
+  repacked with CPU arithmetic, lose precision in the basic mode. PGXP's CPU mode (`pgxp_cpu_mode`, tier 2) carries
+  it through add, subtract, shift and merge: that scene went from 79% to 96% precise. Check guest RAM identity on
+  every level with it on and off, and look for side effects (radar blips also moved off the pixel grid).
+
 ## Packed vertex formats
 
 PGXP follows exact values through moves, loads/stores and 16-bit halves. Many engines pack a projected vertex into

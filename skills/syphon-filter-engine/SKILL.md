@@ -4,7 +4,7 @@ description: Engine knowledge for recompiling the PlayStation 1 Syphon Filter ga
 license: MIT
 compatibility: Builds on the ps1-recomp skill (same repository). Needs the user's own Syphon Filter disc, Python 3 for scripts/find_sites.py, and a PSXRecomp game project.
 metadata:
-  version: "0.5.0"
+  version: "0.6.0"
   status: draft
 ---
 
@@ -25,7 +25,7 @@ addresses in the game project's own notes.
 | Game | Boot EXE (USA) | State of knowledge |
 |---|---|---|
 | Syphon Filter 3 | SCUS_946.40 | Full port: every site here observed and used. |
-| Syphon Filter 2 | SCUS_944.51 (disc 1), SCUS_944.92 (disc 2) | All 21 campaign levels on both discs reach the briefing and run 3,000 gameplay frames in an automated smoke (no human playthrough yet); game-state values, overlay and FOG layout, DLF handler archive, self-modifying renderer and disc swap observed. 52 of 59 SF3 site patterns match in the boot EXE (same code, shifted); the world renderer stores vertices unpacked and has an older off-screen test. Hook sites are not yet confirmed at run time. See [references/signatures.md](references/signatures.md). |
+| Syphon Filter 2 | SCUS_944.51 (disc 1), SCUS_944.92 (disc 2, byte-identical boot EXE) | Ported from SF3 and playtested: PGXP, widescreen 16:9, character geometry, near clip, 60 fps in-betweens, analog stick; all 21 campaign levels pass an automated smoke on both discs, and a human playtest passed the natural disc swap, every disc-2 level, campaign carry-over and the ending. Game-state values, overlay and FOG layout, DLF handler archive, self-modifying renderer and disc swap observed. 53 of 60 SF3 site patterns match in the boot EXE (same code, shifted); the world renderer stores vertices unpacked and has an older off-screen test and facing branch (SF2-form patterns). See [references/signatures.md](references/signatures.md) and [references/enhancement-sites.md](references/enhancement-sites.md#porting-sf3-modules-to-sf2). |
 | Syphon Filter 1 | (not checked) | Not tried. Expect the same families; confirm everything. |
 
 Treat any SF1/SF2 statement in this skill as inferred until you observe it in that game.
@@ -47,6 +47,10 @@ Treat any SF1/SF2 statement in this skill as inferred until you observe it in th
    pending-level write that starts a level by script makes the saves (engine-map, "Disc change"). Count the
    levels from the game's own level-name table, and leave out arenas and multiplayer maps unless the user asks.
    SF2 needed 21 campaign saves on two discs and two save folders (12-slot limit).
+7. Porting a feature from a finished port of another game in the series: read ps1-recomp
+   `references/sibling-ports.md`, then this skill's SF2 notes in
+   [references/enhancement-sites.md](references/enhancement-sites.md#porting-sf3-modules-to-sf2). Find every site
+   with `scripts/find_sites.py`; read the code where a pattern has no hit before porting that hook.
 
 ## Where to read
 
@@ -88,6 +92,6 @@ that reads it.
 
 ## Not covered yet
 
-SF1 entirely; SF2 hook sites confirmed at run time, the natural disc-swap route after the last disc-1 outro, DLF
-base across independent load routes; audio and XA streaming in this engine; the multiplayer/arena modes beyond their
+SF1 entirely; SF2 camera collision, draw distance, right-stick camera, mouse aim, fast loading and wider than 16:9
+(not ported yet); DLF base across independent load routes; audio and XA streaming in this engine; the multiplayer/arena modes beyond their
 overlay entries.

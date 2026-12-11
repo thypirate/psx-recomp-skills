@@ -72,7 +72,11 @@ current:
 - Keep it separate from the player's own saves and never write the library in place; copy it into each task's
   build or scratch folder.
 - When a build changes the compatibility stamp, remake or restamp the library (and say which) before the next
-  test round, so no test is skipped because a save was refused.
+  test round, so no test is skipped because a save was refused. A framework pin move or a build flavour change
+  (PGXP) can change it too: plan the library for it before the move (sibling-ports.md, "Framework pin and
+  savestates").
+- Test savestate loads the way the player makes them (in-game menu or hotkey, several in a row), not only at boot:
+  one pacing bug appeared only after in-game loads (measuring-performance.md).
 - Brief every test or fix agent with the library: which slots cover the levels the change touches, and a pass
   over all levels before the change goes to the playtester.
 - Replays: native replay files may desync on a build whose code changed. Block connected pads when playing them

@@ -46,12 +46,21 @@ The worst widescreen bugs are polygons with a vertex behind or beside the camera
   boundary case `z == H/2` as behind.
 - Near-clip subdivision: check each new corner on its own; skipping a whole piece because one corner lacks a saved
   projection leaves sub-pixel cracks.
+- **Not every near corner is clamped.** A corner just behind the camera can keep ordinary-looking screen
+  coordinates and get depth 0. A near-clip fix that looks only for saturated coordinates misses it, and the game's
+  facing test drops the wall. Also treat a corner with depth 0 whose true view depth is negative as near, in every
+  wide view (16:9 too). Draw such a polygon from its 3D corners, clipped at the camera; if no projection is
+  available, drop the packet rather than draw it from its wrong screen words.
+- Corners far to the side can be clamped before the divide: RTPT saturates the view x/y (IR1/IR2, 16 bits), so the
+  screen x stops at `H * 0x7FFF / SZ`, which can lie inside a wide screen at large depth. Count those as clamped too.
 
 ## Limits to accept
 
 - Room/portal visibility is decided for a 4:3 view in many engines: rooms outside that view do not exist for the
-  frame, so a much wider view sees into nothing. 16:9 rarely shows it; 21:9 often does. Shipping 16:9 only is a
-  reasonable outcome; widening the visibility pass is engine work.
+  frame, so a much wider view sees into nothing. Before you accept that limit, rule out near corners first: one port
+  capped widescreen at 16:9 for a black wedge on a staircase that turned out to be a depth-0 corner (above). With
+  that fixed, it offered a "fit to window" width up to 21:9, with small gaps at one edge in two levels still open.
+  Widening the visibility pass itself is engine work.
 - 2D backdrops of finite width fall back to 4:3 (see the framework doc).
 - Measure progress with a dark-pixel count on fixed routes at the wide edges, but check what the dark pixels are: a
   dark doorway is content, not a hole.
