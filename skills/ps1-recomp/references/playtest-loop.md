@@ -79,6 +79,13 @@ current:
   one pacing bug appeared only after in-game loads (measuring-performance.md).
 - Brief every test or fix agent with the library: which slots cover the levels the change touches, and a pass
   over all levels before the change goes to the playtester.
+- For an all-levels A/B, load every slot on the old and the new build in one process per save folder and compare
+  what the change could touch (debug-command counters, the game's own words), not screenshot bytes: two runs of the
+  same build rarely give byte-identical frames after a load.
+- Harness traps: the first launch of a fresh build copy compiles its BIOS module into `cache/` and can take over two
+  minutes, so give it a longer startup timeout or warm the cache first. A launch that times out leaves the game
+  running and holding its debug port: kill the process you started on any startup failure. The runtime starts in
+  the executable's folder, so pass the save folder (`--memcard-dir`) and output paths as absolute paths.
 - Replays: native replay files may desync on a build whose code changed. Block connected pads when playing them
   (a pad press can stop playback).
 

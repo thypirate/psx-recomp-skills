@@ -124,6 +124,11 @@ General method: `ps1-recomp` `references/camera-and-draw-distance.md`.
   the far value by the section setup; fully fogged polygons are dropped. The far limit is always past the fog end.
   To see further, move the fog out and raise the far limit with it, staying below SZ 8191 (packed depth wraps).
   The OT overflow test drops polygons past the end: clamp instead.
+- The fog word is rewritten for each section during a frame: reading it from RAM at a random moment gives several
+  values (the area's word most of the time, `0x3FFF` now and then). Read it inside the renderer hook, or take many
+  reads and compare their distributions between builds.
+- A longer scenery distance changes what the player sees in every level. SF3's port removed its Far / Farther /
+  Maximum option to stay faithful and kept only the full-models fix (below), on by default.
 - Objects have caller-given far limits (the origin tests).
 - **Full models at distance**: the model-choice site (`far_model_select`, a `sw v1,*(sp)`) stores the chosen model;
   force the full model there. Guard the primitive buffer: if the last frame came within 16 KB of the end, use the
