@@ -7,8 +7,8 @@ so every agent (whatever tool it runs in) reads them.
 ## Isolation
 
 - **One git worktree and branch per task**, with its own build directory. Disc and BIOS can be hard-linked into the
-  worktree; local framework checkouts can stand in for submodule URLs (`git -c url.<local>.insteadOf=<remote>`),
-  but never write those local URLs into the main repo's config.
+  worktree; local framework checkouts can stand in for submodule URLs (`url.<local>.insteadOf=<remote>` rewrites, given as
+  `GIT_CONFIG_*` environment variables; pipeline.md, "Framework from a local clone"), but never write those local URLs into the main repo's config.
 - **One debug port per agent** (for example 4390 + n), passed with the runtime's port flag. Write the port into the
   brief. Two agents on one port send each other's runtime `load`, `present_shot` and `quit` commands. An agent whose
   harness starts several game processes (base, on and off builds side by side) needs a port range of its own (for

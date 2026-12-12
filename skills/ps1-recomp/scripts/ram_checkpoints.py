@@ -1,6 +1,6 @@
 """RAM checkpoints for build-to-build identity: hash guest RAM at fixed frames, then compare two runs.
 
-Usage (python3, or python / py -3 where python3 is a store stub; run with -I):
+Usage (python3, or the toolchain's own python where python3 is a store stub; run with -I):
   python3 -I ram_checkpoints.py run --exe <runtime> --disc <game.cue> --bios <bios.bin> --out A.json \
       --at 300,600,900 [--slot N] [--memcard-dir DIR] [--ready ADDR:SIZE=VALUE] [--press FRAME:MASK[:HOLD] ...] \
       [--exclude LO-HI ...] [--dump-dir DIR] [--env K=V ...] [--arg EXTRA ...] [--port 4370] [--timeout 600]
