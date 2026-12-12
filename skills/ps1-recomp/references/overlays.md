@@ -116,6 +116,16 @@ interpreted PCs by region (BIOS kernel, EXE text, overlay arena) and the hottest
 `interp_detail` has per-address counts by place (see `docs/RUN_REPORT_INTERP_DETAIL.md` if your version has it).
 Overlay code counted as place "text" means the floor is wrong (section above).
 
+- **Make sure it is real gameplay.** Menus left idle often start an attract demo that looks like live play (on one
+  port, combat started from the player-count menu while the main state word still read "menu"). Follow the real
+  route (New Game, player count, briefing, any mission movie) and confirm it with a state word that changes on
+  entering the level and a screenshot with the in-game HUD. Record the route as frame:button pairs so the next run
+  repeats it.
+- **Report gameplay counters, not whole-run totals.** The run report's totals include boot, menus and movies.
+  Read `overlay_loader_status` at two moments inside verified gameplay and report the difference (native and
+  interpreted dispatches over that frame interval) next to the totals, with the frame range and whether the
+  runtime compile cache was warm.
+
 Typical causes of interpreted code, and fixes:
 
 | Cause | How it shows | Fix |

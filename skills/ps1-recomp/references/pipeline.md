@@ -16,9 +16,8 @@ the authority for commands; `docs/config_schema.md` for `game.toml`; `docs/BUILD
     a different commit than the pin records, `U` means a merge conflict.
   - Fix with `git -C <framework clone> submodule update --init --recursive`. That needs network (or local mirrors);
     with neither, ask the user for a clone that already has every submodule. Do not stub or skip a shared core.
-  - The scaffold initializes the submodules recursively from their recorded URLs. Cloning from a local clone with
-    no network needs one `url.<local path>.insteadOf=<recorded URL>` rewrite per submodule (pointing at that
-    submodule's checkout in the local clone), not just one for the framework.
+  - The scaffold initializes the submodules recursively from their recorded URLs. To clone from a local clone
+    instead (a fork checkout, no network, a sandbox), see "Framework from a local clone" below.
   - After the scaffold, run the same status check inside the game project's `psxrecomp/`. Record the framework pin
     and the submodule list in the log's baseline.
 - Create the game repo with the framework's New Project Layout scaffold
@@ -29,21 +28,58 @@ the authority for commands; `docs/config_schema.md` for `game.toml`; `docs/BUILD
   answers from SKILL.md step 2, run it non-interactively:
 
   ```sh
-  sh psxrecomp/tools/new_project_layout/setup_project.sh --yes --name "<Game Title>" --github-repo <folder> \
+  PSXRECOMP_URL=<framework fork URL> \
+  sh <framework>/tools/new_project_layout/setup_project.sh --yes --name "<Game Title>" --github-repo <folder> \
+     --dir <parent folder> --psxrecomp-ref <branch> \
      --players 1 --no-recomp-ui --no-wizard --no-netplay --no-ci --no-fetch-boxart \
      --no-generate --no-build --no-github --disc "<path to the .cue>" --stage-disc
   ```
 
   - The target folder must not exist yet (create the running log afterwards). Its name comes from `--github-repo`,
     not `--name`.
+  - The shell script takes the framework repo only from the `PSXRECOMP_URL` environment variable (its help mentions
+    URLs, but `--psxrecomp-url` is rejected); the branch comes from `--psxrecomp-ref`. The PowerShell script takes
+    `-PsxrecompUrl` and `-PsxrecompRef`.
+  - On Windows, if PowerShell refuses to run scripts (execution policy), run the `.sh` with Git Bash by its full
+    path (for example `C:/Program Files/Git/usr/bin/bash.exe`).
   - `--stage-disc` copies the cue/bin into `disc/`; without it `game.toml` records the dump's absolute path, which
     is machine-specific.
-  - The script calls `python3`. Check `python3 --version` prints a version first: on Windows either `python` or
-    `python3` can be the Microsoft Store stub depending on the toolchain; put a one-line shim on `PATH` if needed.
-  - Framework from a local clone (a fork checkout, or no network): run it with
-    `git -c url.<local path>.insteadOf=<remote URL>` so the submodule records the remote URL but clones locally.
-  - The scaffold makes the first commit itself (with a placeholder author) and already runs the disc probe:
-    `game.toml`, `catalog_identity.json`, `disc_probe.json`, `seeds/` and the boot EXE in `disc/` exist afterwards.
+  - The script calls `python3`. Check `python3 --version` prints a version first. On Windows, `python` and `python3`
+    can be Microsoft Store stubs and `py -3` can find no Python (always under a sandboxed agent's user); put a
+    `python3` shim first on `PATH` that runs the toolchain pack's own interpreter (`<pack>/python/python.exe` in the
+    retcomm cmake-clang pack), and point `PSXRECOMP_PYTHON` at it for the framework's other tools.
+  - The scaffold makes the first commit itself, with a hard-coded author, after the probe has written
+    `game.toml`, `catalog_identity.json`, `disc_probe.json`, `seeds/` and the boot EXE in `disc/`. With the local
+    `generated/` model (below) that commit can include address lists you meant to keep local. To review it first,
+    block it with a `pre-commit` hook that exits 1 (set `core.hooksPath` to the hook's folder in the same
+    environment as the URL rewrites below), then fix `.gitignore`, check the index and commit with the user's
+    author identity. Set `GIT_AUTHOR_NAME`/`GIT_AUTHOR_EMAIL` (and the committer pair) if the user named one.
+- **Framework from a local clone** (a fork checkout, no network, or a sandboxed agent). `git -c` cannot wrap a
+  script, so give the rewrites to every `git` the scaffold starts through `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/
+  `GIT_CONFIG_VALUE_n` environment variables: one rewrite for the framework, one per nested submodule, file
+  transport allowed for submodules, and `safe.directory` entries (an agent sandbox often runs as another OS user,
+  and git then refuses a clone that user does not own). Tested in Git Bash:
+
+  ```sh
+  src=<absolute path of the local framework clone, forward slashes>
+  furl() { case $1 in /*) echo "file://$1" ;; *) echo "file:///$1" ;; esac; }   # Windows: file:///D:/...
+  n=0
+  add() { export "GIT_CONFIG_KEY_$n=$1" "GIT_CONFIG_VALUE_$n=$2"; n=$((n+1)); }
+  add "url.$(furl "$src").insteadOf" "<framework fork URL>"
+  add protocol.file.allow always
+  add safe.directory "$src"
+  for key in $(git config --file "$src/.gitmodules" --name-only --get-regexp '^submodule\..*\.path$'); do
+    path=$(git config --file "$src/.gitmodules" --get "$key")
+    url=$(git config --file "$src/.gitmodules" --get "${key%.path}.url")
+    add "url.$(furl "$src/$path").insteadOf" "$url"
+    add safe.directory "$src/$path"
+  done
+  export GIT_CONFIG_COUNT=$n
+  git ls-remote --get-url <framework fork URL>    # must print the local file URL
+  ```
+
+  The submodule then records the fork URL but clones locally. Nested submodules of submodules need the same
+  treatment; the preflight above shows them. Nothing here touches the global git config.
 - Put the disc dump in `disc/` and the BIOS in `bios/` (both gitignored). On Windows, symlinks need admin or
   Developer Mode, so copies are simpler. Committed files use repo-relative paths only.
 - Check `.gitignore` before the first commit: disc and BIOS folders, `*.bin`, `*.cue`, `SCPH*`, `analysis/`,
@@ -95,6 +131,18 @@ the authority for commands; `docs/config_schema.md` for `game.toml`; `docs/BUILD
 - Configure warnings about a stale committed open-source BIOS backend are a framework pin issue, not yours; the
   retail backend from `generate --bios` is fresh. The first configure may download dependencies that are not
   vendored, so a fresh machine needs network once.
+- **A pinned download fails at configure** (on Windows the bundled CMake's Schannel can fail with
+  `SEC_E_NO_CREDENTIALS`, under a sandboxed agent in particular): fetch it with the framework's vendoring script,
+  `psxrecomp/tools/ci/vendor_deps.sh <dependency>`, which reads `third_party/deps.manifest` and checks the
+  archive's SHA-256, then rerun `rebuild`. If the framework was checked out with CRLF line endings
+  (`core.autocrlf=true`), the manifest's URLs end in a carriage return and `curl` rejects them: check the
+  framework out with LF endings, or strip the CRs from the manifest in a scratch copy (a framework bug worth
+  reporting). Never replace a pinned archive with an unverified one.
+- **The build stalls with every compile job inside `ccache`** (no progress, no CPU): the toolchain's ccache may
+  point at a cache folder the current user cannot use, as when an agent sandbox runs as another user. Stop the
+  stalled processes by the PIDs you started, then either set `CCACHE_DIR` to a folder inside the project or rerun
+  `rebuild ... --cmake-extra=-DCMAKE_C_COMPILER_LAUNCHER= --cmake-extra=-DCMAKE_CXX_COMPILER_LAUNCHER=` to build
+  without the cache.
 - Generate output should be reproducible across hosts; when it is not byte-identical, find out which files differ
   and why (on one port only the overlay shards that record the compiler path differed).
 - A fresh build may compile the BIOS backend on its first start. Warm it up once before timing a smoke test.
@@ -104,10 +152,22 @@ the authority for commands; `docs/config_schema.md` for `game.toml`; `docs/BUILD
 `scripts/smoke_boot.py --exe <runtime> --disc <cue> --bios <bios> --watch state=0xADDR:4 --expect state=VALUE
 --every-frames 600 --until-frame N [--press FRAME:BUTTONS ...]`. It runs headless and muted with the debug server
 on, samples the frame counter and the watched words, takes screenshots, quits over TCP and reads the runtime's run
-report. PASS = stayed up, frames advanced, clean quit, the expected value held for consecutive samples.
+report. PASS = stayed up, frames advanced, clean quit, the expected value held for consecutive samples, and every
+`--expect-final NAME=VALUE` held in the last samples.
 
+- **Look at the screenshots; a green PASS is not enough.** On one port the main state word already read "title"
+  during the intro movie: the run passed while the screen still showed the movie. Accept the title only when the
+  last screenshots show it, and say which image proves it.
+- Use `--expect-final` for the state you end in, and check two words together when one is ambiguous: on that port
+  a finer title word was zero at power-on and zero again at the real title, with another value only during the
+  movie, so the pass checked the main word and the title word at the end (`--expect-final main=4
+  --expect-final title=0`, names your own).
 - Headless runs are not paced to real time (one build ran 60-100 game frames per wall second), so schedule by
-  frame, not seconds. Long intro movies (several minutes on some games) need a Start press or a long run.
+  frame, not seconds. Long intro movies (several minutes on some games) need a press or a long run.
+- **Find the button that skips the movie, and check it worked.** Games differ: on one port a 12-frame Start press
+  was accepted over TCP but did nothing, while Cross held for 30 frames ended the movie at once
+  (`--press FRAME:0xBFFF:30`; masks are the PS1 pad's, active low). A press the debug server accepted is not a press
+  the game acted on: confirm it on the next screenshots or in a state word.
 - You need one "game state" word to watch: find the main loop's state variable statically (a `switch` on a global
   in `main`), then confirm it by watching it change across title, menu and gameplay (an O finding).
 - When `main` has no clean switch: snapshot RAM (`read_ram`) at least three times in state A and three times in
@@ -150,7 +210,9 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
 - **Windows**: follow `docs/WINDOWS_TOOLCHAIN_TRAPS.md`. Source the toolchain's environment script in every shell;
   Git Bash or MSYS put their own `bin` first, and a foreign `libstdc++`/`libc++` DLL makes tools exit non-zero with no
   output. A bare `python` or `python3` may be the Microsoft Store stub (which one depends on the toolchain); check
-  both print a version (the `py -3` launcher is a reliable fallback). Newer clang versions can reject vendored
+  both print a version. Do not rely on the `py -3` launcher: it finds no Python for a user (such as an agent
+  sandbox's) that has none registered. The toolchain pack's own `python/python.exe` always works; use it by full
+  path, and through a `python3` shim for scripts that call `python3`. Newer clang versions can reject vendored
   libraries (one port needed a define to disable a consteval check in a bundled formatting library): fix it in the
   framework.
 - **Windows shells, for scripts and agents:**
