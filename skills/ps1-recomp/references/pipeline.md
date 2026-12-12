@@ -6,6 +6,21 @@ the authority for commands; `docs/config_schema.md` for `game.toml`; `docs/BUILD
 
 ## 1. Scaffold
 
+- **Preflight the framework source before scaffolding.** The emitters and the runtime need the framework's nested
+  submodules (the shared cores under `external/shared-cores/`, for example `mips-recomp-core`, plus any `lib/`
+  dependencies) even with the UI, netplay and rewind off. The build does not fetch them, and a missing one fails
+  late, at the first configure of `generate` or `rebuild`, with `Missing shared component: <name>`. Do not trust a
+  build doc that says the emitters need no submodules: check the pin you will use.
+  - Run `git -C <framework clone> submodule status --recursive` on the clone or checkout the scaffold will use, at
+    the commit you will pin. Every line must start with a space: `-` means not initialized, `+` means checked out at
+    a different commit than the pin records, `U` means a merge conflict.
+  - Fix with `git -C <framework clone> submodule update --init --recursive`. That needs network (or local mirrors);
+    with neither, ask the user for a clone that already has every submodule. Do not stub or skip a shared core.
+  - The scaffold initializes the submodules recursively from their recorded URLs. Cloning from a local clone with
+    no network needs one `url.<local path>.insteadOf=<recorded URL>` rewrite per submodule (pointing at that
+    submodule's checkout in the local clone), not just one for the framework.
+  - After the scaffold, run the same status check inside the game project's `psxrecomp/`. Record the framework pin
+    and the submodule list in the log's baseline.
 - Create the game repo with the framework's New Project Layout scaffold
   (`psxrecomp/tools/new_project_layout/setup_project.sh`, or `setup_project.ps1` on Windows): game code and config
   at the root, `psxrecomp/` as a submodule. If the newest framework commit fails to configure or build, pin the
