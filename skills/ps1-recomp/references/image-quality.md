@@ -29,6 +29,16 @@ already saved settings.
   (strong sharpening made small faces and far textures sparkle on one port); make sure "0" really means off.
 - Anti-aliasing and supersampling are player choices; measure cost.
 
+## Is the artifact ours?
+
+A visual report on an enhanced build (squares in the sky, a flickering seam) is often in the game's own data. Before
+changing anything, take the same savestate and frame and turn one setting off at a time: texture filtering,
+dithering, geometry correction (PGXP), perspective-correct texturing, the post shader, then Classic. Add a Classic
+picture at native resolution as the original reference. If the artifact survives in native Classic, it is the
+original; record it (playtest-loop.md, fix log) and leave it unless the user wants an enhancement. Example: a sky
+mesh whose quads map their texture at very different texel densities showed as a patchwork of squares at high
+resolution, and just as clearly in native Classic; it was left as is.
+
 ## Movies (MDEC)
 
 PS1 movies (STR) are decoded by the MDEC into either:

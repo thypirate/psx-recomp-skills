@@ -8,12 +8,15 @@ the native runtime alone, by comparing guest RAM.
 
 - **Proves**: for these starts, these inputs and these frames, the two builds left the guest in the same state. A
   change meant to be presentation only (widescreen, PGXP, 60 fps in-betweens, filters, launcher, a framework render
-  fix) must pass. A pass also shows the enhancement's off switch really turns it off (mod off == build without the
-  mod).
+  fix) must pass, or differ only through render cost as "Read a difference" below explains. A pass also shows the
+  enhancement's off switch really turns it off (mod off == build without the mod).
 - **Does not prove**: anything about frames, inputs, levels or options you did not run; that the picture is right
   (compare images for that); that the game matches the console (Beetle); that code you never reached is safe.
   Hook-site coverage from Release traces sees only dispatch targets and block leaders: 47 of 68 hook sites showed no
   hit on one port, including one whose effect the gate did detect. Report "no hit" as unconfirmed, not unreached.
+- A feature that changes **what the emulated GPU draws** (a moved camera, full models instead of simpler ones, the
+  aspect ratio) is not host-only: with it on, the game's frame tick can move by a vblank and the runs diverge. Judge
+  it as "Render-only features that move the tick" below says, and require only its off state to match exactly.
 - A **gameplay** change (a camera wall margin, a mouse-aim mod that is on) should fail, and the failure should name
   the code that writes differently. An enhancement that is on in the shipped profile may differ there by design;
   it must still match in the profile where it is off.
@@ -76,6 +79,19 @@ then `compare`. With the savestate library (playtest-loop.md) this covers every 
   pool, ordering tables, render counters) and a controller serial timer baseline; no serial timeout was taken and
   the pad buffer matched in every snapshot. Name each differing word, show the gameplay-side words (pad buffer,
   player state, mission script) match, and say so in the report. Exclude a word from the hash only after that.
+- **Render-only features that move the tick.** The emulated GPU and DMA take time in proportion to what is drawn. A
+  feature that changes the picture (camera collision moves the eye, full models replace simpler ones) changes that
+  cost, and a game that waits for a vblank count can then run its fixed-rate tick one vblank earlier or later. From
+  there a scripted route diverges: on one port a scripted firefight was lost with camera collision off and survived
+  with it on. That alone does not mean the feature changes gameplay. Tell the two apart:
+  1. **Control**: an existing render-only setting (4:3 against 16:9) shifts the tick the same way on the same route.
+  2. **Measure-only mode**: a debug mode that runs every hook and computes the result but does not write it.
+     Measure-only against off isolates the cost of the hooks from the effect of the change.
+  3. **Matched ticks**: record per game tick the player's position and the gameplay data the change could touch
+     (there: the player's collision face list), match the two runs by tick and position, and compare on matched
+     ticks. Equal data on matched ticks means the feature changed timing, not rules.
+  Off must still equal a build without the feature exactly. Make verdicts with deterministic checkpoint runs (exact
+  pauses at fixed frames): a tool that pauses or reads every vblank changes timing itself.
 - **Random numbers.** Not seen on these ports, but expect it in games that seed or step a generator from a timer,
   from the pad or once per drawn object: one timing or render-count difference then spreads into AI and effects.
   Find the generator's state word, check whether it is the first word to differ, and trace what fed it.

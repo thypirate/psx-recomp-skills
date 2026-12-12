@@ -19,4 +19,7 @@ on it. If the original does it, record it and leave it unless the user asks for 
 | Blue lines on the SF2 title screen | Open question: not yet compared with Beetle. | Check first. |
 | SF2: black frames when a level restarts after death (Gulag) | The game's own fade (confirmed in a playtest). | No. |
 | SF2: seam along a ceiling light (Airbase) | Also with 60 fps off; native. | Not investigated. |
+| SF2: squares (a patchwork) in the COLO sky at high resolution | The sky mesh's quads map their texture at very different texel densities. Same in native Classic, with depth off too. | Left as is (the user's call). |
+| SF2: MOSCOW2 frame rate dips for about 1.6 s in one area | The game streams from the disc in the level and makes no new frames meanwhile. Same on a build from before the newest features; a 20 s pace window that includes it reads about 54 pictures a second, 10 s windows 58.4. | A separate loading decision, not part of fast mission loads. |
+| SF2: floor flicker under the player in COLO | Likely a seam in the snow mesh; no setting changes it, depth off included. Not confirmed with a recording yet. | Not investigated further. |
 | SF2: Moscow snow falls in 20 Hz steps with 60 fps on | The flakes' own motion is per game frame; in-betweens only carry them with the camera. | Would need snow tagged at its level-object code. |

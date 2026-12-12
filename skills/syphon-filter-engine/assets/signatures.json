@@ -1,5 +1,5 @@
 {
- "about": "Instruction templates for Syphon Filter engine sites, in the disassembly syntax of scripts/find_sites.py (see its --help). The file holds no game bytes: each pattern is a short list of instruction descriptions, with '*' for any operand (branch and jump targets, address halves, registers that differ between games). It also holds no game addresses: the scanner prints each site's address and instruction word from the user's own file. Patterns were written from SF3 USA (SCUS-94640); sf2_usa records how each did on the SF2 USA (SCUS-94451) boot EXE. site_offset: bytes from pattern start (may be negative). confidence: how sure the role is in SF3 (high = a hooked site in a working SF3 port; medium = role from notes/disassembly; low = site from an experiment or a role not re-checked). A hit in another game is a lead: disassemble it before hooking.",
+ "about": "Instruction templates for Syphon Filter engine sites, in the disassembly syntax of scripts/find_sites.py (see its --help). The file holds no game bytes: each pattern is a short list of instruction descriptions, with '*' for any operand (branch and jump targets, address halves, registers that differ between games). It also holds no game addresses: the scanner prints each site's address and instruction word from the user's own file. Patterns were written from SF3 USA (SCUS-94640), except those whose sf2_usa note says they were written from the SF2 port; sf2_usa records how each did on the SF2 USA (SCUS-94451) boot EXE. site_offset: bytes from pattern start (may be negative). confidence: how sure the role is in SF3 (high = a hooked site in a working SF3 port; medium = role from notes/disassembly; low = site from an experiment or a role not re-checked). A hit in another game is a lead: disassemble it before hooking.",
  "signatures": [
   {
    "id": "main_loop_entry",
@@ -511,6 +511,78 @@
    "confidence": "high",
    "sf2_usa": {
     "result": "matched"
+   }
+  },
+  {
+   "id": "backdrop_model_test",
+   "area": "depth",
+   "role": "Model loop before the world-renderer call: tests the model's type halfword (+2) against the backdrop type (sky, skyline, mountains). Read it to learn which world model is the backdrop.",
+   "pattern": [
+    "lh v1,0x2(a0)",
+    "addiu v0,zero,0xf0",
+    "bne v1,v0,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "medium",
+   "sf2_usa": {
+    "result": "matched",
+    "note": "Written from the SF2 port (backdrop depth mark). Also matches once in SF3 USA, same code."
+   }
+  },
+  {
+   "id": "backdrop_type_save",
+   "area": "depth",
+   "role": "World renderer start saves the low byte of the model type into a scratchpad slot (sb t2); the renderer's far-bucket choice reads it back. The SF2 backdrop depth mark reads the same byte as its guard.",
+   "pattern": [
+    "lui at,0x1f80",
+    "sw t1,*(at)",
+    "sb t2,*(v1)",
+    "cfc2 t4,gtec26"
+   ],
+   "site_offset": 8,
+   "expect_count": 1,
+   "confidence": "medium",
+   "sf2_usa": {
+    "result": "matched",
+    "note": "Written from the SF2 port; the store's offset is the slot to read. Also matches once in SF3 USA."
+   }
+  },
+  {
+   "id": "backdrop_far_bucket",
+   "area": "depth",
+   "role": "World renderer: a packet of the backdrop model type (t7 = the saved type) goes to the far OT bucket instead of its depth bucket; two copies (triangle, then quad, whose slot is one past the far bucket and clamped back). Site = the type compare.",
+   "pattern": [
+    "addi s6,s6,*",
+    "addiu at,zero,0xf0",
+    "bne t7,at,*"
+   ],
+   "site_offset": 4,
+   "expect_count": 2,
+   "confidence": "medium",
+   "sf2_usa": {
+    "result": "matched",
+    "note": "Written from the SF2 port. Both copies also match in SF3 USA."
+   }
+  },
+  {
+   "id": "world_quad_half",
+   "area": "renderer",
+   "role": "World renderer turns a linked quad into the triangle of its corners 2, 1, 3 by moving words inside the packet (s3 points past it), then jumps back to re-link it. Site = the jump. A module that bound or marked the quad's corners must do it again here.",
+   "pattern": [
+    "lw a3,-0x8(s3)",
+    "lw t0,-0x4(s3)",
+    "sw a3,-0x14(s3)",
+    "sw t0,-0x10(s3)",
+    "j *",
+    "nop"
+   ],
+   "site_offset": 16,
+   "expect_count": 1,
+   "confidence": "medium",
+   "sf2_usa": {
+    "result": "matched",
+    "note": "Written from the SF2 port, where the 60 fps tags and the backdrop depth mark hook it. Also matches once in SF3 USA, same code."
    }
   },
   {

@@ -51,9 +51,20 @@ General method: `ps1-recomp` `references/pgxp-geometry.md`.
   drawn later (about 1,580-1,810). The sky then covers interiors and black wedges cross alleys in 5 of 18 missions,
   and whole-scene mode also displaced the character-only mode. Mark backdrops at their emitter, or prove rank 1 is
   painter-ordered at every mission start, before offering whole-scene depth. SF3 then made whole-scene depth the
-  default of its enhanced look: the backdrop is marked at three guarded sites in the title-time background emitter,
-  by an observer that stays loaded with 60 fps off, and in-between frames exclude it from the depth test (method in
-  `ps1-recomp` `references/pgxp-geometry.md`). Find SF1/SF2's backdrop emitter the same way before turning it on.
+  default of its enhanced look: the backdrop is marked painter order at the world renderer's three link sites
+  (`world_tri_link`, both `world_quad_link`), by an observer loaded from the title on that stays loaded with 60 fps
+  off, and in-between frames exclude it from the depth test (method in `ps1-recomp` `references/pgxp-geometry.md`).
+  SF3 guards the marks on the renderer call's return address plus the far bucket.
+- **SF2 depth buffer** (ported, on by default, playtested). Same backdrop scheme
+  ([renderer.md](renderer.md#backdrop-sky-skyline-mountains)): with depth alone the backdrop covered the level (an
+  AIRBASE corridor end wall showed the night skyline; a COLO mountainside and a HWAY cliff turned into sky). The marks
+  sit at the same three link sites plus `world_quad_half` (a quad turned into a triangle moves its corner words; mark
+  them again). Guard: the model-type byte the renderer saved (`backdrop_type_save`) is the backdrop type, and the OT
+  entry is the far bucket, which also covers quads clamped back from the slot past it. Results: the AIRBASE wall went
+  from 74,383 sky pixels to 0; all 21 scenes on vs off showed no new sky, HUD, text, fade or muzzle-flash occlusion;
+  Classic and depth-off pictures matched the previous build exactly; RAM matched at 99 of 99 checkpoints. Known:
+  character feet can sink a few pixels into the floor. For SF1, try the type-byte guard first: its sites match in SF2
+  and SF3 (SF1 not checked).
 
 ## 60 fps in-between frames
 
@@ -116,6 +127,19 @@ General method: `ps1-recomp` `references/camera-and-draw-distance.md`.
   shake pass that ends in the wall test. Rotate eye and direction together right after the eye compute, so the
   stock wall test clamps the rotated eye. Hand back on aim, pause, state change, transition or a scripted camera
   mode (the camera objects' mode field), and signal the in-between renderer at each handoff.
+- **SF2 camera collision** (ported with every SF3 rule and the Steady option, playtested). Every hook came from an
+  existing signature ([signatures.md](signatures.md#which-signatures-the-sf2-camera-collision-hooks)); the world
+  faces come from `world_flag_sum_drop_var`, not `world_poly_hook`. SF2's world records are unpacked: a corner
+  record maps back to its source vertex by the 12-to-8 byte stride ([renderer.md](renderer.md#packed-projected-vertex)),
+  the same sources the game's own face-list builder stores. World and actor faces use render y, opposite the eye
+  transform. SF2 only: the camera keeps at least 48 units from the follow pivot (the player's head). With SF3's rules
+  alone, backing into a wall or passing a tree pulled the view to 0-24 units, inside the head. A nearer wall eases the
+  view to 48 instead of clamping (clamping jumped 318 to 48 in one update; ignoring the wall flickered in and out).
+  Test aids that paid off: a measure-only mode (hooks run, nothing written) and a per-update trace of game distance,
+  wall limit and shown distance. With it on, a scripted MOSCOW2 firefight ended differently: the different picture
+  moved the 20 fps tick by one vblank, as 16:9 against 4:3 does, and the player's collision face list matched on
+  matched ticks (`ps1-recomp` `references/ram-equivalence.md`). Off equals a build without the module (30 of 30
+  checkpoints).
 
 ## Draw distance, fog and level of detail
 
@@ -133,6 +157,14 @@ General method: `ps1-recomp` `references/camera-and-draw-distance.md`.
 - **Full models at distance**: the model-choice site (`far_model_select`, a `sw v1,*(sp)`) stores the chosen model;
   force the full model there. Guard the primitive buffer: if the last frame came within 16 KB of the end, use the
   simple models for a second. Peak use with full models was about two thirds in the busiest SF3 scenes.
+- **SF2 full models** (ported, playtested; no longer-scenery option, as in SF3). `far_model_select` matched once and
+  the draw loop around it is the same code as SF3's, including the depth fades that also read the simpler model
+  (left alone in both). The guard samples the work pointer every vblank, because characters are drawn first
+  and the room left at the hook says little about the frame's end ([renderer.md](renderer.md#frame-structure),
+  primitive buffer). SF2 runs much closer to the end: the COLO opening peaks at 94%, so the 16 KB fallback (held 60
+  vblanks) trips there for about a fifth of the scene and briefly in the LABS2 opening; in the other levels it
+  tripped at most once (21 savestates, standing and running). Off equals a build without the module (168 of 168
+  checkpoints); on, the different draw cost can move the 20 fps tick by a vblank, as camera collision does.
 
 ## Frame pacing
 
@@ -168,6 +200,14 @@ General method: `ps1-recomp` `references/camera-and-draw-distance.md`.
   busy. A speed-up still running then swallows the music's start. Speed up only after the game has been silent for
   about half a second, and present on the wall clock during the speed-up so the briefing bar moves smoothly
   (`ps1-recomp` `references/input-latency-loading.md`).
+- **SF2** (ported, playtested): the same level-load rule (load state and CD busy; a Mission Failed retry reloads in
+  the same state, black), plus the asynchronous overlay load that waits, black and silent, before the level-intro
+  movie. The pause menu uses that same state to load its overlay; the game's state stack tells them apart (the intro
+  movie's state sits under it only in the first case). SF2's drive is not in XA mode during loads, so the framework's
+  generic detector also catches the black data load after the title. New game into COLO: 7.2 s to about 6.4 s, the
+  same 432 guest frames, RAM identical on and off. The briefing plays sound almost at once, so the silence rule keeps
+  the whole briefing read at normal speed. The in-level disc streaming (a stall of about 1.6 s in MOSCOW2) is not
+  part of it ([original-behaviour.md](original-behaviour.md)).
 
 ## Porting SF3 modules to SF2
 
@@ -200,5 +240,8 @@ plus reading the code around it) and registered on its exact SF2 instruction wor
   to 44-58 vblanks a second; the render thread plus a governor timed on the two-second vblank rate fixed it
   (`ps1-recomp` `references/smooth-motion-60fps.md`). The port moved the framework pin to SF3's (on the fork thypirate/psxrecomp,
   branch `feat/input-schedule`), which refused all earlier savestates (new overlay ABI).
-- **Parity with SF3 still to port** (at the time of writing): rendering defaults and colour presets, movie filter,
-  button remapping, camera collision, draw distance, wider than 16:9, right-stick camera, fast loading, mouse aim.
+- **Ported later, each playtested**: the enhanced look's rendering defaults and colour presets, the movie filter
+  and button remapping (no game hooks: config, shaders and the framework pin); fast loading, camera collision, the
+  whole-scene depth buffer and full models at distance (sections above, "SF2" bullets).
+- **Parity with SF3 still to port** (at the time of writing): wider than 16:9, right-stick camera, mouse aim. The
+  longer scenery distance is left out on purpose, as SF3 removed it.

@@ -4,7 +4,7 @@ description: Recompile a PlayStation 1 (PS1/PSX) game into a native PC port with
 license: MIT
 compatibility: Needs a PSXRecomp checkout (https://github.com/mstan/psxrecomp), git, Python 3, a C/C++ toolchain, and the user's own disc dump and BIOS. Bundled scripts are Python 3 (some need numpy and Pillow) and bash. Optionally a MIPS-capable decompiler such as Ghidra, directly or through the REA MCP server.
 metadata:
-  version: "0.10.0"
+  version: "0.11.0"
   status: draft
 ---
 
@@ -136,8 +136,10 @@ level; frame-exact routes; one-frame flash detection
 before/after numbers with repeats; a test zip; commit only after the playtester's OK; a plain-words fix log.
 
 Frame-rate and pacing numbers are easy to get wrong (debug polling, other processes, background compilation,
-loads at boot instead of in-game): read [references/measuring-performance.md](references/measuring-performance.md)
-before any speed A/B.
+loads at boot instead of in-game, a window that catches a disc-streaming stall): read
+[references/measuring-performance.md](references/measuring-performance.md) before any speed A/B. A feature that
+changes what is drawn can move the game's tick by a vblank and make scripted runs diverge without changing gameplay:
+[references/ram-equivalence.md](references/ram-equivalence.md) says how to tell.
 
 ## A second game on the same engine
 

@@ -79,6 +79,24 @@ savestate and frame, count pixels that differ by more than 16 levels, and attrib
 ordering-table bucket plus submission order (the GPU packet ring may exist only in debug builds). Frame-rate samples
 of 4 s were noise (depth on measured faster than off): use 20 s or more, three runs, mean and p95.
 
+Marking the backdrop on a second game of the same engine showed what the guard needs:
+
+- **Mark at the link sites.** Hook the instructions that link a finished packet into the ordering table, and mark
+  that packet's corners painter order (drawn in the game's order, no depth test or write), from the always-loaded
+  observer described above, not from the 60 fps module (which may share the link sites). Code that later rewrites a
+  linked packet (for example turning a quad into the triangle of its second half) moves the corner words: mark them
+  again at their new place.
+- **Guard so only the backdrop is marked.** A return-address guard works only if the backdrop has a call of its
+  own; count the direct calls of the renderer first (one game had a single call for every world model). Otherwise
+  use the renderer's own state: the model type it saved (often in the scratchpad) when it chose the far bucket for
+  the backdrop, plus the bucket index of the link.
+  Check every primitive kind: on one game quads first got the slot one past the far bucket and the renderer clamped
+  it back, so test the entry the link really writes (after the clamp), not the index computed earlier.
+- **Validate on every level.** One screenshot pair per level, depth on vs off, from the same savestate and frame.
+  Expect small residuals: world-vs-world crossings of a few pixels and character feet sinking a few pixels into the
+  floor (not noticeable in play on that port). Fix anything larger. Check that Classic and depth-off pictures match
+  the previous build exactly, and that the RAM gate (ram-equivalence.md) still passes.
+
 ## Subdivided near polygons
 
 Games cut big near polygons into pieces on screen, placing new corners at screen midpoints (sometimes with a

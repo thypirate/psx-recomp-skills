@@ -56,6 +56,18 @@ Framework docs: `docs/CONTROLLER_MODE.md`, `docs/NATIVE_PERIPHERALS.md`, `docs/P
   covers them. Measure wall time and guest frames before and after; guest frames must not change.
 - Phases inside a "load" (text typing animation, the actual read) may need separate signals; a state shared with
   gameplay cannot be accelerated blindly.
+- A state value used by more than one thing (one game used the same asynchronous-overlay-load state before the
+  level-intro movie and when opening the pause menu) can be told apart by what sits under it on the game's own state
+  stack. Read the stack in both cases before keying the predicate on it.
+- **Expect a small gain.** On a sibling port the same rules took a new-game load from 7.2 s to about 6.4 s (432 guest
+  frames both ways). All of it came from the black, silent waits before the briefing (a data load and an overlay
+  load before the intro movie, about 0.4 s each). The briefing plays sound from about its 18th frame, so the silence
+  rule below held the turbo off for the whole briefing read; a level retry was held off the same way. Turbo frames
+  were host-bound (about 75 a second). Report the gain per load type, and say so if it is small, rather than
+  loosening the sound rule.
+- **In-level streaming is a separate decision.** Some games read the disc during play (a stall of about 1.6 s in one
+  level, where the game makes no new frames). Speeding that up changes how the level feels; treat it as its own
+  feature, ask the user, and keep it out of the mission-load predicate.
 - **Present on the wall clock during host turbo.** A turbo that presented one in every N guest frames made a loading
   bar move in jumps (6-9 pictures in a 2.8 s load, gaps of 340-650 ms). Presenting once per wall-clock frame period
   instead, and letting presented turbo frames skip the wall pacer, showed every game frame of the bar with no longer

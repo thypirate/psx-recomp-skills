@@ -20,7 +20,8 @@ Framework docs: `docs/PLAYTEST_DIAGNOSTICS.md` (feedback bundles), `docs/PLAYER_
    video for the base game. If the original does it, it is not a port bug: record it as original behaviour and,
    if wanted, as an optional fix.
 6. **Isolate.** Turn features on one by one (PGXP, 60 fps, widescreen, depth test...). The first one that brings the
-   bug back names the code to read.
+   bug back names the code to read. For a visual artifact, also render Classic at native resolution as the original
+   reference (image-quality.md, "Is the artifact ours?").
 7. **Fix** in a worktree (multi-agent.md), with a debug switch to toggle the fix in one build for A/B.
 8. **Measure before/after** on the bug's route plus a fixed regression set of routes, repeated (report the median),
    and on an unchanged control build to know the noise.
