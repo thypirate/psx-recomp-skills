@@ -26,7 +26,7 @@ HEX = re.compile(r"\b0[xX]([0-9a-fA-F]{5,8})\b")
 BYTE_RUN = re.compile(r"\b(?:[0-9a-fA-F]{2}[ ,]+){7,}[0-9a-fA-F]{2}\b")
 BARE_WORD = re.compile(r"(?<![0-9a-zA-Z_./#-])[0-9a-fA-F]{8}(?![0-9a-zA-Z_])")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-USER_PATH = re.compile(r"(?i)(?:\b[a-z]:[\\/]+users[\\/]+|(?<![\w.~])/users/|(?<![\w.])/home/)(?!<|\{|\$|you|user|name)")
+USER_PATH = re.compile(r"(?i)(?:\b[a-z]:[\\/]+users[\\/]+|(?<![\w.~])/users/|(?<![\w.])/home/)(?!<|\{|\$|\.\.\.|you|user|name)")
 OK_EMAIL = re.compile(r"(?i)(noreply|no-reply|example\.(com|org)|users\.noreply\.github\.com)")
 
 BAD_FILES = ["*.bin", "*.cue", "*.iso", "*.img", "*.chd", "*.pbp", "*.ecm", "*.exe", "*.dll", "*.elf", "*.mcd",
