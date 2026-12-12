@@ -1,9 +1,9 @@
 # Finding the sites in another game: signatures
 
-`assets/signatures.json` holds instruction templates (3-8 instructions; the VSync wait needs 13) for 64 engine
-sites, written from Syphon Filter 3 (USA) and checked against Syphon Filter 2 (USA, disc 1). The file holds no
-game bytes: only instruction descriptions with wildcards. `scripts/find_sites.py` searches a boot
-EXE or an overlay for them.
+`assets/signatures.json` holds instruction templates (3-8 instructions; the VSync wait needs 13) for 68 engine
+sites, written from Syphon Filter 3 (USA) and checked against Syphon Filter 2 (USA, disc 1); four were written later
+from the SF2 port and checked against SF3. The file holds no game bytes: only instruction descriptions with
+wildcards. `scripts/find_sites.py` searches a boot EXE or an overlay for them.
 
 ```bash
 python3 -I scripts/find_sites.py SCUS_944.51                       # PS-X EXE, load address from its header
@@ -84,6 +84,41 @@ What differs (observed in the SF2 EXE):
 
 Not determined for SF2: the FOG pack layout, the level-overlay load base, and the draw offset (192 inferred from
 the +-0xC0 bounds).
+
+### Written from the SF2 port
+
+Four signatures came from the SF2 depth-buffer and 60 fps work (area `depth`, plus `world_quad_half`). Each hits
+once (`backdrop_far_bucket` twice) in both the SF2 and the SF3 boot EXE, so on these sites the two games run the same
+code:
+
+| Signature | Role |
+|---|---|
+| `backdrop_model_test` | The model loop tests a model's type against the backdrop type before calling the world renderer. |
+| `backdrop_type_save` | The world renderer saves the model type's low byte in the scratchpad at its start. |
+| `backdrop_far_bucket` | The renderer sends backdrop packets to the far bucket (triangle copy, quad copy). |
+| `world_quad_half` | A linked quad becomes the triangle of its second half; the jump that re-links it. |
+
+Run `find_sites.py --area depth` to get the three backdrop sites. Their use is in
+[enhancement-sites.md](enhancement-sites.md#sub-pixel-geometry-pgxp-and-near-clip).
+
+### Which signatures the SF2 camera collision hooks
+
+The SF2 camera-collision port found every hook with existing signatures, then compared the code with SF3's side by
+side:
+
+| Hook | Signature |
+|---|---|
+| Record the followed actor's node (collision list call, `a0` = actor) | `actor_collision_call` |
+| Snapshot the actor's face list and the pivot (copy of the final camera transform) | `camera_transform_call` |
+| Every world polygon, before any culling | `world_flag_sum_drop_var` (not `world_poly_hook`) |
+| Object renderer entry (instance, holder field) | `object_renderer_entry` |
+| Object triangle, local vertices still in the GTE | `object_tri_stored` |
+| Final render-space eye, where the correction is written | `camera_shake_end` |
+
+`world_poly_hook` also matches in SF2, but it sits after the flag-sum drop in the code, so polygons dropped as off
+screen (walls beside and behind the camera among them) never reach it (inferred from the code order). The flag-sum
+drop is passed by every polygon after its vertices are transformed. The follow object (pivot) has no signature: it
+was found from its clear loop and its table in the transform copy loop.
 
 ## Sites without a signature
 

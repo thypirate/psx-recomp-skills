@@ -10,7 +10,12 @@ so every agent (whatever tool it runs in) reads them.
   worktree; local framework checkouts can stand in for submodule URLs (`git -c url.<local>.insteadOf=<remote>`),
   but never write those local URLs into the main repo's config.
 - **One debug port per agent** (for example 4390 + n), passed with the runtime's port flag. Write the port into the
-  brief. Two agents on one port send each other's runtime `load`, `present_shot` and `quit` commands.
+  brief. Two agents on one port send each other's runtime `load`, `present_shot` and `quit` commands. An agent whose
+  harness starts several game processes (base, on and off builds side by side) needs a port range of its own (for
+  example 20 ports per agent); write the range into the brief.
+- **A new worktree needs the framework's submodules.** Initialize them recursively in the worktree
+  (`git -C <worktree>/<framework> submodule update --init --recursive`) before the first generate, or it fails with
+  `Missing shared component` (pipeline.md, "1. Scaffold").
 - **Never kill processes by image name** (`taskkill /IM`, `pkill name`): other sessions run the same executable. Stop
   the process you started, by its PID, or by asking it to quit over its own port.
 - **One owner per hot file.** Files every fix touches (the 60 fps renderer, the near-clip code, `game.toml`) get one
@@ -57,7 +62,24 @@ statement that all have exited; open questions at the end; a short separate summ
   work that is not yours instead of including it.
 - Re-measure merged builds on a quiet machine: agents' numbers from copied build trees can differ. Before a timing
   run, check that no other agent's game or build is running (measuring-performance.md).
-- Clean up merged worktrees and build trees with the user's OK; leave worktrees you did not create alone.
+- Clean up merged worktrees and build trees with the user's OK; leave worktrees you did not create alone. Before
+  deleting a branch or worktree because "it's merged", check it: `git fetch`, then
+  `git merge-base --is-ancestor <branch tip> origin/main` (exit code 0 = merged). On one project the pull request
+  was still open when cleanup was asked for.
+- Timing agents (pace, frame-rate A/B) need a quiet machine while other agents build and play: give them a gate that
+  waits and retries disturbed runs (measuring-performance.md, "Keep the machine quiet"), not a single check.
+
+## When the host session ends
+
+Background agents run inside the session that started them. When that session ends (for example the user closes
+it), they stop mid-task, and nothing reports it. Before resuming:
+
+- Resume the agent with a message (its context is kept) instead of starting a new one, if the agent tool allows it.
+- Look in its worktree for partial work: uncommitted edits, half-written evidence files, a build that did not finish.
+  Tell the resumed agent what you found.
+- Look for processes it left behind (game runs holding its debug ports, builds) by the PIDs it logged or the ports
+  in its brief; stop only those, never by image name.
+- Re-run any timing run that was cut off; never read a number from a run that did not finish.
 
 ## Stacked pull requests
 

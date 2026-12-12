@@ -34,6 +34,10 @@ wrong conclusion on a real port before it was found. Framework docs: `docs/HOST_
   check made only at the start. Re-run outliers.
 - Steady background load (an editor, a music player) can be part of the baseline if the user agrees and it stays
   steady. Record it with the results.
+- **Gate every run in the script, and retry disturbed runs.** A pace script that waits for a quiet machine before each
+  run (retry every few seconds, give up after a set time, never kill anything), watches for foreign game processes
+  during the run (by image path, without polling the debug server), and marks a run disturbed and re-runs it (up to a
+  few tries) gave clean results with several agents on one host. Log every check and every dropped run.
 - **Background compilation.** A fresh build compiles overlay code at run time for its first runs. On one port a
   single-run A/B (41 vs 60 pictures a second) blamed a missing file, while both builds were still compiling that
   disc's code. Repeated, alternating runs showed no difference. Warm or restore the same compile cache before each run,
@@ -51,7 +55,25 @@ Harness shortcuts hide bugs. Before you hand over a performance fix, test what t
   you can.
 - **The player's settings,** not environment-variable overrides that a player never sets.
 
+## Read a drop before blaming a commit
+
+- **The window length changes the number.** A route that reaches in-level CD streaming includes a stretch where the
+  game makes no new frames while the drive reads (about 1.6 s on one level). The same build and route read 54
+  pictures a second over a 20 s window and 58.4 over 10 s. Two copies of one perf tool had different built-in
+  windows (10 s and 20 s), so a new feature looked like a regression. Put the window in the tool's output, and keep
+  one copy of the tool.
+- **Split the window.** Report each half (or one read in the middle) and the count of holds by length (how many
+  frames were shown for 3, 4, 5... vblanks). A stall shows as one bad half and a few long holds; a steady cost moves
+  both halves.
+- **Compare against an older build** on the same route, window and machine state before blaming a commit. Build the
+  older commits in detached worktrees (`git worktree add --detach <dir> <commit>`, then initialize the framework's
+  submodules there) and bisect. In the case above the build from before the feature read the same over
+  10 s windows (58.3-58.4 on both): no regression.
+- A stall that the original game has (the drive streaming in a level) is not a port bug: compare with Classic or the
+  reference emulator, and leave it unless the user wants a loading change (input-latency-loading.md).
+
 ## Report
 
 Per level, setup and run: vblanks a second, pictures a second, skipped in-betweens, input-to-swap percentiles and
-frame-period p95 and maximum. Several interleaved runs per setup. List the runs you dropped and why.
+frame-period p95 and maximum, and the window length. Several interleaved runs per setup. List the runs you dropped and
+why.

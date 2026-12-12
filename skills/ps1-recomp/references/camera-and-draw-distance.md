@@ -26,6 +26,13 @@ cache when the pivot jumps (a cut or a teleport).
 - Skip floors and flat ceilings by normal (nearly horizontal faces only); slopes and rock are walls.
 - Skip what the player carries (a held weapon drawn as a separate object can look like a wall); check the holder or
   owner field when an object is drawn. Skip polygons very close to the pivot (the player's own model).
+- **Keep a minimum distance from the pivot.** "First real crossing" alone can put the camera inside the player's
+  head: backing into a wall or walking past a tree trunk pulled the view to 0-24 units from the pivot on a sibling
+  port, with the player not drawn at all. Find the distance where the back of the head fills the screen but the near
+  plane does not cut it (48 units there) and never come nearer unless the game's own camera already is. A wall nearer
+  than that cannot be cleared: ease the view to the minimum, do not clamp to it. Clamping jumped the view in one
+  update (318 to 48 units), and ignoring such walls made the view flick in and out when the game's camera swung past
+  them. Leave predictions of such walls out too.
 
 **Pacing and feel.** The hard limit applies instantly; everything else eases.
 
@@ -83,4 +90,13 @@ handle those polygons, or collision trades one bug for another.
 - Check the primitive buffer: PS1 games often write draw commands without an overflow check. Measure peak use with
   the bigger models in the busiest scenes and add a guard (fall back to the simple model for a while when a frame
   came within a margin of the end).
+  - Find which drawers check for room. On one engine scenery, objects and subdivision stop at a limit below the
+    buffer end, while characters never check; a heavier frame then loses scenery polygons before it overflows.
+  - Characters may be drawn first in a frame, so the room left when one is drawn says little. Sample the work
+    pointer every vblank instead: a frame's packets stay put while the game waits for its vblank, so the largest use
+    seen in one buffer before the game switches buffers is that frame's total.
+  - Fall back for a hold time (60 vblanks on two ports), not frame by frame, or models flip back and forth.
+  - Measure the busiest frames on every level, standing and moving, with and without the feature. A sibling game
+    may run much closer to the end: one game peaked at about two thirds with full models, its sibling at 94% in
+    one opening scene (90% without them), where the fallback then trips briefly.
 - Not every distant flicker is LOD: check whether the model actually has a far version before blaming the swap.

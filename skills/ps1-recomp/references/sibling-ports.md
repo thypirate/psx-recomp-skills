@@ -53,6 +53,10 @@ A ported module carries the reference game's data layouts in its code. Check eac
 - The cost may not match. One sibling's frame-build vblank already took 19-21 ms of host time, so the reference
   port's 60 fps module, cheap there, slowed the sibling to 44-58 vblanks a second. Measure before porting a time
   budget (measuring-performance.md, smooth-motion-60fps.md).
+- Re-check the reference port's guards and limits, not only its sites. On one sibling the camera-collision rules put
+  the view inside the player's head until a minimum distance was added (camera-and-draw-distance.md); the
+  full-model fallback had far less primitive-buffer headroom (94% against about two thirds); and the backdrop
+  depth mark was guarded by the model type the renderer saved, not by a call's return address (pgxp-geometry.md).
 
 ## Feature-parity checklist
 

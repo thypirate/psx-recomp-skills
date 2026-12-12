@@ -20,6 +20,12 @@ Addresses are SF3 USA examples. Find the same code in another game with `scripts
 - **Primitive buffer**: one work pointer (`world_fog_primbuf_copy` prints its address), per-buffer bases, a per-level size (SF3 Mine
   111,952 bytes, Rainforest 99,880, Dublin 107,672). Characters are drawn with **no overflow check**. Anything that
   makes frames heavier (full models, extra geometry) needs a guard on measured use.
+  In SF2 (observed in the code and at run time) the world, object and subdivision renderers stop at a limit a few KB
+  below the buffer end, and the game's own low-room check is the same as SF3's; characters still do not check.
+  Characters are drawn first in a frame (at least 89% of the buffer was free when one was drawn, 10 levels), so a
+  heavy frame loses scenery polygons before it overflows. SF2 also runs closer to the end: its busiest frame, the
+  COLO opening, used 90% with the original models and 94% with full models; LABS2 87%; every other level 80% or less.
+  SF3's busiest scenes used about two thirds with full models.
 
 ## Packed projected vertex
 
@@ -58,7 +64,21 @@ SF3 builds the same word but tests its vertices against the constant 200. SF2's 
    nudge), and the pass recurses into its own sub-packets. The game re-subdivides every frame, so sub-pieces have
    no stable identity; the source packet is dropped (`sb zero,3(a0)`).
 7. A world-polygon hook point exists after transform and before culling (`world_poly_hook`, a `beqz t3`): every
-   world polygon passes it. Used to collect walls near the camera for camera collision.
+   world polygon passes it. Used to collect walls near the camera for camera collision. In SF2 use the flag-sum drop
+   (`world_flag_sum_drop_var`) instead: it comes earlier, before polygons that are all off screen are dropped
+   ([signatures.md](signatures.md#which-signatures-the-sf2-camera-collision-hooks)).
+
+### Backdrop (sky, skyline, mountains)
+
+The backdrop is a world model of its own type, drawn by the world renderer. The model loop tests the type before the
+renderer call (`backdrop_model_test`); the renderer saves the type's low byte in the scratchpad at its start
+(`backdrop_type_save`) and, for the backdrop type, links every packet into the **far** OT bucket
+(`backdrop_far_bucket`; quads take the slot one past it and are clamped back), so it draws first. Its depth is
+nearer than the world drawn after it: the PS1 painter order hides that, a depth buffer does not. Observed in SF2
+(depth-buffer port); in SF3 the same code matches and SF3's port marks the backdrop at the same link sites
+([enhancement-sites.md](enhancement-sites.md#sub-pixel-geometry-pgxp-and-near-clip)). In both boot EXEs a scan finds
+only one direct call of `world_renderer_entry`, so the call's return address alone cannot tell the backdrop from other
+world models (overlays not checked).
 
 ## Character renderers
 
