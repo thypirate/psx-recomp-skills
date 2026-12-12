@@ -4,7 +4,7 @@ description: Recompile a PlayStation 1 (PS1/PSX) game into a native PC port with
 license: MIT
 compatibility: Needs a PSXRecomp checkout (https://github.com/mstan/psxrecomp), git, Python 3, a C/C++ toolchain, and the user's own disc dump and BIOS. Bundled scripts are Python 3 (some need numpy and Pillow) and bash. Optionally a MIPS-capable decompiler such as Ghidra, directly or through the REA MCP server.
 metadata:
-  version: "0.9.0"
+  version: "0.10.0"
   status: draft
 ---
 
@@ -46,7 +46,10 @@ relying on any of them, and trust the code over this skill when they disagree.
    - Whether automated runs must be muted (assume yes), which savestate/memory-card folders are theirs, and which
      debug port you may use.
    - Which machine and OS builds the release, and whether other agents or sessions work in the same repo.
-3. Keep a running log (a gitignored scratchpad): baseline facts with how each was verified, findings tagged
+3. Before the scaffold, check that the framework clone has every nested submodule initialized at the pin you will
+   use (the shared cores in particular): a missing one only fails at the first configure. See
+   [references/pipeline.md](references/pipeline.md), "1. Scaffold".
+4. Keep a running log (a gitignored scratchpad): baseline facts with how each was verified, findings tagged
    observed vs inferred, decisions, open questions, and a handoff section updated at the end of each session.
    Start it right after the scaffold: the scaffold refuses a target folder that already exists.
 
