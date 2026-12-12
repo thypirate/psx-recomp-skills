@@ -1,7 +1,8 @@
 # psx-recomp-skills
 
 Agent skills for recompiling PlayStation 1 games into native PC ports with
-[PSXRecomp](https://github.com/mstan/psxrecomp). Status: first draft.
+[PSXRecomp](https://github.com/mstan/psxrecomp). Built from two real ports (Syphon Filter 2 and 3) and tested by
+fresh agents that had only the skill. Each skill's version is in its `SKILL.md` frontmatter.
 
 | Skill | What it covers |
 |---|---|
@@ -27,7 +28,7 @@ each tool's documentation in December 2026:
 |---|---|---|---|
 | Claude Code | `~/.claude/skills/ps1-recomp/` | `.claude/skills/ps1-recomp/` | Follows the Agent Skills standard. Reads a repo's `AGENTS.md` when there is no `CLAUDE.md`. |
 | OpenAI Codex | `~/.agents/skills/ps1-recomp/` | `.agents/skills/ps1-recomp/` (from the working directory up to the repo root) | Follows the standard; may need a restart to see a new skill. Reads `AGENTS.md`. |
-| Gemini CLI | `~/.gemini/skills/` or `~/.agents/skills/` | `.gemini/skills/` or `.agents/skills/` | `gemini skills install https://github.com/thypirate/psx-recomp-skills --path skills/ps1-recomp` (unverified for this repo). Skills are on by default (`skills.enabled`). Reads `GEMINI.md`; add `AGENTS.md` through `context.fileName` in settings. |
+| Gemini CLI | `~/.gemini/skills/` or `~/.agents/skills/` | `.gemini/skills/` or `.agents/skills/` | Not yet tested with this repo; reports welcome. Skills are on by default (`skills.enabled`). Reads `GEMINI.md`; add `AGENTS.md` through `context.fileName` in settings. |
 | Other agents | - | - | If the agent supports Agent Skills, use its skills folder. Otherwise point it at this repo's `AGENTS.md`, or tell it to read `skills/ps1-recomp/SKILL.md` before working on the project. |
 
 Install commands, flags and the exact behaviour of `.agents/skills` paths change often; check your tool's current
@@ -42,14 +43,29 @@ numpy and Pillow. Run each with `--help`.
 
 ## Validate
 
+CI runs these on every push and pull request (`.github/workflows/check.yml`):
+
 ```bash
+python tools/lint_public.py   # no game data, no personal data
 python -m venv .venv
 .venv/bin/pip install "git+https://github.com/agentskills/agentskills#subdirectory=skills-ref"   # Windows: .venv\Scripts\pip
 .venv/bin/skills-ref validate skills/ps1-recomp
 .venv/bin/skills-ref validate skills/syphon-filter-engine
 ```
 
+## Contributing
+
+Lessons from new games, corrections and scripts are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: no game
+data and no personal data, ever.
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE). This covers the skill text and scripts only; PSXRecomp, Beetle PSX and every game keep
 their own licences and rights.
+
+## Disclaimer
+
+This is an unofficial fan project. It is not affiliated with, endorsed or sponsored by Sony Interactive
+Entertainment, Bend Studio (formerly Eidetic) or any other rights holder. PlayStation and Syphon Filter are
+trademarks of their respective owners and are named only to say what the skills work with. The skills contain no
+game code, data or assets; use them only with games and a BIOS you own.
