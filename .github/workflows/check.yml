@@ -1,0 +1,43 @@
+name: check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Public-content lint (no game data, no personal data)
+        run: python tools/lint_public.py
+
+      - name: Install skills-ref
+        run: pip install "git+https://github.com/agentskills/agentskills#subdirectory=skills-ref"
+
+      - name: Validate skills
+        run: |
+          for skill in skills/*/; do
+            skills-ref validate "$skill"
+          done
+
+      - name: SKILL.md body under 500 lines
+        run: |
+          for f in skills/*/SKILL.md; do
+            body=$(awk 'BEGIN{n=0} /^---$/{n++; next} n>=2' "$f" | wc -l)
+            echo "$f: $body body lines"
+            [ "$body" -lt 500 ] || { echo "::error file=$f::SKILL.md body is $body lines (limit 500)"; exit 1; }
+          done
+
+      - name: Scripts compile
+        run: |
+          python -m py_compile skills/*/scripts/*.py tools/*.py
+          for f in skills/*/scripts/*.sh; do bash -n "$f"; done
