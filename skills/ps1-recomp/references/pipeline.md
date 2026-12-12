@@ -45,7 +45,7 @@ the authority for commands; `docs/config_schema.md` for `game.toml`; `docs/BUILD
   - `--stage-disc` copies the cue/bin into `disc/`; without it `game.toml` records the dump's absolute path, which
     is machine-specific.
   - The script calls `python3`. Check `python3 --version` prints a version first. On Windows, `python` and `python3`
-    can be Microsoft Store stubs and `py -3` can find no Python (always under a sandboxed agent's user); put a
+    can be Microsoft Store stubs and `py -3` can find no Python (for example under a sandboxed agent's user); put a
     `python3` shim first on `PATH` that runs the toolchain pack's own interpreter (`<pack>/python/python.exe` in the
     retcomm cmake-clang pack), and point `PSXRECOMP_PYTHON` at it for the framework's other tools.
   - The scaffold makes the first commit itself, with a hard-coded author, after the probe has written
