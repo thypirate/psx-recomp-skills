@@ -79,6 +79,17 @@ into the build and write it into a `VERSION.txt` in the zip, with the commit for
   from. A push from a linked worktree once nested the test tree inside that worktree, which has no disc or BIOS, and
   the nested checkout's submodules took over the worktree's own submodule folders: the build stopped at
   "pathspec ... did not match", and the worktree's framework pointed at the nested tree.
+- **Clear git's repository variables before the builder runs git.** Git runs hooks with `GIT_DIR` set when the push
+  comes from a linked worktree (the absolute path of that worktree's git dir; a push from the main checkout sets
+  none). A builder the hook starts inherits it, and every `git -C <submodule> ...` then acts on the superproject. On
+  one project the submodule check fetched into the wrong repository, failed on an uninitialised nested submodule and
+  reported a pinned commit that was already on the remote as missing, so no build was made. Start the builder with
+  `unset $(git rev-parse --local-env-vars)`. The hook starts the pushing checkout's copy of the builder: keep that
+  worktree until the build ends.
+- **No fixed debug port in unattended runs.** The runtime may bind its debug port exclusively; with another game on
+  the same port, the smoke test's runtime gets no server and the test fails, or talks to the other game and quits
+  it. On one project another session's game took the fixed port mid-build. Let the OS pick a free port
+  (`scripts/smoke_boot.py` does by default, `--port 0`), and fail at once on an explicit port that already answers.
 - Name ad-hoc fix zips with the version plus a suffix naming the fix (`0.4.8+camfix`).
 
 ## Release

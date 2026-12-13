@@ -66,7 +66,16 @@ statement that all have exited; open questions at the end; a short separate summ
 - Clean up merged worktrees and build trees with the user's OK; leave worktrees you did not create alone. Before
   deleting a branch or worktree because "it's merged", check it: `git fetch`, then
   `git merge-base --is-ancestor <branch tip> origin/main` (exit code 0 = merged). On one project the pull request
-  was still open when cleanup was asked for.
+  was still open when cleanup was asked for. A rebase or squash merge on the hosting site makes new commit ids, so
+  that check fails on the old tip: check the pull request's merged flag
+  (`gh api repos/<owner>/<repo>/pulls/<n> --jq .merged`) and compare trees
+  (`git rev-parse <branch tip>^{tree}` against the merged commit's).
+- **Before opening a pull request, list what it carries:** `git log --oneline origin/main..HEAD`. A branch started
+  from a local main that is ahead of the remote carries those unpushed commits too (on one project a release commit
+  another session had not pushed). Move only your commits: `git rebase --onto origin/main <last commit not yours>`.
+- **Pushing a local main another checkout cannot switch to** (the main checkout is on another session's branch):
+  add a temporary worktree on main, rebase onto `origin/main`, push from there, and remove the worktree only after
+  any post-push build it started has finished.
 - Timing agents (pace, frame-rate A/B) need a quiet machine while other agents build and play: give them a gate that
   waits and retries disturbed runs (measuring-performance.md, "Keep the machine quiet"), not a single check.
 
