@@ -134,6 +134,8 @@ savestates copied (never written in place); an all-levels save library to test e
 level; frame-exact routes; one-frame flash detection
 (`scripts/flash_detect.py`); compare against Classic / 4:3 / 60 fps off and Beetle before calling it a port bug;
 before/after numbers with repeats; a test zip; commit only after the playtester's OK; a plain-words fix log.
+When only the player sees a bug, give them an A/B kit (one launcher script per switch) and record their own
+session through the debug server (`scripts/live_poll.py`) instead of guessing from your runs.
 
 Frame-rate and pacing numbers are easy to get wrong (debug polling, other processes, background compilation,
 loads at boot instead of in-game, a window that catches a disc-streaming stall): read
@@ -164,6 +166,7 @@ Run each with `--help` first. All take paths and addresses as parameters; none c
 | `scripts/smoke_boot.py` | Headless, muted boot test over the debug server: `--watch` addresses, `--expect` values that must hold, `--press FRAME:BUTTONS`, sampling by frame. |
 | `scripts/mips_xref.py` | No disassembler installed? Disassemble a range, find who builds an address (`lui`/`addiu`, `jal`), list call targets, score a headerless overlay's load base by its internal calls. |
 | `scripts/ram_checkpoints.py` | Hash guest RAM and the scratchpad at fixed frames from a savestate with scheduled input, then compare two builds' runs (frame offsets reported apart from real differences). |
+| `scripts/live_poll.py` | Record a playtester's own session: poll cheap debug commands once a second while they play, JSON lines out, stops after the game closes. |
 | `scripts/flash_detect.py` | Find one-frame flashes in a folder of consecutive frames (burst captures or frames pulled from a video). |
 | `scripts/version.sh` | SemVer of a commit from `feat:` / `fix:` / `chore:` subjects since the newest `vX.Y.Z` tag. |
 | `scripts/audit_release.py` | Refuse a release zip or folder that holds disc images, BIOS files, saves, cards or generated code. |
