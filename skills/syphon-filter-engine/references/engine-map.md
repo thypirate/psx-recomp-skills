@@ -19,9 +19,10 @@ RAM read); "inferred" means read from code only.
   (`game_state_read`). SF2 (observed, write trace from boot): 0 = gameplay and in-engine cutscenes, 1 = level load, 2 = teardown,
   3 = in-game movie, 4 = title subsystem (TITLE keeps its own sub-state word: init, legal and intro movie, title,
   attract demo, player-count menu, leaving), 7 = pause menu, 8 = briefing, 9 = asynchronous overlay load,
-  0xC = level-intro movie, 0xD = waiting for a disc change (pushed and popped on a state stack). Other values occur
-  in code only. The only writer is one setter routine; a byte next to the word is the transition flag. A nearby SF2
-  global that changes every frame is a double-buffer pointer, not the state.
+  0xB = level outro (pushed at a level's end; see Level end), 0xC = level-intro movie, 0xD = waiting for a disc
+  change (pushed and popped on a state stack). Other values occur in code only. The only writer is one setter
+  routine; a byte next to the word is the transition flag. A nearby SF2 global that changes every frame is a
+  double-buffer pointer, not the state.
 - The state word is a push/pop stack in SF3 too (observed: one writer, called from a push and a pop path). SF3 new
   game, observed: 4 (title) -> 6 -> 4 -> 0 (menu) -> 0xC/9 (movie) -> 3 (load) -> 0xC -> 0 -> 2 -> 0 -> 1 -> 8
   (briefing) -> 0 (gameplay). Some levels have no briefing page; state 8 then passes by itself. The intro movie
@@ -174,6 +175,36 @@ Observed on the port with the framework's disc roster (see the ps1-recomp skill,
   script, open the disc-2 prompt with any known disc-2 level first, change the pending level while the prompt
   waits, then answer it with `disc_select`: TITLE reads the pending value on entry and each frame, so a late write
   leaves the prompt unarmed.
+- The natural route never enters the disc-change state: the swap happens at TITLE's gate. With disc 1 put back at
+  the gate, the current-disc byte reads unknown and the prompt stays up until disc 2 is in.
+
+## Level end, outro and ending (SF2)
+
+Observed on the port with scripted routes (find the words in your own build; no addresses here):
+
+- **Level end**: the player reaches the level's exit object (one entity type). Its handler calls an objective
+  check (every objective done, the player alive). When it passes, the game pushes the outro state. The outro state
+  plays the level's outro movie from a per-level outro table, then its pop advances the level number and goes
+  back to TITLE, which mounts the next level (or opens the disc gate after the last disc-1 level).
+- **Last level**: uses a different transition plus a flags word instead of the outro push, then returns to the
+  title and plays the ending movie (the credits are inside it).
+- **Testing a level end without playing it**: from a gameplay savestate, set the objective flags and push the outro
+  state onto the state stack (state word, stack entry and stack depth together). The game then runs the save prompt,
+  the outro, TITLE and the next level as on the natural route. Say in the report that the end was shortcut.
+- **Testing any movie**: overwrite the per-level intro-movie table entry of the next level with the movie's id
+  before the level loads; the intro state then plays that movie in full.
+- Outro and ending movies ran to the end on the port (about 12,000-12,800 frames each); disc-2 levels showed only
+  first-visit compile lag of the DLF handlers.
+
+## Multiplayer arenas (SF2)
+
+- The arena menu (TITLE sub-state, two players) keeps the selection in a pending byte; the arena's level id is
+  that byte plus the first arena id (arenas follow the campaign and the bonus movie packs in the level table). The
+  menu's preview follows the byte at once, so writing it is a quick way to pick an arena by script.
+- Start: P1 Start, then P2 Start, then the load state, then the briefing state, then gameplay.
+- After a savestate load, pad 2 needs one press before the game counts it as connected.
+- All 20 arenas loaded and ran about 2,000 frames each on the port. One arena is a checkerboard marble void with
+  floating blocks; it matched Beetle (see original-behaviour.md).
 
 ## Disc and drive behaviour
 

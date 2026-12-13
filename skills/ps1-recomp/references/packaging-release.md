@@ -34,9 +34,22 @@ executable; keep them local and private.
   without a BIOS because the static overlay pass required the retail BIOS for its BIOS-resident recipes; CI with a
   stand-in disc did not catch it. Get the user's OK on a locally built kit before publishing.
 - The packaging script archives `HEAD`. To test uncommitted work, use a throwaway clone with local submodule URLs
-  and temporary commits.
+  and temporary commits, or archive a tree made from a temporary index, which leaves the real index and history
+  alone:
+  `GIT_INDEX_FILE=<tmp> git read-tree HEAD; GIT_INDEX_FILE=<tmp> git add -A; tree=$(GIT_INDEX_FILE=<tmp> git write-tree); git archive $tree`.
+  Repack the published kit from the commit afterwards.
 - On Windows, `git archive` with `core.autocrlf=true` wrote CRLF files and a vendor script then failed with
   `curl: (3) URL rejected`: archive with `core.autocrlf=false`.
+- `git archive` applies the `.gitattributes` line-ending rules, the working copy may not. Copy kit scripts from
+  the archived tree, not from the working copy. Give batch files `*.cmd text eol=crlf`: `cmd.exe` can miss `goto`
+  labels in a file with LF endings.
+- Agent shells may set `NoDefaultCurrentDirectoryInExePath=1` (seen on Windows). `cmd.exe` then does not run a
+  script from the current folder by bare name, and a kit's `call Other.cmd` fails although it works for a player.
+  Clear the variable when testing player scripts.
+- **Scripted launcher tests.** A test script that clicks through the setup wizard (handed to it in an environment
+  variable) is inherited by the game the setup starts afterwards, which may run the same script on its own launcher
+  screen. Make every step harmless there too. If the script quits the launcher when it runs out of steps, end it
+  with a long wait so the build is not cut short.
 - Tell the player where the game ended up: when the kit's build finishes, open the file manager at the release
   folder with the game executable selected (players did not find it when the launcher only started the game and
   the build script only printed the path).

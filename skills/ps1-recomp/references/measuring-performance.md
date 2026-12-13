@@ -38,6 +38,10 @@ wrong conclusion on a real port before it was found. Framework docs: `docs/HOST_
   run (retry every few seconds, give up after a set time, never kill anything), watches for foreign game processes
   during the run (by image path, without polling the debug server), and marks a run disturbed and re-runs it (up to a
   few tries) gave clean results with several agents on one host. Log every check and every dropped run.
+- **Keep the gate's lists current.** Match every executable name the game ships under, not only the development
+  build's: a playtest kit's setup launcher and release executable have other names, and a gate that knows only
+  the development name misses a kit game running beside the measurement. A steady user application that uses about
+  one core all the time needs an allow-list entry (ask the user which), or the gate waits until it gives up.
 - **Background compilation.** A fresh build compiles overlay code at run time for its first runs. On one port a
   single-run A/B (41 vs 60 pictures a second) blamed a missing file, while both builds were still compiling that
   disc's code. Repeated, alternating runs showed no difference. Warm or restore the same compile cache before each run,

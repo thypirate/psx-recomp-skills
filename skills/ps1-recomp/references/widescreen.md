@@ -53,6 +53,10 @@ The worst widescreen bugs are polygons with a vertex behind or beside the camera
   available, drop the packet rather than draw it from its wrong screen words.
 - Corners far to the side can be clamped before the divide: RTPT saturates the view x/y (IR1/IR2, 16 bits), so the
   screen x stops at `H * 0x7FFF / SZ`, which can lie inside a wide screen at large depth. Count those as clamped too.
+- **Split screen.** A widened side bound that assumes a full-width viewport (for example a per-vertex X bound the
+  renderer computes from the projection distance) can be wrong for a half-width one. On one port the right half of
+  a 16:9 two-player screen cut models at a vertical line while the floor went on (cause still open when written;
+  that bound was the lead). Test every split-screen mode in each width, both halves, and 4:3 too.
 
 ## Limits to accept
 

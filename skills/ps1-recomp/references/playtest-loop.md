@@ -18,7 +18,8 @@ Framework docs: `docs/PLAYTEST_DIAGNOSTICS.md` (feedback bundles), `docs/PLAYER_
    savestate load plus held input, the capture starting N vblanks after the load).
 5. **Is it ours?** Compare with Classic / 4:3 / 60 fps off in the same build, then with Beetle or a real-hardware
    video for the base game. If the original does it, it is not a port bug: record it as original behaviour and,
-   if wanted, as an optional fix.
+   if wanted, as an optional fix. For flicker, compare flash series, not single pictures ("Is it the original?
+   Compare flash series with Beetle" below).
 6. **Isolate.** Turn features on one by one (PGXP, 60 fps, widescreen, depth test...). The first one that brings the
    bug back names the code to read. For a visual artifact, also render Classic at native resolution as the original
    reference (image-quality.md, "Is the artifact ours?").
@@ -97,6 +98,10 @@ When the playtester should check many levels, hand over one folder: a copy of th
 save folder, and a slot map (UI slot = file slot + 1; what each shows). Add a short checklist of only what automation
 cannot judge (looks, controls, audio, mission scripts, the natural disc change), each item with its disc and UI slot.
 
+Kits, test folders and analysis worktrees pile up (several GB each). List them for the user now and then and delete
+only with their OK. Keep any folder a running agent still copies from (its build, layout or saves) until that agent
+has finished.
+
 ### A/B kits for one bug
 
 When a bug is intermittent or only the playtester sees it, give them switches instead of one build per guess:
@@ -111,6 +116,11 @@ When a bug is intermittent or only the playtester sees it, give them switches in
   the player could see, although the detector said it halved the flash count.
 - When an answer rules something out, say so and drop that line of work; do not keep tuning a fix the player
   cannot see.
+- Some variants need a variable set to an empty value (for example "no post shader"). A batch `set X=` and a
+  PowerShell `$env:X = ''` both delete the variable, so the game falls back to its default. Start the game from a
+  small PowerShell launcher that builds a `System.Diagnostics.ProcessStartInfo` and fills
+  `EnvironmentVariables[name] = value`: an empty value then reaches the game. Each letter's `.cmd` calls the
+  launcher with its own list of `NAME=value` pairs.
 
 ## Recording the playtester's own session
 
@@ -143,6 +153,26 @@ frame (paused stepping, one present per step, with the provider's trace letter r
 feature on and off, encode both as 60 fps clips, and ask the player whether the clip shows the bug. Yes: it is in
 the frames, so find it there with them pointing at the spot. No: it happens after the frames (presentation,
 display, post-processing on their machine).
+
+## Is it the original? Compare flash series with Beetle
+
+A flicker report on a moving surface (terrain under the player, a far floor) cannot be settled from a few
+screenshots: both the port and the original change many pixels each frame. Compare the flicker as a series:
+
+1. Drive the same route on both: a Beetle run from New Game (or a memory-card save) to the spot, and the port from
+   a library save at the same spot, in Classic at native resolution. Anchor both at the first gameplay frame.
+2. Capture every frame of a fixed window on both (see differential-testing.md for frame-exact Beetle captures).
+3. Run the flash detector on a crop of the reported region and keep the count per frame as a series.
+4. Correlate the two series and list the worst frames of each. One port found a correlation of 0.82 and the same
+   worst frames on both: the flicker was the original's.
+5. Then measure flashes per game frame on the port with each feature off in turn (vertex correction, 60 fps,
+   depth, widescreen, post shader, near clip, filtering). Equal ratios with each feature on and off mean no port
+   feature adds the flicker. Also look for a period of 3 (in-betweens of a 20 fps game).
+6. Encode both runs as 60 fps clips and ask the player whether they show what they saw. The finding covers only
+   the route you ran; if the player's spot is unknown, say so.
+
+The original's cause is often the PS1 itself: affine texturing and whole-pixel vertices make terrain triangles swim
+and pop as the camera moves.
 
 ## Captures and detectors
 
@@ -182,6 +212,9 @@ display, post-processing on their machine).
   be contaminated; re-run them.
 - Before trusting a run, check that the debug port you talk to belongs to the process you started (a stale headless
   run on the same port answers with a huge frame count or unknown commands).
+- Host hotkeys (a performance display, a menu key) can be tested in a window that has no focus: on Windows, post a
+  `WM_KEYDOWN` / `WM_KEYUP` pair with the key's scan code in `lParam` to the game window; SDL3 handled them as key
+  presses on one port. `present_shot` captures include the host's on-screen display, `screenshot` (VRAM) does not.
 
 ## The plain-words fix log
 

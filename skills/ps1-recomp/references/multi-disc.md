@@ -34,7 +34,8 @@ disc. Framework docs: `docs/config_schema.md` (`[game].discs`), `docs/TCP_COMMAN
 
 - Give the runtime the ordered disc list (`[game].discs` in `game.toml`; the framework's `update_disc_set.py`
   verifies the images and writes it). `--disc` still picks the image mounted at start.
-- Debug commands (one-based positions): `disc_select` with no argument reports the roster and the current disc,
+- Debug commands (one-based positions): `disc_select` with no argument reports the roster and the current disc
+  (each entry's `sectors` field, the image size divided by 2352, also tells which image is mounted),
   `disc_select n` mounts disc n through a lid open/close cycle, `cd_reinsert` cycles the lid on the current disc,
   `disc_tray_log` lists the host's tray actions.
 - The host's mounted disc and the game's current-disc variable are separate. In one game a tray change during idle
@@ -65,6 +66,30 @@ write the target level there from a savestate made just before that point. In on
 value read by the title state's gate: writing a disc-2 level there made the game itself ask for disc 2, mount the
 level and set its live level number. Writing the live level number in the middle of gameplay instead leaves the
 other state stale. Note in the log that the route was shortened this way.
+
+## Build kits for a multi-disc game
+
+A build kit (packaging-release.md) generates the game from the player's own discs. With two or more discs:
+
+- **Generate from the boot disc only** when every disc carries the same boot EXE (compare the hashes first). The
+  later discs are not recompiled; the kit checks them and lists them.
+- **Check each later disc against a recorded identity** (a small per-disc file in the kit with sizes and hashes of
+  the image or of a few files) before using it. One kit's rule, chosen by the user: a wrong disc stops the build and
+  leaves `game.toml` untouched; a missing disc asks the player, then builds with a warning that the game will stop
+  at the disc change. Ask the user which rule they want.
+- **Write the disc set into the kit's `game.toml` before the rebuild** (the framework's `update_disc_set.py`). The
+  rebuild copies `game.toml` next to the executable; a roster written after it is lost or must be written twice.
+- **The framework's setup wizard** (in the version used here) offered one disc slot per disc only when `game.toml`
+  already listed two or more `[game].discs`; otherwise it showed one slot and never hashed the later disc. A game
+  can make its own wizard multi-disc without a framework change: after `psxrecomp_codegen_host_apply`, set the
+  game's own disc list, a multi-disc save hook (store the picks) and a prepare hook (run the disc check before
+  Generate). Check your framework version first; the wizard's text may still say every disc is required.
+- The wizard's UI library (recomp-ui) matched a picked file to a wizard row by file stem. A placeholder row name
+  that equals a real disc file's stem (for example the plain disc name) is matched to that file instead of the
+  row the player picked for; give placeholder rows a suffix no disc file has (one kit used " (with its .bin)").
+- A non-wizard path (a `.cmd` / `.sh` build script) needs the same checks. Test both paths with: the right later
+  disc, a wrong one (expect a stop), none (expect the question), and the BIOS present and absent. Then boot each
+  disc in the built game and switch discs once.
 
 ## Native code for each disc
 

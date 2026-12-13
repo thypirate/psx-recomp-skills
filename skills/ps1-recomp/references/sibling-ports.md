@@ -80,6 +80,26 @@ notes. Items that are easy to forget because they are not "big" features:
   all-levels library natively on the new build. A scripted library makes the second cheap. Say in the test kit which
   one it holds. One project used patched copies for a playtest, then swapped in native saves made with the same
   executable.
+- A pin move does not always change it. Before remaking a library, make one fresh save on the new build and compare
+  its stamp words in the header with an old save, then load an old save. On one bump the stamp stayed the same and
+  the old library loaded on both builds. A library that does not load can also be older than the last game-side
+  change that moved the stamp: check that before blaming the pin.
+
+## Moving the framework pin
+
+A sibling usually trails the reference port's pin by a number of framework commits. Moving it is its own branch:
+
+- **List the commits between the pins** and what each needs from the game. Some need game-side work with no config
+  change: since PSXRecomp `d61044afe` the 60 fps provider must set presentation marks on its in-betweens, or
+  post shaders pulse (smooth-motion-60fps.md, "Post-processing masks"). New options (a performance display, side
+  fills for 4:3 screens) may need a line in the game's manifest or option list.
+- **Do not port every game-side rule with it.** A rule the reference provider has for its own host may misfire on
+  the sibling; measure first (smooth-motion-60fps.md, "Do not skip on one late-clock signal").
+- **RAM equivalence across the move** (ram-equivalence.md): expect small differences where interrupts land, with
+  game state equal. Classify them before calling the move unfaithful.
+- **Pace before and after** on the same routes (measuring-performance.md). On one bump every level read the same or
+  faster.
+- Rebase the branch on the current main before committing; update the README and changelog with what players see.
 
 ## Branches
 

@@ -66,6 +66,23 @@ earlier, all from the CD drive model). So:
   status) found it; the fix was the faithful standby status in the framework.
 - Log the CD command sequence on both sides and diff it before blaming the game code.
 
+## Beetle as an image oracle
+
+- **Frame-exact captures.** Keep one connection open and send each `ping` and `screenshot` as a pair in one write
+  (one JSON line each), then read both replies. The `ping` reply stamps the screenshot with its frame. A new
+  connection per command lets frames pass between the two. (The native runtime may take only one command per
+  connection; check your version.)
+- **Inputs and writes.** The stock `psx-beetle` in the version used here drove pad 1 only and had no RAM write
+  command, so a two-player route or a menu shortcut could not run on it. A scratch build that patched two of its
+  sources (a pad-2 setter and a byte write) and relinked took about a minute. Keep such a build outside the
+  framework tree and say in the report that the oracle was patched.
+- **Colour.** Beetle's screenshots expand 5-bit colour by a shift (`x << 3`); the port replicates the top bits into
+  the low bits. Compare at 5 bits per channel (`>> 3` on both), or every pixel differs by a few steps.
+- **Overscan.** Beetle's screenshots carried 8 extra pixels of overscan on each side in the version used here. Crop
+  them before comparing with the port's native-resolution capture, then compare at the same size.
+- One port matched an odd-looking room this way: 0.0-0.9% of pixels differed by more than 3 steps at 5 bits, all on
+  edge lines and dither. The room was the original's design.
+
 ## Things Beetle cannot do for you
 
 - It cannot play the native runtime's replay files. To compare a late scene, make a route from a memory-card save
