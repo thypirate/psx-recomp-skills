@@ -82,6 +82,14 @@ statement that all have exited; open questions at the end; a short separate summ
 - **Removing a worktree on Windows** fails with "Permission denied" while any shell's working directory is inside it.
   Run the removal from the parent folder, as the last command of its step. If it failed that way, git has already
   unregistered the worktree: remove the empty folder, then delete the branch once the merge check passed.
+- **Fetch before reordering or merging into main.** Another session may push main at any moment, even a release
+  commit. On one project local main was rewritten to put a fix before an unpushed release commit; the other session
+  had pushed that release commit minutes earlier, and `git status` then showed main "ahead 2, behind 1". Never
+  force-push to fix that: reset local main to `origin/main` and put your commits on top; the tested build stands
+  only if the source it used is unchanged (see the pull-request check above).
+- **`git cherry` marks a commit picked with a conflict as not merged** (`+`): the patch changed while the conflict
+  was resolved. Before deleting such a branch, find the commit on main that carries it (same subject) and check
+  its diff holds the branch's change.
 - **Pushing a local main another checkout cannot switch to** (the main checkout is on another session's branch):
   add a temporary worktree on main, rebase onto `origin/main`, push from there, and remove the worktree only after
   any post-push build it started has finished.

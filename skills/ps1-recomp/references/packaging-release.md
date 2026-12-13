@@ -96,6 +96,16 @@ into the build and write it into a `VERSION.txt` in the zip, with the commit for
 
 - Refuse uncommitted changes to tracked files and untracked files in source, mod, packaging and shader folders.
 - Changelog section for the version becomes the release notes; a plain-words "why" log is a good source.
+- **Check the changelog against the commits**, not against memory: list every `fix:` and `feat:` since the last tag
+  (`git log --format=%s <last tag>..HEAD`) and look for each one in the section. Commits another session landed are
+  the ones most often missing: on one port a player-visible fix from a second session had no entry until the final
+  check before publishing.
+- **Keep the release commit last.** A fix that lands after the `chore: release X.Y.Z` commit counts on from it (one
+  port reached X.Y.3 that way). If the release commit is already pushed, never rewrite it: add a second
+  `chore: release X.Y.Z` at the tip with the changelog additions and a `Version-Set: X.Y.Z` line (or whatever
+  pins the version), then check the version script prints X.Y.Z at the commit the release workflow will run on.
+- Before starting the release workflow, `git fetch` and check that the remote main tip is the commit whose kit was
+  tested, and that every submodule commit it pins exists on its remote.
 - Publish zip + `.sha256`; let a CI workflow download the asset, verify the checksum and audit the contents again.
 - Ship third-party licence notices for everything compiled in (the framework keeps them in its runtime licences
   folder) and the framework's licence.
