@@ -1281,7 +1281,7 @@
   {
    "id": "right_stick_a",
    "area": "input",
-   "role": "First of two calls an experimental right-stick camera hooked; callee role not documented.",
+   "role": "Camera update: the call that computes a fresh eye. The right-stick orbit camera hooks it (SF3 and SF2 ports).",
    "pattern": [
     "addiu a1,sp,0x10",
     "addu a1,zero,zero",
@@ -1292,7 +1292,7 @@
    ],
    "site_offset": 12,
    "expect_count": 1,
-   "confidence": "low",
+   "confidence": "high",
    "sf2_usa": {
     "result": "matched"
    }
@@ -1300,7 +1300,7 @@
   {
    "id": "right_stick_b",
    "area": "input",
-   "role": "Second of two calls an experimental right-stick camera hooked (followed by a call into the shake-pass function).",
+   "role": "Camera update: the call that computes the view direction (followed by a call into the shake-pass function). The right-stick orbit camera hooks it (SF3 and SF2 ports).",
    "pattern": [
     "addu a0,s1,zero",
     "addu a1,zero,zero",
@@ -1311,7 +1311,7 @@
    ],
    "site_offset": 12,
    "expect_count": 1,
-   "confidence": "low",
+   "confidence": "high",
    "sf2_usa": {
     "result": "matched"
    }

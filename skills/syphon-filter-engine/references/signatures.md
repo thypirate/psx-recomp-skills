@@ -44,8 +44,9 @@ A match is a candidate, not a fact. Before hooking:
 3. Register the hook on the exact instruction word printed by the script, so a different disc fails loudly.
 
 Confidence in the JSON is about the **SF3 role**: high = hooked in the SF3 port or an observed lesson; medium =
-role from notes or disassembly only; low = an experiment site (firm camera, right stick) whose callees were not
-re-checked.
+role from notes or disassembly only; low = an experiment site (firm camera) whose callees were not re-checked.
+The two right-stick sites are high since the right-stick camera shipped in SF3 and was ported to SF2 on them:
+`right_stick_a` is the camera update's eye compute call, `right_stick_b` its direction compute call.
 
 ## Results on Syphon Filter 2 (USA, SCUS_944.51)
 

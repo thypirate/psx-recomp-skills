@@ -74,6 +74,8 @@ then `compare`. With the savestate library (playtest-loop.md) this covers every 
   port a build without the module differed only where the harness pressed or captured one frame late; another run
   stopped at frame 601 instead of 600. Record the frame each checkpoint really stopped at, and treat unequal frames as
   "re-run", not as a difference. Exact pausing (the runtime or a mod stopping the host at vblank N) removes it.
+  For a one-off RAM identity check without the checkpoint script, pause both builds on the same exact vblank
+  before you dump, and dump a main-vs-main pair the same way: that pair's differences are the noise floor.
 - **Timers.** Render work changes how long the GPU and DMA take, and a game can read that time through hardware
   timers. On one port a shipped-profile widescreen change differed from main only in render-side state (primitive
   pool, ordering tables, render counters) and a controller serial timer baseline; no serial timeout was taken and
@@ -101,6 +103,10 @@ then `compare`. With the savestate library (playtest-loop.md) this covers every 
   spin counters of wait loops. The game state matched in all of them, and a cold boot showed the same pattern.
   Sort differing words by area (kernel save area, timers, wait-loop counters vs game globals and heap) and check a
   cold boot before calling the move unfaithful. Differences in game globals still need the steps above.
+  New hook sites alone can do the same with their option off: the hooked code runs a little differently, so an
+  interrupt lands elsewhere. One option-off build differed from main only in a few interrupt-context words and in
+  bytes of GPU packets still in flight. Compare such a run to a main-vs-main pair at the same frame, and confirm
+  the game state converges at a later frame (it was identical again there).
 - **Heap addresses** belong to one fixture savestate, not to the game; an allocation-order change moves them.
 - **Lead from the first difference**: the earliest frame and the first differing write (address, value, PC, return
   address) name the code. The 64 KB blocks that differ tell you the region (stack, game globals, heap, overlay).

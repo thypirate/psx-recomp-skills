@@ -4,7 +4,7 @@ description: Recompile a PlayStation 1 (PS1/PSX) game into a native PC port with
 license: MIT
 compatibility: Needs a PSXRecomp checkout (https://github.com/mstan/psxrecomp), git, Python 3, a C/C++ toolchain, and the user's own disc dump and BIOS. Bundled scripts are Python 3 (some need numpy and Pillow) and bash. Optionally a MIPS-capable decompiler such as Ghidra, directly or through the REA MCP server.
 metadata:
-  version: "0.15.0"
+  version: "0.16.0"
   status: draft
 ---
 
@@ -90,7 +90,9 @@ Follow the phases in order; each has a reference with commands, checks and traps
 5. **Coverage.** Play into real gameplay and count native vs interpreted dispatches; chase interpreted hot spots
    (undeclared overlay entries, self-modifying code, recompiler gaps). [references/overlays.md](references/overlays.md).
 6. **Differential testing against Beetle.** Same disc and BIOS on both, compare state writes, RAM and screens at
-   milestones, frame-locked at the game EXE entry. [references/differential-testing.md](references/differential-testing.md).
+   milestones, frame-locked at the game EXE entry. For one spot, match Beetle's camera (eye and heading), not only
+   the player's position, before calling a missing polygon a port bug.
+   [references/differential-testing.md](references/differential-testing.md).
 7. **Package and release.** Decide the model with the user (a build kit that builds from the player's disc, or a
    prebuilt executable), versions from commit subjects, a kit tested in a fresh folder the way a player builds it,
    audited archives with checksums. [references/packaging-release.md](references/packaging-release.md).
@@ -176,5 +178,6 @@ Run each with `--help` first. All take paths and addresses as parameters; none c
 ## What this skill does not cover yet
 
 Audio (XA/SPU sync at 60 fps and under fast-forward), STR/MDEC decoding internals, identifying PsyQ library
-functions by signature, two-player split screen, and player replays across builds. See
+functions by signature, most of two-player split screen (only widescreen and in-betweens for a vertical split are
+covered), and player replays across builds. See
 [references/gaps.md](references/gaps.md) for what is known and how to approach them carefully.

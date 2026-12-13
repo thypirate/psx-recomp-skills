@@ -17,6 +17,13 @@ Addresses are SF3 USA examples. Find the same code in another game with `scripts
   in gameplay; 2 or 4 around cutscene skips, longer at death. Find the scene list per frame; do not hard-code it.
 - **Draw offset is centred: (192,120).** Primitives use coordinates around 0, so a full-screen quad spans about
   -192..192 x -120..120. Fades, cutscene letterbox bars and the glare tile are such quads.
+- **SF2 two-player split screen** (observed in the arenas): a vertical split of the 384-wide frame. The GTE screen
+  offset OFX is 0; each half has its own draw offset at its centre, (96,120) and (288,120), and its own draw area,
+  x 0..191 and 192..383, both in the same buffer. The per-vertex off-screen bound reads 256. The game clears the
+  whole frame with one fill; there are no per-half fills.
+- **SF2 ordering tables** (observed): the main ordering table is a pair of tables of 2048 entries, one per buffer, found
+  through one pointer struct. A walk starts at the table's last entry (a table cleared in reverse order).
+  The backdrop links into slot 2046 ([Backdrop](#backdrop-sky-skyline-mountains)).
 - **Primitive buffer**: one work pointer (`world_fog_primbuf_copy` prints its address), per-buffer bases, a per-level size (SF3 Mine
   111,952 bytes, Rainforest 99,880, Dublin 107,672). Characters are drawn with **no overflow check**. Anything that
   makes frames heavier (full models, extra geometry) needs a guard on measured use.

@@ -59,7 +59,11 @@ widening one cull constant filled the empty widescreen margins immediately, whic
   read them back by offset. Two parts of a model can write different scratchpad copies of "the same" vertex.
 - Code that is patched at run time or lives in an overlay needs its own guards per variant.
 - A hook shared by several mods at one site must be allowed by the framework (hooks per mod id); check before adding.
-- Each new hook site may change the savestate compatibility stamp (see playtest-loop.md).
+- Each new hook site may change the savestate compatibility stamp. In a later framework version new hook sites
+  kept it; read the header of a fresh save before you remake a library (playtest-loop.md, "Savestates").
+- Plugin hooks fire only at the sites the config lists (`mod_instruction_sites` under `[recompiler]`), even with
+  `PSX_FORCE_INTERP` running everything in the interpreter. A probe hook at a new place needs the site added and a
+  `generate`; until then it silently never runs.
 - The 16-bit offset of a load or store is sign-extended (made-up example: `lui a0,0x8016` + `lw a0,0x9000(a0)` as
   raw bits reads `0x80159000`, not `0x80169000`). Reading the offset as unsigned once sent one port to a word inside
   overlay code; always add the signed offset to the `lui` value.

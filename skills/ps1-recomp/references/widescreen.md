@@ -54,9 +54,15 @@ The worst widescreen bugs are polygons with a vertex behind or beside the camera
 - Corners far to the side can be clamped before the divide: RTPT saturates the view x/y (IR1/IR2, 16 bits), so the
   screen x stops at `H * 0x7FFF / SZ`, which can lie inside a wide screen at large depth. Count those as clamped too.
 - **Split screen.** A widened side bound that assumes a full-width viewport (for example a per-vertex X bound the
-  renderer computes from the projection distance) can be wrong for a half-width one. On one port the right half of
-  a 16:9 two-player screen cut models at a vertical line while the floor went on (cause still open when written;
-  that bound was the lead). Test every split-screen mode in each width, both halves, and 4:3 too.
+  renderer computes from the projection distance) can be wrong for a half-width one. Test every split-screen mode
+  in each width, both halves, and 4:3 too.
+- **Split screen and native-wide targets.** The framework's native-wide rendering gave a wide render target only
+  to draw areas at a frame base or at the displayed buffer. A vertical split draws the right half into the back
+  buffer at +W/2 (half the 4:3 width), which is neither, so that half got no wide target; and a full-width wide
+  scissor let the left half spill into the right margin. On one port the right half cut models at a vertical line
+  while the floor went on. The fix, in the framework: map each half's draw area to its frame (only while the
+  vertical split is on) and stop each half's wide scissor at the split line. Then check each half at 4:3, 16:9
+  and the widest mode, and that the HUD and menus did not move.
 
 ## Limits to accept
 

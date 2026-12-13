@@ -15,8 +15,10 @@ so every agent (whatever tool it runs in) reads them.
   brief. Two agents on one port send each other's runtime `load`, `present_shot` and `quit` commands. An agent whose
   harness starts several game processes (base, on and off builds side by side) needs a port range of its own (for
   example 20 ports per agent); write the range into the brief. The runtime may bind its port exclusively: on a busy
-  port its server does not start, and the client talks to whatever holds the port. Check the port is free before
-  starting, and that the listener is the process you started; unattended tools take a free port from the OS.
+  port its server does not start, and the client talks to whatever holds the port. Or both processes may bind the
+  same port, and each command reaches either of them. Use one port per parallel run, never a shared one. Check the
+  port is free before starting, and that the listener is the process you started; unattended tools take a free port
+  from the OS.
 - **A new worktree needs the framework's submodules.** Initialize them recursively in the worktree
   (`git -C <worktree>/<framework> submodule update --init --recursive`) before the first generate, or it fails with
   `Missing shared component` (pipeline.md, "1. Scaffold").
