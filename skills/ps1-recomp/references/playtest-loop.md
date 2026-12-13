@@ -97,6 +97,53 @@ When the playtester should check many levels, hand over one folder: a copy of th
 save folder, and a slot map (UI slot = file slot + 1; what each shows). Add a short checklist of only what automation
 cannot judge (looks, controls, audio, mission scripts, the natural disc change), each item with its disc and UI slot.
 
+### A/B kits for one bug
+
+When a bug is intermittent or only the playtester sees it, give them switches instead of one build per guess:
+
+- Put every fix and every suspect feature behind its own environment variable (or debug command), read once at
+  start. One build then serves every variant.
+- Ship one launcher script per variant, named for what it changes: "A - feature on, fix on", "B - fix off
+  (before)", "C - feature off (original)", "D - launcher (change any option)", then more letters as suspects come
+  up ("E - vsync on"). Keep the scripts in the kit root, pointing at the kit's own save folder.
+- Ask which letters show the bug, not "is it fixed". "Only in A and B" (feature on, fix on or off) eliminated the
+  window size, the fix itself and the original game in one answer; "A and B the same" proved a fix did nothing
+  the player could see, although the detector said it halved the flash count.
+- When an answer rules something out, say so and drop that line of work; do not keep tuning a fix the player
+  cannot see.
+
+## Recording the playtester's own session
+
+Your own runs can differ from the player's (window, resolution, display rate, GPU load, pads, how they move). When
+the player sees a bug that your captures do not show, record what their run does instead of guessing:
+
+1. Add a kit script that starts the same variant with the debug server on (`PSX_DEBUG_SERVER=1`) on a port no other
+   tool uses (`--debug-port`).
+2. Before they play, start a poller in the background (`scripts/live_poll.py`): once a second it asks the debug
+   server for cheap counters (frame, game state, level, the provider's per-vblank trace and pacing counters) and
+   appends JSON lines; it waits for the game to appear and stops on its own a while after the game closes. Ask only
+   for commands that return quickly; never screenshots or bursts during the player's run (they slow the game and
+   change what you are measuring).
+3. Ask the player to play to the bug, note roughly when they saw it (seconds after loading), and close the game.
+4. Read the timeline: per second, how many game frames, in-betweens, late or held vblanks, and whether the counts
+   change when they saw the bug.
+
+What it settled once: the player's session showed a perfect game-frame / in-between cadence for 50 seconds with
+no late vblank, so the remaining flicker had to be in the picture content, not in pacing or presentation. A
+step-back fix aimed at pacing was correct but could not be what they saw.
+
+A per-vblank trace in the provider is worth adding early: one letter per vblank (new game frame, which in-between,
+late, held past the hold, no pair, wrong area, cut, screen without 3D, render failed) plus the in-between index and
+hold, in a ring buffer read by a debug command. It costs nothing and answers "what did the screen show" for any run.
+
+## Frame-exact clips for the player
+
+You cannot watch motion; the player can. When a detector and the player disagree, render the same route frame by
+frame (paused stepping, one present per step, with the provider's trace letter recorded for each step) with the
+feature on and off, encode both as 60 fps clips, and ask the player whether the clip shows the bug. Yes: it is in
+the frames, so find it there with them pointing at the spot. No: it happens after the frames (presentation,
+display, post-processing on their machine).
+
 ## Captures and detectors
 
 - Burst-capture presented frames from a savestate (`present_shot` with a burst length), at a fixed internal
@@ -112,6 +159,19 @@ cannot judge (looks, controls, audio, mission scripts, the natural disc change),
 - Test tools must run with the player's settings. A probe that forced one setting by environment variable hid a bug
   where the in-between renderer read only that variable.
 - Disk: bursts are ~1 GB each at high resolution; delete raw frames after measuring.
+- Real-time bursts change the run they record: writing images makes the host late, so the provider skips
+  in-betweens and the burst shows a cadence the player never sees. Use bursts for content, the live trace for
+  cadence.
+- A flash detector also counts real motion: a door frame close to the camera that moves 190 px per game frame
+  lands, in a correct in-between, where neither neighbour has it. Before calling a flash a bug, dump the corners
+  there: interpolated from both frames on the normal path means motion, not error.
+- Render-path check: force the in-between's blend factor to 1 (a debug command) and compare it with the next game
+  frame. Pixel-equal means both renderers draw the same (shading, depth, masks, post-processing); any difference
+  is a renderer mismatch to fix first.
+- The car, room or sky may change brightness by itself (lights passing a moving vehicle). Measure the frames'
+  mean brightness over time before blaming the port for "flicker" there, and test in the phase the player saw.
+- On Windows Git Bash, a POSIX path (`/c/...`) passed inside an environment variable or a debug-command argument is
+  not converted, and the game's `fopen` fails silently. Pass `C:/...` paths to the game.
 
 ## Automated runs
 
