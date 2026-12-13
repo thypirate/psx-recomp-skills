@@ -42,7 +42,9 @@ Framework docs: `docs/PLAYTEST_DIAGNOSTICS.md` (feedback bundles), `docs/PLAYER_
   black. For local tests you can restamp a copy by copying the stamp words from a fresh save of the new build; never
   ship that, never do it on the player's files without asking. Prefer a cookie that changes only when what a save
   holds changes (a framework fix one port made). On a later framework version, a build that only added
-  `mod_instruction_sites` kept the stamp, and the save library still loaded: check before you remake anything.
+  `mod_instruction_sites` kept the stamp, and the save library still loaded: check before you remake anything. Hook
+  sites plus an optional mod snapshot provider (a mod's own section in the savestate) also kept the codegen hash, ABI
+  tag and layout cookie.
 - Read the stamp from the header. In one framework version the `.pst` header was 9 little-endian 32-bit words:
   magic, format version, BIOS checksum, entry PC, codegen hash, ABI tag, codegen version, section count, layout
   cookie. Compare the header of a fresh save of the new build with an old save. All equal: the old saves load. Only
@@ -54,6 +56,8 @@ Framework docs: `docs/PLAYTEST_DIAGNOSTICS.md` (feedback bundles), `docs/PLAYER_
   right after the load and again after a few hundred frames; the game's own main-loop counter must advance and the
   debug server should report no dirty-RAM aborts. A screenshot taken in the first frames after a load can still
   show the previously presented frame; take the scene check a few frames later.
+- Save and load requests run at the next frame boundary after the host pause is released (`host_pause` off), not
+  while paused. For a repeatable frame, pause at an exact frame, send the request, then release.
 - Test loading after a cold LLE BIOS boot too, not only after HLE: a state made on one boot path should restore on
   the other (record the BIOS backend and thread scheduler the run log reports).
 - Slot limits: the runtime may keep a fixed number of slots per save folder (12 in the version used here, files
@@ -96,7 +100,8 @@ current:
 - Harness traps: the first launch of a fresh build copy compiles its BIOS module into `cache/` and can take over two
   minutes, so give it a longer startup timeout or warm the cache first. A launch that times out leaves the game
   running and holding its debug port: kill the process you started on any startup failure. The runtime starts in
-  the executable's folder, so pass the save folder (`--memcard-dir`) and output paths as absolute paths.
+  the executable's folder, so pass the save folder (`--memcard-dir`), the input schedule (`PSX_INPUT_SCHEDULE`) and
+  output paths as absolute paths; relative ones resolve against the build folder and fail.
   Wall-clock timeouts in a capture script fail now and then under load (3 of 21 waits for a disc prompt in one
   remake): re-run the failed save before you suspect the build.
 - Replays: native replay files may desync on a build whose code changed. Block connected pads when playing them

@@ -22,13 +22,16 @@ Framework docs: `docs/CONTROLLER_MODE.md`, `docs/NATIVE_PERIPHERALS.md`, `docs/P
 - Connected physical pads feed input into hidden or headless test runs on some platforms. Block them in automated
   runs (SDL hints: disallow background joystick events and disable the joystick backends; see playtest-loop.md).
 
-- **Mouse aim** (opt-in mod on one port; the framework side is on the fork thypirate/psxrecomp, branch
-  `feat/input-schedule`): add the mouse's motion to the game's own aim angles at the places the game updates them
-  (one for aiming, one for walking), once per game update. Carry the leftover fraction so rounding loses no motion;
-  drop motion older than a few game frames (8 on that port), so a stall never becomes a jump. A mode switch that
-  takes the game a few frames (pressing the aim button: about 5 frames of walking code still running) must hold the
-  motion for the first aiming update instead of dropping it: a flick right after the press arrived at about 60%
-  before that fix. Save motion not yet applied in savestates. Keep it off by default.
+- **Mouse aim** (opt-in mod on one port, later ported to its sibling game; the framework side is on the fork
+  thypirate/psxrecomp, branch `feat/input-schedule`): add the mouse's motion to the game's own aim angles at the
+  places the game updates them (one for aiming, one for walking), once per game update. Carry the leftover fraction
+  so rounding loses no motion; drop motion older than a few game frames (8 on that port), so a stall never becomes a
+  jump. A mode switch that takes the game a few frames (pressing the aim button: about 5 frames of walking code still
+  running) must hold the motion for the first aiming update instead of dropping it: a flick right after the press
+  arrived at about 60% before that fix. Save motion not yet applied in savestates (an optional mod snapshot
+  provider; it kept the savestate stamp, playtest-loop.md "Savestates"). Keep it off by default. Gate a test on the
+  aim code being called, not on the game's aim-mode word: on the sibling port some level openings set the walking
+  mode before the aim code first ran.
 - Button remapping UI: synthetic key events do not update SDL's held-key snapshot, so test remaps with an SDL
   virtual gamepad and a keyboard-state fixture against the production input objects, and assert the active-low pad
   word. Keep ImGui widget IDs stable (changing labels lose focus). On a controller, a tap binds and a
