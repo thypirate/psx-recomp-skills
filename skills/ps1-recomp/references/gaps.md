@@ -40,7 +40,7 @@ framework maintainers what replay compatibility is promised (`docs/PLAYER_REPLAY
 
 ## Other
 
-- Lighting and shadow enhancements, modern movement: no lessons yet. Mouse aim: one port's approach is in
-  input-latency-loading.md.
+- Lighting and shadow enhancements, modern movement: no lessons yet. Mouse aim: one port's approach, later ported to
+  its sibling game, is in input-latency-loading.md.
 - Linux/macOS/Steam Deck builds: the source port shipped and play-tested Windows zips only; other platforms were
   built as source kits but not play-tested.

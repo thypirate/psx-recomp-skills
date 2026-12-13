@@ -195,11 +195,23 @@ General method: `ps1-recomp` `references/camera-and-draw-distance.md`.
   deadzone fixed it, config only: full tilt runs, half tilt walks, D-pad and buttons unchanged.
 - Button masks (active low): L1 `0xFBFF` = manual aim, R1 `0xF7FF` = lock-on, Start `0xFFF7`. Square fires,
   Circle crouches.
-- **Mouse aim** (SF3, opt-in; method in `ps1-recomp` `references/input-latency-loading.md`): the game updates its aim
-  angles in two places, one in aiming mode and one while walking. Add mouse motion there once per game update. L1
-  takes about 5 game frames to switch into aiming, with the walking code still running: hold the motion for the first
-  aiming update. No signature yet: find the two angle updates by a write trace on the aim angles while turning with
-  the pad.
+- **Mouse aim** (SF3, then SF2 ported from it; opt-in; method in `ps1-recomp` `references/input-latency-loading.md`):
+  the game updates its aim angles in two places, one in aiming mode and one while walking. Add mouse motion there once
+  per game update. L1 takes about 5 game frames to switch into aiming, with the walking code still running: hold the
+  motion for the first aiming update.
+  - Both places are in one player aim update, the same 210-instruction function in SF2 and SF3 apart from jump
+    targets, one call and the two player-record offsets it loads saved registers from. No signature yet. Find it by
+    the run of four loads from `t1` (`lw *,*(t1)`): the run occurs three times in each EXE; keep the one inside the
+    function whose only caller passes the player in `a0` and `sp+0x10` in `a1` (`addiu a1,sp,0x10` before the
+    `jal`). Hook the first of the four loads (`lw v0,0(t1)`, aiming update; `t1` points at an aim vector on the aim
+    update's stack, `sp+0x68` in SF2: word 0 pitch, word 4 yaw, in 4096ths of a turn) and the `lw v0,0x10(sp)` of
+    the walking update, which adds the same vector to the heading. A write trace on the aim angles while turning with
+    the pad confirms both.
+  - Player records: the store right after a 0x2E0-byte allocation writes the player table; entries are 0x55C bytes
+    apart in SF2 and 0x594 in SF3, with the actor at player +4 in both. The aim-mode word at player +0x24C reads 1
+    during a level opening, 5 walking and 3 aiming with L1. The game zeroes the pitch entering and leaving aim.
+  - Some level openings (SF2 TRAIN and LABS1) set the mode word to 5 before the aim update runs at all. Gate a test
+    on calls to the aim update (a function trace or the hook firing), not on the mode word.
 
 ## Fast loading
 
@@ -256,6 +268,7 @@ plus reading the code around it) and registered on its exact SF2 instruction wor
   and button remapping (no game hooks: config, shaders and the framework pin); fast loading, camera collision, the
   whole-scene depth buffer and full models at distance (sections above, "SF2" bullets).
 - **Ported last, each playtested**: "fit to window" up to 21:9 with two-player split screen in
-  every width ("Widescreen" above), and the right-stick camera ("Camera collision" above).
-- **Parity with SF3 still to port** (at the time of writing): mouse aim. The longer scenery distance is left out on
+  every width ("Widescreen" above), the right-stick camera ("Camera collision" above) and mouse aim ("Input" above;
+  same aim update as SF3, found by the SF3 hook words; off, RAM matched the build without it).
+- **Parity with SF3**: SF2 now has every SF3 feature on the parity list. The longer scenery distance is left out on
   purpose, as SF3 removed it.

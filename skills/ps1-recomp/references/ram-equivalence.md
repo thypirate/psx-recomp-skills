@@ -53,6 +53,9 @@ then `compare`. With the savestate library (playtest-loop.md) this covers every 
 - **Input**: a frame-anchored schedule (`frame pad [hold [lx ly rx ry]]`; active-low pad word; axes 0-255 with 128 at
   centre), sent while the host is paused at that frame. Both builds need the same schedule parser. Block physical
   pads (playtest-loop.md, "Automated runs").
+- **Input after a savestate load**: in the fork's `PSX_INPUT_SCHEDULE` (differential-testing.md), frame 0 is the
+  first cycle-watch hit. After the load, pause at an exact frame and arm a cycle watch (`cyc_watch`) on a function
+  the game runs once per frame; the schedule starts at the next hit, so it lands on the same frame in every run.
 - **Options pinned**: run each build from a private staged copy with one common options file, so a build folder's
   own settings cannot leak in. Use two profiles: *faithful* (every enhancement off) and *shipped* (player defaults).
   Name every option and its value in the report.

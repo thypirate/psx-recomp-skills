@@ -90,7 +90,8 @@ finding to log and check, not game behaviour.
 ## Framework rules worth internalising
 
 - **No printf debugging, no log files.** If you need to see runtime state, add a debug-server command (or a
-  `mod_cmd` in your mod). Temporary instrumentation is reverted before commit.
+  `mod_cmd` in your mod). Temporary instrumentation is reverted before commit. A `mod_cmd` reply held about 2 KB in
+  one framework version: return a long trace in pages, from a cursor the caller passes.
 - **Never modify generated code.** Fix the recompiler or the config, then regenerate.
 - **Faithful core first.** A framework bug (CD drive model, recompiler decoding, a runtime rule) gets a general fix
   with a regression test, never a per-game workaround or a `game.toml` hack that fakes correctness. Per-game hooks

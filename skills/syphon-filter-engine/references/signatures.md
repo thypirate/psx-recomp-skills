@@ -128,6 +128,9 @@ was found from its clear loop and its table in the transform copy loop.
 - PsyQ library code (DMA start, `VSync`, `GsSortSprite`) is skipped: identify library functions by their own
   signatures.
 - The firm-camera gameplay gate (a radar function entry) has only a plain prologue: no unique pattern.
+- Mouse aim's two sites are not in the file yet. The SF2 port found them by SF3's hook words in the same aim update
+  (the same function in both games); the template recipe is in
+  [enhancement-sites.md](enhancement-sites.md#input).
 
 ## Adding a site
 
