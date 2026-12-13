@@ -10,6 +10,8 @@ Framework docs: `docs/PLAYTEST_DIAGNOSTICS.md` (feedback bundles), `docs/PLAYER_
 1. **Report.** Ask for: build (version or zip name), a savestate made just before the bug, settings (Classic/Smooth,
    PGXP, 60 fps, aspect, resolution), steps, seen vs expected, how often. A short recording at 60 fps (30 fps
    recordings drop every other picture, so one-frame flashes vanish), starting a second before the bug.
+   No save given? Look in the kit's save folders for files newer than the kit: a save the player made while
+   playing is often the best repro, even when it overwrote a library slot. Copy it out before anything else runs.
 2. **Check the scene.** Load the savestate (or decode its thumbnail; thumbnails can be stale) and confirm it shows
    what the report describes before anyone works on it.
 3. **Copy, never write in place.** Copy the player's cards and savestates into a scratch folder for each task. Never
@@ -39,7 +41,14 @@ Framework docs: `docs/PLAYTEST_DIAGNOSTICS.md` (feedback bundles), `docs/PLAYER_
   certain renderer changes could change it, and old states were refused or, worse, reported "loaded" and rendered
   black. For local tests you can restamp a copy by copying the stamp words from a fresh save of the new build; never
   ship that, never do it on the player's files without asking. Prefer a cookie that changes only when what a save
-  holds changes (a framework fix one port made).
+  holds changes (a framework fix one port made). On a later framework version, a build that only added
+  `mod_instruction_sites` kept the stamp, and the save library still loaded: check before you remake anything.
+- Read the stamp from the header. In one framework version the `.pst` header was 9 little-endian 32-bit words:
+  magic, format version, BIOS checksum, entry PC, codegen hash, ABI tag, codegen version, section count, layout
+  cookie. Compare the header of a fresh save of the new build with an old save. All equal: the old saves load. Only
+  the codegen hash and ABI tag (words 4 and 5, counted from 0) differ: a restamp passes the load gate. Anything else
+  differs: remake. Across an ABI bump that changed emulation (for example CPU load timing), remake even when a
+  restamp would load: the payload still holds the old timing state.
 - Loading in a probe: send the load request, then wait until the savestate status reports a new generation with
   nothing pending and the last load OK, before reading anything. Read the game-state word and the level number
   right after the load and again after a few hundred frames; the game's own main-loop counter must advance and the
@@ -88,6 +97,8 @@ current:
   minutes, so give it a longer startup timeout or warm the cache first. A launch that times out leaves the game
   running and holding its debug port: kill the process you started on any startup failure. The runtime starts in
   the executable's folder, so pass the save folder (`--memcard-dir`) and output paths as absolute paths.
+  Wall-clock timeouts in a capture script fail now and then under load (3 of 21 waits for a disc prompt in one
+  remake): re-run the failed save before you suspect the build.
 - Replays: native replay files may desync on a build whose code changed. Block connected pads when playing them
   (a pad press can stop playback).
 
@@ -97,6 +108,12 @@ When the playtester should check many levels, hand over one folder: a copy of th
 (multi-disc games), the savestates (plus an overflow folder past the slot limit), one launcher script per disc or
 save folder, and a slot map (UI slot = file slot + 1; what each shows). Add a short checklist of only what automation
 cannot judge (looks, controls, audio, mission scripts, the natural disc change), each item with its disc and UI slot.
+
+To test a mod option the way the player sets it (in the launcher, not by environment variable), write the
+launcher's saved option file before the run. In one framework version that was `mods/state.toml` beside the
+executable: `[[feature]]` tables with `package_id`, `id` and `enabled`, values under `[feature.values]`. Restore it
+to its empty form (only `format_version = 2` there) before you hand the kit over, or the player starts with your
+test options.
 
 Kits, test folders and analysis worktrees pile up (several GB each). List them for the user now and then and delete
 only with their OK. Keep any folder a running agent still copies from (its build, layout or saves) until that agent

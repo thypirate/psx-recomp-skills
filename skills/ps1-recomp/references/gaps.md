@@ -26,8 +26,10 @@ intr" and similar), the startup stub, BIOS call stubs (`A0`/`B0`/`C0` table call
 
 ## Two players
 
-Not covered: split-screen rendering with enhancements (widescreen per viewport, 60 fps with two cameras), second
-pad mapping, netplay (`docs/NETPLAY.md`). Set the player count in the config if the game has a two-player mode.
+Partly covered: widescreen for a vertical split (widescreen.md, "Split screen and native-wide targets") and
+in-betweens that keep both halves (smooth-motion-60fps.md, "Split screen has one draw area per half"), from one
+port. Not covered: other split layouts, second pad mapping, netplay (`docs/NETPLAY.md`). Set the player count in the
+config if the game has a two-player mode.
 
 ## Replay determinism
 

@@ -83,6 +83,27 @@ earlier, all from the CD drive model). So:
 - One port matched an odd-looking room this way: 0.0-0.9% of pixels differed by more than 3 steps at 5 bits, all on
   edge lines and dither. The room was the original's design.
 
+## Spot compares: match the camera, not the player
+
+The port's savestates do not load in Beetle. To compare one spot (a missing polygon, a hole in the ground), bring
+Beetle there yourself:
+
+- Write the player's position into every copy the game keeps (the actor record and any follow or camera copies),
+  then steer by position feedback: read the position, press toward the target, repeat. Turn in place on both sides
+  with the same pad schedule to match headings.
+- Then match the **camera**, not only the player. Read the eye position and heading the renderer uses on both sides
+  and steer until the eye is within a few units and the heading within a fraction of a degree. On one port the
+  player stood within 7 units of the port's spot, and Beetle drew snow where the port had a hole. With the eye
+  within 2 units and the heading within 0.3 degrees, Beetle drew the same "hole": a near cliff face drawn over the
+  snow, the original's own picture. A mismatched camera made a port bug out of original behaviour.
+- Read RAM in one full read (all 2 MB) for each snapshot; many small reads can span frames and mix two game states.
+- **Walk the ordering table** on both sides to name what covers a pixel. Start at the table's head (for a table
+  cleared in reverse order, its last entry) and follow the links as the DMA does (smooth-motion-60fps.md, "Walk
+  display lists as the DMA does"), decoding each packet with a GP0 parser. The last primitive drawn over the pixel
+  is the topmost one. Same topmost primitive, same slot, on both sides: the picture is the original's.
+- If the port seems to drop a polygon, check that it reaches the GPU at all (native VRAM capture) and run the same
+  spot with `PSX_FORCE_INTERP`: a recompiler bug goes away there, game behaviour does not.
+
 ## Things Beetle cannot do for you
 
 - It cannot play the native runtime's replay files. To compare a late scene, make a route from a memory-card save

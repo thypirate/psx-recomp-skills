@@ -28,6 +28,12 @@ stay unchanged.
   the game's facing test dropped the wall. Recovering every zero-depth corner with negative view depth (any wide
   view, 16:9 too) fixed it; SF3 then offered "fit to window" up to 21:9. Small gaps at the left edge in two levels
   stay open, so room visibility may still limit very wide views.
+- **SF2 up to 21:9 and split screen.** SF2 offers the same "fit to window" up to 21:9 (all 21 campaign levels and
+  the ending checked at 4:3, 16:9 and 21:9 with no wedges; 16:9 pictures equal the earlier 16:9 build). Its
+  two-player arenas split the screen vertically ([renderer.md](renderer.md#frame-structure)); the wide halves needed
+  framework work, not game hooks: map the right half's draw area to its frame, and clip each half at the split line
+  (`ps1-recomp` `references/widescreen.md`, "Split screen and native-wide targets"). The in-betweens had to keep both
+  halves' draw areas too. All 5 arenas checked: both halves right at 4:3, 16:9 and 21:9.
 - Kabul-alley "stripes": walls passing beside the camera were dropped when one corner went behind the camera
   (all-off-one-side cull plus clamping). The fix is a real near clip, below.
 
@@ -127,6 +133,12 @@ General method: `ps1-recomp` `references/camera-and-draw-distance.md`.
   shake pass that ends in the wall test. Rotate eye and direction together right after the eye compute, so the
   stock wall test clamps the rotated eye. Hand back on aim, pause, state change, transition or a scripted camera
   mode (the camera objects' mode field), and signal the in-between renderer at each handoff.
+  Sites, the same in SF3 and SF2 (the SF2 port is the SF3 module with SF2 addresses, playtested): the pad decoder
+  hook is the `jal` right after the decoder's 4 stick byte copies (`lbu *,4..7(a1)` stored by `sb *,6..9(s0)`); the
+  eye and direction calls of the camera update are `right_stick_a` and `right_stick_b`; the player's record is the
+  follow object + 0x8C in both games. Test the handoffs on aim (L1 first person, R1 lock), pause and the death
+  camera, and RAM with the option off against main. The hooks did not change SF2's savestate stamp: the level
+  library still loaded.
 - **SF2 camera collision** (ported with every SF3 rule and the Steady option, playtested). Every hook came from an
   existing signature ([signatures.md](signatures.md#which-signatures-the-sf2-camera-collision-hooks)); the world
   faces come from `world_flag_sum_drop_var`, not `world_poly_hook`. SF2's world records are unpacked: a corner
@@ -223,8 +235,8 @@ plus reading the code around it) and registered on its exact SF2 instruction wor
 - **Character geometry.** The face-plate slivers SF3 had appeared in SF2 once PGXP was on. All of SF3's character
   and object hook words matched SF2 exactly (precise culling, weld, character depth test).
 - **Widescreen.** See the SF2 bullet in "Widescreen" above: hook the bound's store, not a constant. The cell bound,
-  the three origin tests, the size bounds and both small-triangle keep tests are the same code as SF3. 16:9 only so
-  far.
+  the three origin tests, the size bounds and both small-triangle keep tests are the same code as SF3. Up to 21:9
+  later, split screen included (SF2 bullet in "Widescreen").
 - **Near clip.** SF2 has no same-side test: it sums the vertices' off-screen flags and drops a polygon whose vertices
   are all flagged, on either side (`world_flag_sum_drop_var`). Hook that drop and keep a polygon with a corner
   nearer than H/2. The facing test has no spare instruction between the GTE read and the branch, so hook the branch
@@ -243,5 +255,7 @@ plus reading the code around it) and registered on its exact SF2 instruction wor
 - **Ported later, each playtested**: the enhanced look's rendering defaults and colour presets, the movie filter
   and button remapping (no game hooks: config, shaders and the framework pin); fast loading, camera collision, the
   whole-scene depth buffer and full models at distance (sections above, "SF2" bullets).
-- **Parity with SF3 still to port** (at the time of writing): wider than 16:9, right-stick camera, mouse aim. The
-  longer scenery distance is left out on purpose, as SF3 removed it.
+- **Ported last, each playtested**: "fit to window" up to 21:9 with two-player split screen in
+  every width ("Widescreen" above), and the right-stick camera ("Camera collision" above).
+- **Parity with SF3 still to port** (at the time of writing): mouse aim. The longer scenery distance is left out on
+  purpose, as SF3 removed it.
