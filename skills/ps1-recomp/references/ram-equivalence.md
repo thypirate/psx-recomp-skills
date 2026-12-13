@@ -95,6 +95,12 @@ then `compare`. With the savestate library (playtest-loop.md) this covers every 
 - **Random numbers.** Not seen on these ports, but expect it in games that seed or step a generator from a timer,
   from the pad or once per drawn object: one timing or render-count difference then spreads into AI and effects.
   Find the generator's state word, check whether it is the first word to differ, and trace what fed it.
+- **Interrupt landing points.** A framework move can change where in the instruction stream an interrupt is taken
+  by a few instructions. On one bump the RAM of 48 of 72 checkpoints was identical, and every difference sat in
+  words that record where an interrupt landed: the BIOS kernel's register save area, a hardware-timer copy, and
+  spin counters of wait loops. The game state matched in all of them, and a cold boot showed the same pattern.
+  Sort differing words by area (kernel save area, timers, wait-loop counters vs game globals and heap) and check a
+  cold boot before calling the move unfaithful. Differences in game globals still need the steps above.
 - **Heap addresses** belong to one fixture savestate, not to the game; an allocation-order change moves them.
 - **Lead from the first difference**: the earliest frame and the first differing write (address, value, PC, return
   address) name the code. The 64 KB blocks that differ tell you the region (stack, game globals, heap, overlay).

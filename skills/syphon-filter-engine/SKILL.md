@@ -4,7 +4,7 @@ description: Engine knowledge for recompiling the PlayStation 1 Syphon Filter ga
 license: MIT
 compatibility: Builds on the ps1-recomp skill (same repository). Needs the user's own Syphon Filter disc, Python 3 for scripts/find_sites.py, and a PSXRecomp game project.
 metadata:
-  version: "0.9.0"
+  version: "0.10.0"
   status: draft
 ---
 
@@ -25,7 +25,7 @@ addresses in the game project's own notes.
 | Game | Boot EXE (USA) | State of knowledge |
 |---|---|---|
 | Syphon Filter 3 | SCUS_946.40 | Full port: every site here observed and used. |
-| Syphon Filter 2 | SCUS_944.51 (disc 1), SCUS_944.92 (disc 2, byte-identical boot EXE) | Ported from SF3 and playtested: PGXP, widescreen 16:9, character geometry, near clip, 60 fps in-betweens, analog stick, the enhanced look (filtering, presets, movie filter, remapping), fast loading, camera collision, whole-scene depth buffer, full models at distance; all 21 campaign levels pass an automated smoke on both discs, and a human playtest passed the natural disc swap, every disc-2 level, campaign carry-over and the ending. Game-state values, overlay and FOG layout, DLF handler archive, self-modifying renderer and disc swap observed. 53 of 60 SF3 site patterns match in the boot EXE (same code, shifted), and four patterns written from the SF2 port (backdrop and quad-half sites) match in both games; the world renderer stores vertices unpacked and has an older off-screen test and facing branch (SF2-form patterns). See [references/signatures.md](references/signatures.md) and [references/enhancement-sites.md](references/enhancement-sites.md#porting-sf3-modules-to-sf2). |
+| Syphon Filter 2 | SCUS_944.51 (disc 1), SCUS_944.92 (disc 2, byte-identical boot EXE) | Ported from SF3 and playtested: PGXP, widescreen 16:9, character geometry, near clip, 60 fps in-betweens, analog stick, the enhanced look (filtering, presets, movie filter, remapping), fast loading, camera collision, whole-scene depth buffer, full models at distance; all 21 campaign levels pass an automated smoke on both discs, and a human playtest passed the natural disc swap, every disc-2 level, campaign carry-over and the ending; scripted routes passed the level-end outros, the ending movie and all 20 arenas. Game-state values, overlay and FOG layout, DLF handler archive, self-modifying renderer and disc swap observed. 53 of 60 SF3 site patterns match in the boot EXE (same code, shifted), and four patterns written from the SF2 port (backdrop and quad-half sites) match in both games; the world renderer stores vertices unpacked and has an older off-screen test and facing branch (SF2-form patterns). See [references/signatures.md](references/signatures.md) and [references/enhancement-sites.md](references/enhancement-sites.md#porting-sf3-modules-to-sf2). |
 | Syphon Filter 1 | (not checked) | Not tried. Expect the same families; confirm everything. |
 
 Treat any SF1/SF2 statement in this skill as inferred until you observe it in that game.
@@ -56,7 +56,7 @@ Treat any SF1/SF2 statement in this skill as inferred until you observe it in th
 
 | Task | Read |
 |---|---|
-| Boot, main loop, game-state word, overlays, FOG packs, slot entries, lazy linker, DLF handler code, self-modifying code, disc change | [references/engine-map.md](references/engine-map.md) |
+| Boot, main loop, game-state word, overlays, FOG packs, slot entries, lazy linker, DLF handler code, self-modifying code, disc change, level end and ending, arenas | [references/engine-map.md](references/engine-map.md) |
 | How the engine transforms, packs, culls, subdivides and draws (world, characters, objects, particles, fades, HUD) | [references/renderer.md](references/renderer.md) |
 | Hook sites per enhancement: widescreen, PGXP, 60 fps, fades, camera collision, draw distance, pacing, input, loading | [references/enhancement-sites.md](references/enhancement-sites.md) |
 | Finding the sites in SF1/SF2 or another region; the pattern format; what matched in SF2 | [references/signatures.md](references/signatures.md) |
@@ -93,4 +93,5 @@ that reads it.
 ## Not covered yet
 
 SF1 entirely; SF2 right-stick camera, mouse aim and wider than 16:9 (not ported yet); DLF base across independent
-load routes; audio and XA streaming in this engine; the multiplayer/arena modes beyond their overlay entries.
+load routes; audio and XA streaming in this engine; multiplayer beyond arena selection and start (split-screen rendering
+unchecked).

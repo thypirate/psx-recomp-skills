@@ -4,7 +4,7 @@ description: Recompile a PlayStation 1 (PS1/PSX) game into a native PC port with
 license: MIT
 compatibility: Needs a PSXRecomp checkout (https://github.com/mstan/psxrecomp), git, Python 3, a C/C++ toolchain, and the user's own disc dump and BIOS. Bundled scripts are Python 3 (some need numpy and Pillow) and bash. Optionally a MIPS-capable decompiler such as Ghidra, directly or through the REA MCP server.
 metadata:
-  version: "0.14.0"
+  version: "0.15.0"
   status: draft
 ---
 
@@ -101,7 +101,8 @@ plays the game like the old one: a write-order gate from power-on, or RAM checkp
 [references/ram-equivalence.md](references/ram-equivalence.md).
 
 Game on more than one disc? Compare the discs, find the disc-change gate and test the swap on the port before the
-first release: [references/multi-disc.md](references/multi-disc.md).
+first release, and make the build kit and setup wizard take every disc:
+[references/multi-disc.md](references/multi-disc.md).
 
 ## Enhancements
 
@@ -146,7 +147,8 @@ changes what is drawn can move the game's tick by a vblank and make scripted run
 ## A second game on the same engine
 
 Porting a finished port's features to a sibling game (sequel, prequel): find sites by pattern, re-derive each data
-layout, re-measure cost, walk a feature-parity checklist, and plan savestates for the framework pin move. Read
+layout, re-measure cost, walk a feature-parity checklist, and move the framework pin (savestates, game-side work, RAM
+diffs where interrupts land). Read
 [references/sibling-ports.md](references/sibling-ports.md).
 
 ## Several agents or sessions

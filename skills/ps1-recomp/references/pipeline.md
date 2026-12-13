@@ -196,8 +196,12 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
     (per-address counts by place: BIOS, EXE text, overlay; the hottest PCs).
   - `screenshot` / `screenshot_file` capture native VRAM and cannot show PGXP or upscaling; use the hi-res capture
     commands for that. `screenshot_file` replied before the file existed (wait for the file), and failed with
-    "display disabled" while the game had the display off.
+    "display disabled" while the game had the display off, also during movies and screen transitions: retry a
+    few frames later instead of failing the run.
   - `write_ram` wrote one byte in the version used here; write words with the bulk write command.
+  - In a release build (debug tools compiled out) the runtime menu's host loop did not poll the debug server, and
+    opening that menu over TCP stalled the emulation thread. Test the in-game menu paths (for example a disc change
+    from the menu) by hand or in a development build.
   - The build folder holds a staged copy of `game.toml`, made when CMake configures. After editing `game.toml`,
     copy it into the build folder (or re-configure), then re-run any script that edits the staged copy (the disc
     roster, multi-disc.md).

@@ -103,6 +103,12 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
   reticle was then sharpened wherever the older frame had 3D beneath it, and pulsed at the game rate. Mark each
   in-between triangle by the native renderer's rule. A 3D polygon sets the mark. A textured or large see-through 2D
   wash keeps it. Any other 2D primitive clears it.
+  Since PSXRecomp `d61044afe` the runtime itself reads each in-between's marks from the provider: the provider sets
+  the `PSX_PRESENTATION_MARK_*` flags on every primitive it emits. A provider written for an older pin sets none,
+  so every in-between counts as all 2D and a post shader that uses the 3D mask pulses at the game rate (20 Hz on a
+  20 fps game). The framework bump changes no config, so nothing fails at build time: when you move a game past that
+  commit, add the mark rule to every in-between emit site in the same change, and compare a post-shader scene
+  against the old pin.
 - **Bind every texture slot the shader declares.** In-betweens that reuse the game frame's shader must bind a
   texture to every sampler it has, used or not. One port left an unused HD-texture slot empty: Windows and Linux
   drivers said nothing, a macOS driver warned and substituted a zero texture. A per-draw sampler audit found about
@@ -139,6 +145,11 @@ Keep a safety net for slow PCs: skip in-betweens while the game cannot keep its 
 - **Reset it on savestate restore** and after a stall the pacer forgives, as the runtime's pacer resets. A governor
   that was not reset stayed stuck after in-game savestate loads; loads at boot never showed it.
 - Give it an off switch (environment variable and debug command) and counters (drawn, skipped, slip) for A/B runs.
+- **Do not skip on one late-clock signal.** The runtime's late clock reports how often a present repeats
+  (`repeated == 2` in one version). On a busy host at full speed it fired anywhere from 0 to almost 1,000 times in
+  20 s at 60 vblanks a second. A provider that skips an in-between whenever it fires drops in-betweens in healthy
+  runs. When porting a provider from a sibling game that has such a rule, measure how often the signal fires on
+  the new game first; one port left the rule out and kept only the rate-based governor above.
 
 ## Testing
 
@@ -149,7 +160,9 @@ Keep a safety net for slow PCs: skip in-betweens while the game cannot keep its 
   so the provider holds the game frame instead of drawing in-betweens, and the capture shows a cadence the player
   never sees. Turn the late-present rule off for stepped runs (on the fork thypirate/psxrecomp, branch
   `feat/input-schedule`: `PSX_LATE_PRESENT=0`) and check the cadence trace reads game frame, in-between 1,
-  in-between 2.
+  in-between 2. The game's own in-between governor reads the same stepping as a slow host: on one port, paused-step
+  `present_shot` captures showed in-betweens only with the provider's governor switched off (its environment
+  variable). Give the governor an off switch for that reason too.
 - **What is the game's own.** Render the same frames with the original look (vertex correction off, nearest
   filtering, no post shader, 60 fps off). A wedge or notch that is there too belongs to the game; leave it.
 
