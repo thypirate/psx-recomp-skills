@@ -27,6 +27,10 @@ against the other by switching ports. Framework docs: `docs/TCP_COMMANDS.md`, `d
 1. **State sequence** (cheap, robust): the same state-based input rules on both (for example "press Cross every
    4 s while state = title"), log the game-state word over time. Both should pass through the same states in the
    same order. Time differences of seconds are expected at this level.
+   Give the native run an empty memory-card folder. The runtime's default folder fills up with saves from test
+   runs; on one port the game then stopped on its "memory card full, continue anyway?" prompt, the input rules
+   kept pressing Cross on the default "No", and the native run never left the title while Beetle (with its own
+   card) reached gameplay. Look at the native screenshots before reading a state-sequence mismatch as a bug.
 2. **End-of-run RAM**: code ranges should be identical (allocation-order pointers aside); data, BSS, heap and stack
    differ with timing. Count differing words per region rather than diffing raw.
 3. **Frame-locked write traces** (no input): arm write traces on a few state words in the first frames on both, run
