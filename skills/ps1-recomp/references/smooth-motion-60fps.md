@@ -79,6 +79,30 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
   in-betweens turn the original corners, clip them at the near plane and the viewport yourself, and draw the polygon
   once with its original texture coordinates, colours and texture page. Hold the newer frame only when no original
   was recorded.
+- **Draws into the buffer on screen.** Some effects are drawn into the buffer being shown, at the start of the next
+  frame's lists. One scope drew a black box there, then redrew the shown frame's scene, see-through and clipped to
+  the box. On hardware the box stays for the whole hold. In-betweens built only from the newer buffer left it out,
+  so the box showed on one present in three. After each in-between, redraw the newer frame's primitives that land
+  on the shown buffer, in list order. Select them by draw area: an area inside the shown display region. A rectangle
+  whose draw area spans all of VRAM needs a corner test instead. Draw them with no depth test, because their
+  projected depth loses to the in-between's own copy of the same walls. Primitives the game writes straight to the
+  GPU port belong here too. A redrawn copy of the shown scene must also move with the in-between, or the box trails
+  the scene around it at the game rate. The copy resends the older frame's own packets, so match each copied
+  triangle to the older frame's triangle by packet address and corner words. Then take the in-between corners of
+  that triangle's partner in the newer frame. Vertex tags did not work: by the time the copy was walked, the newer
+  frame had replaced most of the older packets' tags.
+- **Walk display lists as the DMA does.** A next address with bit 23 set ends the list. Any other address wraps into
+  the 2 MB of RAM. One game linked packets it built on the stack through a RAM mirror address. A walker that stopped
+  at addresses past 2 MB never recorded the scene redrawn into the scope box. To find chains a walker misses,
+  compare the list starts it saw with a GP0 dump. The dump shows each packet's wrapped source address.
+- **Pick the frame's buffer from display-wide draw areas.** Choosing the area with the most triangles breaks once a
+  small area redraws the scene: it holds about as many triangles as the main pass. Count only areas at least as
+  wide as a display.
+- **Post-processing masks.** Some post shaders change only pixels marked as 3D, for example by a stencil bit. Such
+  a shader needs the marks from the in-between's own draws. One port reused the game frame's marks. A 2D scope
+  reticle was then sharpened wherever the older frame had 3D beneath it, and pulsed at the game rate. Mark each
+  in-between triangle by the native renderer's rule. A 3D polygon sets the mark. A textured or large see-through 2D
+  wash keeps it. Any other 2D primitive clears it.
 - **Bind every texture slot the shader declares.** In-betweens that reuse the game frame's shader must bind a
   texture to every sampler it has, used or not. One port left an unused HD-texture slot empty: Windows and Linux
   drivers said nothing, a macOS driver warned and substituted a zero texture. A per-draw sampler audit found about
@@ -133,3 +157,11 @@ Burst-capture presented frames (`present_shot` burst) from a savestate with a he
 corner marker in debug builds: game frame vs in-between 1/2), and run `scripts/flash_detect.py`. Use frame-exact
 starts (N vblanks after the load) so runs compare 1:1. A capture tool can itself deliver frames out of order; drop
 whole-frame outliers before counting.
+
+- **Reproduce with content behind the effect.** A black box over a dark sky looks the same with or without the bug.
+  The same box over lit ground showed it at once. Use the player's exact spot, or ask for a savestate there.
+- **Know which present you captured.** Screenshots taken asynchronously in real time drop most samples. Paused
+  single-stepping adds "late" presents that real time does not have. Record the in-between plugin's counters after
+  each step (drawn, skipped, late). Their deltas tell an in-between from a game frame.
+- **A test folder needs everything the player's folder has.** One copy lacked the BIOS module cache, so it booted
+  another BIOS and every savestate load failed. Copy a complete, working folder and replace only the executable.

@@ -125,6 +125,14 @@ world models (overlays not checked).
   projects each flake with RTPS outside the hooked renderers and splits and repacks the result on the CPU. It needs
   PGXP's CPU mode to stay precise and carries no 60 fps identity tag; its fall steps at 20 Hz in the original.
 - **Aiming reticle**: drawn as layers, the current one plus fading copies of the last few frames.
+- **Rifle scope box** (SF3, observed): at the start of each game frame the game draws into the buffer on screen. It
+  draws a black rectangle at the screen centre, then sets the draw area to that box. Then it resubmits the shown
+  frame's scene packets with the semi-transparent bit set (half blend), linked through a packet built on the stack
+  at a RAM mirror address. So the box is black over sky and a dim copy of the scene over lit ground (the game's own
+  draws; Beetle showed the same black box over a dark view). A small red dot is written straight to the GPU port on some frames and blinks in the original too.
+  In-betweens must redraw all of it (smooth-motion-60fps.md, "Draws into the buffer on screen").
+- **Silenced sniper reticle** (SF3, observed): thin rotating 2D lines. A post shader that reused the game frame's
+  3D mask made them pulse at 20 Hz; in-betweens need their own marks.
 - **Cutscene letterbox**: two opaque black quads (SF3 -192..192 x -120..-70 and 70..120).
 - **HUD text** (ammo, ARMOR, countdown clock) is glowing see-through sprites, drawn in a fixed font (clock glyphs
   5x8, 7 pixels apart). Post-processing masks that treat "semi-transparent" as 3D will touch the HUD.
