@@ -6,14 +6,17 @@ so every agent (whatever tool it runs in) reads them.
 
 ## Isolation
 
-- **One git worktree and branch per task**, with its own build directory. Disc and BIOS can be hard-linked into the
+- **One git worktree and branch per task**, cut from `origin/main` (not local main, which may hold another session's
+  unpushed commits), with its own build directory. Disc and BIOS can be hard-linked into the
   worktree; local framework checkouts can stand in for submodule URLs (`url.<local>.insteadOf=<remote>`
   rewrites, given as `GIT_CONFIG_*` environment variables; pipeline.md, "Framework from a local clone"), but
   never write those local URLs into the main repo's config.
 - **One debug port per agent** (for example 4390 + n), passed with the runtime's port flag. Write the port into the
   brief. Two agents on one port send each other's runtime `load`, `present_shot` and `quit` commands. An agent whose
   harness starts several game processes (base, on and off builds side by side) needs a port range of its own (for
-  example 20 ports per agent); write the range into the brief.
+  example 20 ports per agent); write the range into the brief. The runtime may bind its port exclusively: on a busy
+  port its server does not start, and the client talks to whatever holds the port. Check the port is free before
+  starting, and that the listener is the process you started; unattended tools take a free port from the OS.
 - **A new worktree needs the framework's submodules.** Initialize them recursively in the worktree
   (`git -C <worktree>/<framework> submodule update --init --recursive`) before the first generate, or it fails with
   `Missing shared component` (pipeline.md, "1. Scaffold").
@@ -73,6 +76,12 @@ statement that all have exited; open questions at the end; a short separate summ
 - **Before opening a pull request, list what it carries:** `git log --oneline origin/main..HEAD`. A branch started
   from a local main that is ahead of the remote carries those unpushed commits too (on one project a release commit
   another session had not pushed). Move only your commits: `git rebase --onto origin/main <last commit not yours>`.
+  If the source the build uses is the same at the old base and at `origin/main`
+  (`git diff --stat <old base> origin/main -- <source dirs>` prints nothing), the tested build still stands;
+  otherwise rebuild and retest before the pull request.
+- **Removing a worktree on Windows** fails with "Permission denied" while any shell's working directory is inside it.
+  Run the removal from the parent folder, as the last command of its step. If it failed that way, git has already
+  unregistered the worktree: remove the empty folder, then delete the branch once the merge check passed.
 - **Pushing a local main another checkout cannot switch to** (the main checkout is on another session's branch):
   add a temporary worktree on main, rebase onto `origin/main`, push from there, and remove the worktree only after
   any post-push build it started has finished.
