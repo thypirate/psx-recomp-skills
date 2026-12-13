@@ -4,7 +4,7 @@ Usage (python3, or python where python3 is a store stub):
   python3 smoke_boot.py --exe <runtime> --disc <game.cue> --bios <bios.bin> \
       [--watch state=0x80xxxxxx:4 ...] [--expect state=4 ...] [--expect-final state=4 ...] \
       [--press 1200:0xFFF7 ...] [--every-frames 600 | --interval 10] [--until-frame 24000] [--seconds 90] \
-      [--port 4370] [--out analysis/smoke] [--env PSX_BIOS_HLE=0 ...] [--arg EXTRA_RUNTIME_ARG ...]
+      [--port 0] [--out analysis/smoke] [--env PSX_BIOS_HLE=0 ...] [--arg EXTRA_RUNTIME_ARG ...]
 
 Starts the runtime with --headless --no-launcher --bios --disc --debug-port (flags of the PSXRecomp runtime at the
 time of writing; check yours), with SDL's dummy audio driver, external controllers blocked and PSX_DEBUG_SERVER=1
@@ -151,6 +151,18 @@ def connect(port, proc, deadline):
     return None
 
 
+def free_port():
+    """A loopback port nobody listens on now, chosen by the OS (bind to port 0).
+
+    The runtime may bind its debug port exclusively (SO_EXCLUSIVEADDRUSE on Windows): on an occupied port its
+    server does not start, and a client on that port talks to whatever holds it. A fixed default met another
+    session's game on one project and failed a post-push test build.
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 def port_in_use(port):
     try:
         socket.create_connection(("127.0.0.1", port), timeout=1).close()
@@ -169,7 +181,8 @@ def main():
     ap.add_argument("--every-frames", type=int, default=0, help="sample every N game frames instead of by time")
     ap.add_argument("--until-frame", type=int, default=0, help="end the run (as a success) at this game frame")
     ap.add_argument("--press", type=parse_press, action="append", default=[], metavar="FRAME:BUTTONS[:HOLD]")
-    ap.add_argument("--port", type=int, default=4370, help="debug port; use a free one per agent")
+    ap.add_argument("--port", type=int, default=0,
+                    help="debug port; 0 (default) picks a free one, so a game already on a fixed port is never involved")
     ap.add_argument("--out", type=Path, default=Path("analysis/smoke"), help="output folder (gitignored)")
     ap.add_argument("--watch", type=parse_watch, action="append", default=[], metavar="NAME=ADDR[:SIZE]")
     ap.add_argument("--expect", type=parse_expect, action="append", default=[], metavar="NAME=VALUE")
@@ -188,10 +201,13 @@ def main():
     for p in (a.exe, a.disc, a.bios):
         if not p.exists():
             ap.error(f"{p} does not exist")
-    if port_in_use(a.port):
+    if a.port == 0:
+        a.port = free_port()
+    elif port_in_use(a.port):
         ap.error(f"port {a.port} already answers: another runtime (maybe a stale run or another agent) owns it; "
                  "pick another --port rather than killing processes you did not start")
 
+    print(f"debug port {a.port}")
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     exe = a.exe.resolve()

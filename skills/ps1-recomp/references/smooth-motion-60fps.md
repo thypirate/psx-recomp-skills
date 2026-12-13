@@ -45,6 +45,13 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
 - **Behind-camera triangles.** Clip in-betweens at the camera plane and at the screen edges, like the GPU's
   projective path does; clipping only at the plane lets Gouraud colour from a far off-screen corner darken the visible
   part. Draw triangles the GPU would reject as oversize the same way the GPU does.
+- **Off-screen corners and a clamped motion field.** Corners the game makes when it clips a polygon against the
+  camera have no old position, so a motion field built from on-screen samples moves them. A field that clamps to its
+  edge cell gives a corner far off screen the motion of the screen edge: on one port such a corner moved +11,+3 px
+  while its neighbours on the same wall moved +104,+33. The wall bent only in the in-betweens (a crease, a light
+  wedge, a notch at the screen edge) and looked like flicker. Fix: for corners outside the field's grid, take the
+  motion of the nearest few corners outside the grid that do have an old position (one port: the 4 nearest,
+  weighted 1/(d^2+1)); keep the field inside the grid. A/B over every level: game frames unchanged.
 - **Zero-area and culling decisions** must be taken on the in-between's positions, not the game frame's welded or
   integer ones (a sliver of zero area in the game frame has area in between). Draw triangles of both frames that face
   the camera at the in-between moment (swinging legs).
@@ -110,6 +117,17 @@ Keep a safety net for slow PCs: skip in-betweens while the game cannot keep its 
 - Give it an off switch (environment variable and debug command) and counters (drawn, skipped, slip) for A/B runs.
 
 ## Testing
+
+- **Find the corners that bend.** A debug dump per in-between of every drawn corner (polygon, corner, emit path,
+  where its old position came from, old and final position) shows which source moved a corner against its
+  neighbours. Compare frames of a run with the fix switched off and on, one switch per fix.
+- **Stepped captures and lateness.** Advancing the game one vblank at a time can mark every other vblank as late,
+  so the provider holds the game frame instead of drawing in-betweens, and the capture shows a cadence the player
+  never sees. Turn the late-present rule off for stepped runs (on the fork thypirate/psxrecomp, branch
+  `feat/input-schedule`: `PSX_LATE_PRESENT=0`) and check the cadence trace reads game frame, in-between 1,
+  in-between 2.
+- **What is the game's own.** Render the same frames with the original look (vertex correction off, nearest
+  filtering, no post shader, 60 fps off). A wedge or notch that is there too belongs to the game; leave it.
 
 Burst-capture presented frames (`present_shot` burst) from a savestate with a held input, label frame kinds (a
 corner marker in debug builds: game frame vs in-between 1/2), and run `scripts/flash_detect.py`. Use frame-exact
