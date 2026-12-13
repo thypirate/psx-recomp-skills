@@ -3,7 +3,7 @@
 Usage (python3, or the toolchain's own python where python3 is a store stub; run with -I):
   python3 -I ram_checkpoints.py run --exe <runtime> --disc <game.cue> --bios <bios.bin> --out A.json \
       --at 300,600,900 [--slot N] [--memcard-dir DIR] [--ready ADDR:SIZE=VALUE] [--press FRAME:MASK[:HOLD] ...] \
-      [--exclude LO-HI ...] [--dump-dir DIR] [--env K=V ...] [--arg EXTRA ...] [--port 4370] [--timeout 600]
+      [--exclude LO-HI ...] [--dump-dir DIR] [--env K=V ...] [--arg EXTRA ...] [--port 0] [--timeout 600]
   python3 -I ram_checkpoints.py compare A.json B.json [--words 20]
 
 "run" starts one build headless and muted with the debug server on (PSX_DEBUG_SERVER=1; --headless, --no-launcher,
@@ -130,8 +130,21 @@ def snapshot(port, excludes):
         "blocks": blocks}
 
 
+def free_port():
+    """A loopback port nobody listens on now, chosen by the OS (bind to port 0).
+
+    The runtime may bind its debug port exclusively (SO_EXCLUSIVEADDRUSE on Windows): on an occupied port its
+    server does not start, and a client on that port talks to whatever holds it.
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 def run(a):
     exe = Path(a.exe).resolve()
+    if a.port == 0:
+        a.port = free_port()
     steps = sorted([(f, "check", None) for f in a.at] + [(p[0], "press", p[1:]) for p in a.press])
     env = {**os.environ, **QUIET, "PSX_DEBUG_SERVER": "1"}
     if a.slot is not None:
@@ -152,7 +165,7 @@ def run(a):
         dump.mkdir(parents=True, exist_ok=True)
     res = {"exe": str(exe), "exe_sha256": hashlib.sha256(exe.read_bytes()).hexdigest(), "slot": a.slot,
            "ready": a.ready, "excludes": [f"0x{lo:08X}-0x{hi:08X}" for lo, hi in a.exclude], "env": a.env,
-           "checkpoints": [], "presses": []}
+           "port": a.port, "checkpoints": [], "presses": []}
     log = open(out.with_suffix(".log"), "w")
     proc = subprocess.Popen(cmd, cwd=exe.parent, env=env, stdout=log, stderr=subprocess.STDOUT)
     res["pid"] = proc.pid
@@ -261,7 +274,8 @@ def main():
     r.add_argument("--dump-dir", help="also keep raw RAM dumps (game data: gitignored folder only)")
     r.add_argument("--env", action="append", default=[], help="extra environment K=V (options pinned per run)")
     r.add_argument("--arg", action="append", default=[], help="extra runtime argument")
-    r.add_argument("--port", type=int, default=4370)
+    r.add_argument("--port", type=int, default=0,
+                   help="debug port; 0 (default) picks a free one, so a game already on a fixed port is never involved")
     r.add_argument("--timeout", type=float, default=600)
     c = sub.add_parser("compare")
     c.add_argument("a")
