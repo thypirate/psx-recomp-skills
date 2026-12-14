@@ -221,6 +221,9 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
   path, and through a `python3` shim for scripts that call `python3`. Newer clang versions can reject vendored
   libraries (one port needed a define to disable a consteval check in a bundled formatting library): fix it in the
   framework.
+- **Windows, shared toolchain pack emptied or copied into the user folder:** a framework bug made each setup rebuild
+  delete and re-copy the pack's `latest` folder. Cause, fix and test rules:
+  [packaging-release.md](packaging-release.md), "The shared toolchain pack on Windows".
 - **Windows shells, for scripts and agents:**
   - Git Bash's `sed` drops carriage returns: `sed` on a CRLF file writes LF lines, also with `-i`. Use `sed -b` to
     keep CRLF, or edit such files with a tool that keeps line endings.
