@@ -55,7 +55,9 @@ disc. Framework docs: `docs/config_schema.md` (`[game].discs`), `docs/TCP_COMMAN
 
 - The disc roster lives in the staged config in the build folder. In the version used here the post-build step
   re-staged `game.toml` and wiped the roster: re-run the roster script after every rebuild, or later-disc savestates
-  fail to load.
+  fail to load. Such a failed load was still acknowledged as ok by the load command: read the savestate status
+  (`last_ok` in one version) after every scripted load. Without a roster `disc_select` replies that no multi-disc
+  roster is registered; test copies of a build need the roster too.
 - Before blaming something on one disc (a guard image, a per-disc file), extract the boot EXEs of all discs and
   compare their hashes. In one game both discs' boot EXEs were byte-identical; a fix branch for a "disc 2 boot EXE"
   cause had been made before that check and was thrown away.

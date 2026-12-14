@@ -102,7 +102,12 @@ current:
   what the change could touch (debug-command counters, the game's own words), not screenshot bytes: two runs of the
   same build rarely give byte-identical frames after a load.
 - Harness traps: the first launch of a fresh build copy compiles its BIOS module into `cache/` and can take over two
-  minutes, so give it a longer startup timeout or warm the cache first. With an empty overlay cache, the first load
+  minutes, so give it a longer startup timeout or warm the cache first. A probe that kills the game during that
+  compile leaves only a `.tmp` module (the compile child finishes, but the rename is the parent's job), so the next
+  start compiles again: warm each build once with a long timeout before timing runs. A kit build made without the
+  retail BIOS, started with `--bios <retail>`, compiled the retail BIOS on first start (minutes) and smoke tests
+  timed out: test such a build with the open BIOS file it ships, and look for its saves in the open-BIOS save
+  folder, not the retail one. With an empty overlay cache, the first load
   of a big level compiles its overlays and can block the debug server for more than 5 s: give verify runs a longer
   per-frame timeout or one retry. A launch that times out leaves the game
   running and holding its debug port: kill the process you started on any startup failure. The runtime starts in
@@ -261,6 +266,11 @@ re-read the camera heading after loading it and steer to the sweep's heading (di
 - A flash detector also counts real motion: a door frame close to the camera that moves 190 px per game frame
   lands, in a correct in-between, where neither neighbour has it. Before calling a flash a bug, dump the corners
   there: interpolated from both frames on the normal path means motion, not error.
+- Before calling a dark or flashing frame a 60 fps bug, run the same input at 20 fps and on Beetle and compare the
+  series. Detectors also trip on camera shake, gunfire and rotors; a real in-between bug shows as A-B-A across
+  single presents (a present that differs from both neighbours while they agree).
+- In one framework version the runtime's present-image ring stayed empty with an OpenGL hidden window: use
+  `present_shot` bursts there.
 - Render-path check: force the in-between's blend factor to 1 (a debug command) and compare it with the next game
   frame. Pixel-equal means both renderers draw the same (shading, depth, masks, post-processing); any difference
   is a renderer mismatch to fix first. Alpha 1 also tells a rule mismatch from motion: the two in-betweens and the
@@ -282,6 +292,11 @@ re-read the camera heading after loading it and steer to the sweep's heading (di
   run on the same port answers with a huge frame count or unknown commands). A run whose runtime was slow to start
   can leave a process bound to its port after the script gives up: give parallel runs distinct ports and look for
   leftovers after any failed run.
+- Many short debug-server connections from parallel drivers ran Windows out of socket buffers (`WinError 10055`).
+  Keep to about three drivers at a time, or reuse one connection where the runtime allows it.
+- A sweep's "clean" for a bug that shows on some frames can be timing luck: one 4:3 view read clean in a sweep and
+  showed the bug in a deterministic burst later. Before you clear a mode, rerun it deterministically (savestate,
+  input route from the load, `present_shot` burst at a fixed vblank after the load).
 - Host hotkeys (a performance display, a menu key) can be tested in a window that has no focus: on Windows, post a
   `WM_KEYDOWN` / `WM_KEYUP` pair with the key's scan code in `lParam` to the game window; SDL3 handled them as key
   presses on one port. `present_shot` captures include the host's on-screen display, `screenshot` (VRAM) does not.

@@ -4,7 +4,7 @@ description: Engine knowledge for recompiling the PlayStation 1 Syphon Filter ga
 license: MIT
 compatibility: Builds on the ps1-recomp skill (same repository). Needs the user's own Syphon Filter disc, Python 3 for scripts/find_sites.py, and a PSXRecomp game project.
 metadata:
-  version: "0.15.0"
+  version: "0.16.0"
   status: draft
 ---
 

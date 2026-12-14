@@ -45,6 +45,9 @@ executable; keep them local and private.
   `HEAD`, not from the working tree's gitlink. One project's kit for an uncommitted pin bump stopped on the moved
   submodule, and with the "allow moved submodules" option it packed the old framework. Read the pins from the
   temporary-index tree above (`git ls-tree $tree <submodule>`), and check the framework commit inside the kit.
+  Check that the game's packaging script has such an option at all before you plan a pin-bump test kit: a sibling
+  port's had none, and its test kits needed a small wrapper that archived the temporary-index tree and read the
+  pins from it.
 - On Windows, `git archive` with `core.autocrlf=true` wrote CRLF files and a vendor script then failed with
   `curl: (3) URL rejected`: archive with `core.autocrlf=false`.
 - `git archive` applies the `.gitattributes` line-ending rules, the working copy may not. Copy kit scripts from
@@ -97,6 +100,13 @@ executable; keep them local and private.
   a directory junction, else a copy) and removes the aside folder only after that worked; the self-heal removes
   only links and pointer files, never a real folder; and the Python side honours `PSXRECOMP_TOOLCHAIN_READONLY=1`.
   A game repo gets it by bumping its framework pin, then re-testing the kit (below).
+- **A second bug, fixed later on the same fork.** With the first fix the next Generate and rebuild still registered
+  the versioned pack folder (`<tag>/bin`), not `latest`, and added it to the user `Path`. Two causes: the pointer
+  code compared paths with `Path.resolve()`, which follows the `latest` junction to the versioned folder, and the
+  Python tool wrote the resolved (versioned) `bin` folder into the toolchain stamp, so the next deferred rebuild
+  started from it. The fix registers only `<cache>/latest`, removes `Path` entries that point at a versioned
+  `bin` of the same flavour, keeps every other entry as it was and in order, keeps the registry value kind
+  (`REG_SZ` or `REG_EXPAND_SZ`), and writes and broadcasts the change only when something changed.
 - **General lessons.**
   - Two implementations of one lookup (here the C host and the Python tool) must search in the same order, or one
     writes where the other never looks.
@@ -105,20 +115,25 @@ executable; keep them local and private.
     works where a symlink fails. A cleanup step removes only the links it made.
   - When something breaks after a step that "succeeded" (a cached run), read that step's success path before
     blaming the probe that failed: here the cached run re-registered the toolchain every time.
+  - On Windows, `Path.resolve()` follows junctions. Compare `Path` and registry entries as strings (expand
+    variables, then `ntpath.normcase` and `ntpath.normpath`), never through `resolve()`.
 - **Testing setup on a dev PC.**
   - Sandboxing `USERPROFILE` and `LOCALAPPDATA` is not enough: the setup's Python writes the user environment
     (`HKCU\Environment`) through `winreg`. Set `PSXRECOMP_TOOLCHAIN_READONLY=1`, or stub `winreg.SetValueEx` with a
     `sitecustomize.py` on `PYTHONPATH`. Export the user `Path` and `RETCOMM_TOOLCHAIN_DIR` before the test and
-    restore them after.
+    restore them after. To test the registration logic itself, let that `sitecustomize.py` fake `OpenKey`,
+    `QueryValueEx` and `SetValueEx` from a JSON file: each run can then start from a seeded state (for example the
+    leftover entries of the bug above), and the real key is never opened for writing.
+  - The framework's C-host toolchain tests reported SKIP, not PASS, unless `RECOMP_UI_ROOT` pointed at the
+    recomp-ui checkout. Read the test summary for skips.
   - A sandboxed `USERPROFILE` needs a `Desktop` folder, or the setup wizard's file dialog fails.
   - Watch the pack's file count every 10 s while the setup rebuilds. Counts before and after can miss a wipe that
     is copied back in between.
   - After a test, check that the pack is complete (its compiler, CMake and Python run), not only that the folder
     exists. On a framework without the fix, restore `latest` by copying a versioned copy of the pack into place, not
     with a junction or link to that copy.
-  - Even with the fix, the setup host's `toolchain/.psxrecomp-bin` file names the versioned pack folder, so the
-    next Generate and rebuild registered that folder (not `latest`) in `RETCOMM_TOOLCHAIN_DIR` and added it to the
-    user `Path` once (two pack entries). Minor, but check the user environment after a test and restore it.
+  - On a framework with only the first fix, the next Generate and rebuild registered the versioned pack folder
+    (second bug above): check the user environment after a test and restore it.
 
 ## Executable audit
 

@@ -14,7 +14,7 @@ on it. If the original does it, record it and leave it unless the user asks for 
 | Hotel painting warps as you move | The game subdivides it on screen with in-between texture points. | Left as is (the user's call in SF3). |
 | Painting ledge bends, frame edge tears with the camera at the wall | Near subdivision from clamped points. | Left as is. |
 | Missing subtitles in some cutscenes | Same on Beetle. | No. |
-| Lian fades out when the camera is close | The game's own camera fade. | No. |
+| Lian fades out when the camera is close | The game's own near fade (and hide, nearer still) in the character draw loop ([renderer.md](renderer.md#character-renderers)). | No; but camera collision must not push her into the hide range (enhancement-sites.md, "Keep the followed character drawn"). |
 | Texture of the painting scene breaks for 1-2 game frames | Seen in every build including 4:3 Classic. | Not investigated. |
 | Blue lines on the SF2 title screen | Open question: not yet compared with Beetle. | Check first. |
 | SF2: black frames when a level restarts after death (Gulag) | The game's own fade (confirmed in a playtest). | No. |
@@ -42,6 +42,14 @@ matched; method in ps1-recomp `references/playtest-loop.md`, "A flicker sweep ov
 - **Leave out of a static-view metric (SF2)**: the COLO opening camera slide, MOSCOW2 (its idle view failed), the
   TRAIN levels (moving train), the DISCO lights and the LABS2 alarm. COLO, GARAGE, TRAIN, TRAIN2, MOSCOW2 and some
   DISCO and LABS2 views were not matched in Beetle.
+- **A later full sweep (SF2 release build, all 21 levels played about 150 s by script, 20 arenas at 4:3, 16:9 and
+  21:9)**: no crash or hang; camera and player matched Beetle exactly at the capture points (collision off) except
+  WRECK. Original, not bugs: dark frames at the AIRBASE cell door (Beetle too); flash-detector hits from camera
+  shake, gunfire and rotors (animation, no A-B-A); back-steps in CHINBOSS and GULAG2 (cutscene camera sweeps).
+  Port bugs it found: the two-player wedge and Lian hidden by camera collision (both fixed, enhancement-sites.md).
+- **WRECK's parachute opening cannot be compared**: on the port it starts about 7 game frames earlier and lands
+  about 100 units off, the same on every run on both sides; shifting the vblank counter does not change it (COLO
+  matches). Cause unknown (maybe a CD or XA timing gate). Use a later WRECK save for diff tests.
 
 ## SF3 sweeps after v1.0: what the original does
 

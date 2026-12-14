@@ -26,7 +26,12 @@ RAM read); "inferred" means read from code only.
 - The state word is a push/pop stack in SF3 too (observed: one writer, called from a push and a pop path). SF3 new
   game, observed: 4 (title) -> 6 -> 4 -> 0 (menu) -> 0xC/9 (movie) -> 3 (load) -> 0xC -> 0 -> 2 -> 0 -> 1 -> 8
   (briefing) -> 0 (gameplay). Some levels have no briefing page; state 8 then passes by itself. The intro movie
-  ignores Cross for its first ~200 frames.
+  ignores Cross for its first ~200 frames. A scripted power-on route to SF3 gameplay: once the word reads 4, press
+  Cross (8 frames) every 2 s until it reads 0; 10-11 presses reach Tokyo gameplay at about 23-27 s headless.
+- **Frame counters** (SF2, observed): besides a vblank counter, a level-frame counter steps once per game frame
+  (every 3 vblanks). Key scripted presses to it on the port and on Beetle for frame-exact comparisons
+  (`ps1-recomp` `references/differential-testing.md`). Up skips the opening scenes of some SF2 levels (HWAY,
+  CHINBOSS, GULAG, LABS2).
 - `$gp` differs between SF2 and SF3, but the fog, far-limit and pacing globals sit at the same `gp` offsets.
 - **Level index**: the level loader indexes a level table (wraps past 0x26 to 0; SF2 bound
   0x2B, 43 levels), picks a
@@ -200,13 +205,19 @@ Observed on the port with scripted routes (find the words in your own build; no 
 - Outro and ending movies ran to the end on the port (about 12,000-12,800 frames each); disc-2 levels showed only
   first-visit compile lag of the DLF handlers.
 
-## Multiplayer arenas (SF2)
+## Multiplayer arenas
 
-- The arena menu (TITLE sub-state, two players) keeps the selection in a pending byte; the arena's level id is
+- SF2: the arena menu (TITLE sub-state, two players) keeps the selection in a pending byte; the arena's level id is
   that byte plus the first arena id (arenas follow the campaign and the bonus movie packs in the level table). The
   menu's preview follows the byte at once, so writing it is a quick way to pick an arena by script.
-- Start: P1 Start, then P2 Start, then the load state, then the briefing state, then gameplay.
+- SF2 start: P1 Start, then P2 Start, then the load state, then the briefing state, then gameplay. A scripted route
+  from a title save: Right, Cross (two-player menu), write the pending byte, tap pad 2 once, P1 Start, P2 Start
+  (state 1, then 8), then Cross until the state word reads 0.
 - After a savestate load, pad 2 needs one press before the game counts it as connected.
+- SF3 has a two-player vertical split screen too (observed): from a title save, Right, Cross (Two Player), a setup
+  screen, Start on pad 1 and on pad 2 (a debug-server press on port 2), the briefing (state 8, an arena level id
+  past the campaign), then Cross. The framework's split-screen fix made for SF2 widened SF3's right half as well
+  (before it, the right player's view stopped at the 4:3 edge in wide views).
 - All 20 arenas loaded and ran about 2,000 frames each on the port. One arena is a checkerboard marble void with
   floating blocks; it matched Beetle (see original-behaviour.md).
 

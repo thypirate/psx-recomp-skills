@@ -45,7 +45,16 @@ wrong conclusion on a real port before it was found. Framework docs: `docs/HOST_
 - **Background compilation.** A fresh build compiles overlay code at run time for its first runs. On one port a
   single-run A/B (41 vs 60 pictures a second) blamed a missing file, while both builds were still compiling that
   disc's code. Repeated, alternating runs showed no difference. Warm or restore the same compile cache before each run,
-  alternate A and B, and repeat each setup several times.
+  alternate A and B, and repeat each setup several times. A sweep with parallel workers, each in its own build copy:
+  merge the workers' overlay caches into every copy first, or each worker compiles in the background on its own.
+- **Windows power throttling.** Windows throttled hidden-window game runs (efficiency mode, EcoQoS) on one host.
+  Opt the process out from the harness (`SetProcessInformation` with `ProcessPowerThrottling`, execution-speed
+  throttling off).
+- Freeze reports and single long hitches seen only while several game instances run at once are host contention,
+  not bugs: rerun the run alone before you log one.
+- **A removed startup hold moves "frame after N seconds".** A build that drops a few seconds of startup work
+  reaches more frames in the same wall time (170-210 more in 10 s on one port). Never compare the frame reached
+  after a fixed time across such builds; anchor to guest frames.
 
 ## Test the player's path
 
