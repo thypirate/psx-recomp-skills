@@ -142,6 +142,16 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
   display wide. A scene recorder that keys scenes by draw-area corner and keeps one area per frame drops the other
   half; one port's in-betweens lost the right half that way. Keep every area that tiles the displayed frame, pair
   each with its own area in the next frame, and do not apply the display-width rule above to the halves.
+  Both halves usually draw the same rooms and characters through two cameras, with the same instance pointers, so
+  identity tags collide across halves. One port's in-betweens paired a corner of the left half with its twin from
+  the right half's camera and drew a black wedge of missing near ground (16:9 first, then also seen at 4:3). Fix:
+  give every triangle its view (the draw area's clip rectangle: full, left, right), mix the view into the tags in
+  split screen, let corners the renderer did not draw itself (subdivision pieces) take the view of the renderer call
+  that made them, and fit the camera map for entering geometry per view.
+- **Reproduce an in-between bug deterministically.** Savestate, an input route that starts at the load, a
+  `present_shot` burst at a fixed vblank after the load, then a corner dump of the bad in-between. Probe one wrong
+  pixel: list the older and newer corners of the triangles that cover it. On the split-screen wedge the older
+  corners sat far right at large depth (the other half's camera) and the newer ones near and off the left edge.
 - **Post-processing masks.** Some post shaders change only pixels marked as 3D, for example by a stencil bit. Such
   a shader needs the marks from the in-between's own draws. One port reused the game frame's marks. A 2D scope
   reticle was then sharpened wherever the older frame had 3D beneath it, and pulsed at the game rate. Mark each

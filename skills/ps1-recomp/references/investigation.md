@@ -120,6 +120,22 @@ record it. Then:
   new BIOS module and silently boot the open-source BIOS instead. `ninja -t deps <object>` shows which copy an object
   really compiled against; the fix put the build's include folder first (`BEFORE`) and made the tool delete the
   source-tree copy. If the boot log names a different BIOS backend than you built, suspect this.
+- **Startup stalls and false freeze reports** (one port, fixed on the fork thypirate/psxrecomp, branch
+  `feat/input-schedule`): every launch held frame 1 for about 3 s while the power-on replay recording hashed the
+  disc image on the main thread, and the freeze watchdog wrote a report pair for it each time.
+  - Host work that only names the session (the replay's disc digest, the executable and BIOS hashes) goes on a
+    worker thread at a low priority. Consumers wait only when they need the value: writing the recording, starting a
+    playback, a disc swap. A quit in the first second then waits for the digest (exit 1.8 s after a quit at 1 s,
+    0.8 s at 2 s), and the file still carries the full digest.
+  - Do not cache such a digest by path, size and modification time on Windows: NTFS timestamps can collide.
+  - Join file-reading workers before the C runtime tears down its stdio (at exit and in the runtime's shutdown).
+  - Arm the freeze watchdog only after one healthy window (a couple of seconds, or a few hundred unpaused samples),
+    and give the unarmed phase a time limit, so a real hang at boot is still reported. Test both: a boot stall
+    writes no report, a forced hang writes one. Force a real hang with the debug pause (`PSX_X_DEBUG_PAUSE=1`, then
+    the debug server's pause command).
+  - Prove the replay identity did not change: compute the disc digest yourself from the image files the way the
+    framework does and compare it with the digest in the replay file, then play old replays on the new build and new
+    ones on the old build (gaps.md, "Replay determinism").
 - When pushing, push the framework branch first so the game repo never references a commit the remote lacks.
 - Before proposing a rule change, scan for counter-examples. Example: a proposed recompiler rule "a JALR whose link
   register is not `ra` never returns" was rejected after a scan found the game's own code and the retail BIOS using

@@ -143,6 +143,15 @@ the other frame, or an in-between that draws differently from the game frame.
 - **Camera mod handoffs** (orbit camera released on pause or R1): triangle matching passes them as "no cut". The
   mod bumps a handoff counter, the scene capture records it at the first ordering-table capture of the frame, and
   a changed counter between the paired scenes skips the in-between. Peak torn pixels 22,000+ -> about 1,100.
+- **Two-player split screen** (SF2 fixed, SF3 open): both halves draw the same rooms through two cameras with the
+  same instance pointers ([renderer.md](renderer.md#frame-structure)), so identity tags collide across halves. SF2
+  arenas showed a black wedge of missing near ground in the left half's outer strip in the in-betweens only (16:9
+  first; later also at 4:3, which a sweep had read as clean), plus dark streaks. Fix: per-view tags and a camera map
+  fitted per view (`ps1-recomp` `references/smooth-motion-60fps.md`, "Split screen has one draw area per half"); the
+  night-vision trail staging is skipped in two-player. The wedge frames went from 16, 7 and 6 (16:9, 21:9, 4:3) to 0;
+  two-player with 60 fps off and one-player in-betweens stayed the same. SF3 also has a vertical split
+  ([engine-map.md](engine-map.md#multiplayer-arenas)); its in-betweens sometimes show the right half from the other
+  camera without its HUD (none with 60 fps off), probably the same cause, not yet fixed.
 - Rotors turn about 60 degrees per game frame: fit each spinning part as a rigid body and rotate it; a straight
   per-vertex lerp makes a grey slab.
 
@@ -195,6 +204,18 @@ General method: `ps1-recomp` `references/camera-and-draw-distance.md`.
   moved the 20 fps tick by one vblank, as 16:9 against 4:3 does, and the player's collision face list matched on
   matched ticks (`ps1-recomp` `references/ram-equivalence.md`). Off equals a build without the module (30 of 30
   checkpoints).
+- **Keep the followed character drawn** (SF2; the user's rule: draw Lian as the original does, never hide her for
+  collision, no fades of our own). A full sweep found Lian missing on AIRBASE with collision on, where Beetle drew
+  her head large in front of the camera. Cause: the game's near hide rule
+  ([renderer.md](renderer.md#character-renderers)). An unclearable wall held the view at the 48-unit minimum, which
+  put her origin depth just inside the hide threshold (scanned: drawn at 49 units, gone at 48). Fix: when the game's
+  own eye would draw her, keep the view out far enough that her origin depth stays a margin above the hide threshold
+  for every bracketed position guess, capped at the game's eye; the floor rises at once and comes back a few units
+  per update (`ps1-recomp` `references/camera-and-draw-distance.md`, "The game's own near rule"). Frames where she
+  was hidden but the original drew her went to 0 on DISCO, SLUMS2 and AIRBASEX (15, 19 and 9 before); no A-B-A
+  flicker at 60 fps; collision off unchanged. Still open: she can be see-through where the original draws her solid
+  (DISCO, SLUMS2; as before), and enemies between eye and player were not tested. SF3 has the same draw-loop rule and
+  no such protection yet (inferred).
 
 ## Draw distance, fog and level of detail
 

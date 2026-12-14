@@ -34,6 +34,8 @@ config if the game has a two-player mode.
 ## Replay determinism
 
 Not covered: player replays that stay in sync across builds. Native replays desynced when the code digest changed.
+Seen once: across a runtime-only framework move (same codegen stamp), power-on replays of up to about 3,700 frames
+played in sync both ways (old on new, new on old), with no differing pages and equal end cycles.
 For tests, use a frame-anchored input schedule, a determinism probe and a build-to-build equivalence gate
 (ram-equivalence.md); for players, ask the
 framework maintainers what replay compatibility is promised (`docs/PLAYER_REPLAYS.md`, `docs/TAS_CHECKPOINTS.md`).

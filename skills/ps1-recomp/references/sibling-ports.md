@@ -93,6 +93,10 @@ A sibling usually trails the reference port's pin by a number of framework commi
   change: since PSXRecomp `d61044afe` the 60 fps provider must set presentation marks on its in-betweens, or
   post shaders pulse (smooth-motion-60fps.md, "Post-processing masks"). New options (a performance display, side
   fills for 4:3 screens) may need a line in the game's manifest or option list.
+- **A framework fix made for one sibling reaches the others.** Before bumping a sibling's pin past a framework fix
+  made for another game on the engine (split-screen widescreen, toolchain setup), check whether the sibling has the
+  same bug, and say in its changelog what the bump fixes there. On one bump the sibling's two-player split screen
+  stopped at the 4:3 edge in wide views on main; the bump filled the right half, and the changelog had to say so.
 - **Do not port every game-side rule with it.** A rule the reference provider has for its own host may misfire on
   the sibling; measure first (smooth-motion-60fps.md, "Do not skip on one late-clock signal").
 - **RAM equivalence across the move** (ram-equivalence.md): expect small differences where interrupts land, with

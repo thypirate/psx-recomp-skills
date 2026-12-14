@@ -62,6 +62,8 @@ then `compare`. With the savestate library (playtest-loop.md) this covers every 
 - **Compile cache**: a cold and a warm run-time compile cache diverged a few frames after game entry on one framework
   version (compiled code charged different memory timing than the interpreter; investigation.md, "Framework fixes").
   Restore the same cache before each run, or turn background compilation off, and re-run any pair whose cache grew.
+  A "run-time compile cache kept growing" error on both builds of a freshly staged pair is first-run compile churn,
+  not a difference: rerun only those scenarios (one gate took a `--scenario` option); they then compare normally.
   For a quick build-against-build check, share one overlay cache: run both from one folder and swap only the
   executable. Two folders with different cache histories differed in 1-16 bytes of timing state on one port.
 - **Assert checkpoints, not only equality**: the game state or level you expect at a frame, a RAM value after an

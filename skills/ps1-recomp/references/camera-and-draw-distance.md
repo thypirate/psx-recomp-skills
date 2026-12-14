@@ -48,6 +48,20 @@ cache when the pivot jumps (a cut or a teleport).
 - A wall-driven pumping of the game's own camera (pull in at a wall, spring back) is original behaviour; a
   "steady" option can hold the pulled-in distance briefly. Removing the spring entirely made turns worse on one port.
 
+**The game's own near rule for characters.** If the followed character vanishes as a whole (not cut by the near
+plane) with collision on, look for a per-object rule in the draw loop before blaming the near plane: some games fade
+or hide a model whose origin depth falls below a constant. One engine drew a character see-through below one depth
+and not at all below a smaller one. On one port collision on an unclearable wall put the eye just inside the hide
+depth, so the player vanished where the original still drew them. Find the threshold with a debug knob that sets the
+camera distance and scan it (drawn at one unit, gone at the next). Then keep the view far enough out that the
+followed character stays drawn wherever the game's own eye would draw it, never farther out than the game's eye.
+
+- Positions read at a hook in the middle of the frame can be one or two game frames old (on that port the model one
+  frame, the pivot two). Do not extrapolate them: bracket them, so the rule holds for every candidate position
+  (stale and current), and check the result against the RAM at frame end.
+- A floor that protects the original look must rise at once and come back slowly (a few units per update), or it
+  flickers in the 60 fps in-betweens.
+
 The near plane will cut walls the camera now sits against: near clipping (widescreen.md) and 60 fps in-betweens must
 handle those polygons, or collision trades one bug for another.
 

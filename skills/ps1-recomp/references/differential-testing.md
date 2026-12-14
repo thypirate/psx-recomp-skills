@@ -76,7 +76,12 @@ earlier, all from the CD drive model). So:
 - **Inputs and writes.** The stock `psx-beetle` in the version used here drove pad 1 only and had no RAM write
   command, so a two-player route or a menu shortcut could not run on it. A scratch build that patched two of its
   sources (a pad-2 setter and a byte write) and relinked took about a minute. Keep such a build outside the
-  framework tree and say in the report that the oracle was patched.
+  framework tree and say in the report that the oracle was patched. In one version Beetle's `set_input` took the
+  buttons as a hex string while its `press` took an integer mask and an exact count of vblanks; check the `ok` field
+  of every reply.
+- **Exact camera match without steering.** Pause or step the port, and key Beetle's presses to the game's own
+  game-frame counter (not the vblank counter, not wall time) read on both sides: the same presses then land on the
+  same game frames, and the cameras matched exactly at every capture (with every camera-moving port feature off).
 - **Colour.** Beetle's screenshots expand 5-bit colour by a shift (`x << 3`); the port replicates the top bits into
   the low bits. Compare at 5 bits per channel (`>> 3` on both), or every pixel differs by a few steps.
 - **Overscan.** Beetle's screenshots carried 8 extra pixels of overscan on each side in the version used here. Crop

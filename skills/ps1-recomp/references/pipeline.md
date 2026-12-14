@@ -187,6 +187,11 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
     kill only PIDs you started.
   - `psx_freeze_dump_*.json` pairs (slow frames + hard freeze, one frame, a PC in the BIOS) written at shutdown,
     even on clean exits, came from the watchdog at process exit on one framework version: not a game freeze.
+    A pair written at frame 1 of every launch, PC in the BIOS, means host work in the first vblank: on one version
+    the power-on replay recording hashed the whole disc image on the main thread (about 3 s per 700 MB). Name the
+    work from the dump's main-thread stack (`llvm-symbolizer --obj=<exe>` with the image base plus each offset), and
+    time the stall by polling the runtime's heartbeat file (written by its own thread; the debug server is silent
+    meanwhile). Framework fix and design rules: investigation.md, "Framework fixes".
   - Menu screenshots (the runtime menu's capture key) failed in headless runs; test menu behaviour through debug
     commands instead. On Windows an open handle on the compile cache can block the next launch's setup: retry.
   - The executable is named after the window title (underscores for spaces), not `psx-runtime`. It writes
@@ -230,6 +235,8 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
   - `powershell -File script.ps1 -List "a","b"` passes the array parameter one joined string, not two items.
     Call the script in-process instead: `& script.ps1 -List @("a","b")` (from another shell, through
     `powershell -Command`).
+  - A `powershell -File` script started in the background from another shell (Git Bash, an agent's monitor) was
+    refused by the execution policy: pass `-ExecutionPolicy Bypass`.
   - A script (Python, PowerShell) that runs a bare `bash` may start WSL's bash, not Git Bash; `cd /d/...` then
     fails. Call Git Bash by its full path (for example `C:/Program Files/Git/usr/bin/bash.exe`; ask the user where
     it is installed).
