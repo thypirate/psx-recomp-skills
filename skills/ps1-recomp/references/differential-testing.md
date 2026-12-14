@@ -91,6 +91,9 @@ earlier, all from the CD drive model). So:
   frames a few game frames apart and subtract a baseline histogram from unrelated frame pairs. Plain mask overlap
   locks onto a shift of (0,0), because static models fill most of the mask. Measure at two lags; one port's snow read
   33-37 px/s in every mode at a 3-frame lag and 33.5-35.7 at a 2-frame lag: the same speed within noise.
+- **Texture animation anywhere in a level.** Dump VRAM a few times some frames apart and diff it outside the
+  display buffers. Water scrolls, palette cycles and animated textures show there wherever the camera looks. A
+  single change right after the load is streaming, not animation.
 - **Fog.** Average luma per screen row (bands) at matched camera and compare band by band; then toggle the options
   that could touch it (depth buffer, model detail, aspect, geometry correction) and check the fog colour and fade
   distance do not move.

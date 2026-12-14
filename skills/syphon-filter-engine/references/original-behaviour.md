@@ -62,5 +62,19 @@ sweep over every level", item 7).
   over the in-betweens (same total light).
 - **Hard to measure from the level starts**: scripted openings (AFRICA2, LONDON3, AFGHAN1, AFGHAN3, TRIAGE2, SENATE2)
   overwrite position and heading writes; opening firefights (JUNGLE3, AFRICA2, LONDON3, AFGHAN1, AFGHAN3, SENATE2)
-  bring muzzle-flash light and deaths; in AFGHAN3 the idle player is killed and the level restarts. No level start
-  has rain or animated water. Use mid-level spot saves for these.
+  bring muzzle-flash light and deaths; in AFGHAN3 the idle player is killed about 25 s after the load. There, load
+  the save fresh for each view instead of chaining views: the camera still matches and each capture ends before the
+  player dies. AFGHAN3 measured that way had no port-only flicker; its 20 fps flags were enemy tracers and sparks,
+  the same on Beetle.
+- **Weather and water in SF3**: no rain at all. No level pack ships the rain object handler; the EXE only keeps its
+  name in the handler-name table, which proves nothing. Snow ships only in SNOWCAMP. No level showed texture,
+  palette or scroll animation in VRAM (where SF2 scrolls its sewer water), and the LONDON2 harbour water was static
+  at every surveyed point. Not surveyed: JUNGLE, JUNGLE3, MCAVES, the SENATE fountain, LONDON1's ship exterior.
+- **Find weather per level from the packs**, not by walking: list each level pack's object-handler archive
+  ([engine-map.md](engine-map.md)). An effect handler that no level ships is absent from the game.
+- **Level-start saves can still have intro scenes pending**: wait until the player camera has been active for about
+  2 s before any capture or position write.
+- **Teleporting the player**: the position lives in many RAM copies (tens of 32-bit copies and a few 16-bit ones)
+  that feed each other every frame; writing one is undone within 1-10 frames. Pause at a vblank, find every
+  (x, y, z) triple equal to the current position, write them all at once (some copies keep y negated), then resume.
+  Standing in deep water is not stable (the player sinks or falls), so it makes no usable spot save.
