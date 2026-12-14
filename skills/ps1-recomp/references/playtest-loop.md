@@ -17,7 +17,8 @@ Framework docs: `docs/PLAYTEST_DIAGNOSTICS.md` (feedback bundles), `docs/PLAYER_
 3. **Copy, never write in place.** Copy the player's cards and savestates into a scratch folder for each task. Never
    write, restamp or delete files in the player's save folders without asking; keep backups when they ask you to.
 4. **Reproduce headless**, muted, with external pads blocked, on your own debug port, with a frame-exact route (a
-   savestate load plus held input, the capture starting N vblanks after the load).
+   savestate load plus held input, the capture starting N vblanks after the load). For a 60 fps bug use a hidden
+   window instead: a headless run presents nothing and draws no in-betweens.
 5. **Is it ours?** Compare with Classic / 4:3 / 60 fps off in the same build, then with Beetle or a real-hardware
    video for the base game. If the original does it, it is not a port bug: record it as original behaviour and,
    if wanted, as an optional fix. For flicker, compare flash series, not single pictures ("Is it the original?

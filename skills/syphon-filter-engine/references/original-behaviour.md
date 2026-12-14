@@ -24,7 +24,6 @@ on it. If the original does it, record it and leave it unless the user asks for 
 | SF2: floor flicker under the player in COLO | The snow terrain's affine, whole-pixel triangles swim and pop as the camera moves. Beetle shows the same: per-frame flash series of the port (Classic, native) and Beetle on the first-slope route correlate at 0.82 with the same worst frames, and no port feature changes the flash rate. The player confirmed clips of it matched what they saw. | No (closed as original). |
 | SF2: an arena that is a checkerboard marble void with floating blocks | The arena's own design. Port Classic matches Beetle within edge lines and dither (0.0-0.9% of pixels differ by more than 3 steps at 5 bits). | No. |
 | SF2: a hole in the ground with a sharp diagonal edge, rock texture showing, at the COLO start (bottom right) | A near cliff face (a textured rock quad) sits topmost in the ordering table and is drawn over the snow drift. Beetle with the camera matched (eye within 2 units, heading within 0.3 degrees) draws the same patch; an ordering-table walk in Beetle's RAM gives the same quad on top; the port shows it under the interpreter too. An earlier Beetle run that matched only the player's position drew snow there and misled the check. | No (closed as original). |
-| SF2: Moscow snow falls in 20 Hz steps with 60 fps on | The flakes' own motion is per game frame; in-betweens only carry them with the camera. | Would need snow tagged at its level-object code. |
 | SF2: Lian's handgun floats above her fist (MOSCOW fire escape) | The model's own gap of 0.4-0.8 PS1 pixels, which the PS1 floors to the same row. Beetle, Classic and Character Geometry > Original show it touching; sub-pixel rendering shows the gap. | Left as is (the user's call); a fix would move the held object's corners. The platform flicker reported with it was a port bug (enhancement-sites.md, 60 fps "Particles"). |
 
 ## SF2 flicker sweep: what the original does
@@ -37,6 +36,9 @@ matched; method in ps1-recomp `references/playtest-loop.md`, "A flicker sweep ov
 - **No flicker beyond those**: AIRBASE, BRIDGE, AIRBASEX, CHINBOSS, MOSCOW3, GULAG, GULAG2, SLUMS, SLUMS2, COLO.
 - **Port bugs, all 60 fps only**: the WRECK fire wall, the WRECK ground slab near the camera, and the 16:9 margin
   corners in DARKMUSE and HWAY. All three are fixed (enhancement-sites.md, "60 fps in-between frames").
+- **Port bug, found later by the playtester**: MOSCOW's snow falling in 20 Hz steps with 60 fps on. It was once
+  listed here as the original's; it was a list-numbering bug in the in-between pairing and is fixed (same section,
+  "Moscow snow"). SLUMS's rain still steps at 20 Hz in the in-betweens, a known limitation (same section).
 - **Leave out of a static-view metric**: the COLO opening camera slide, MOSCOW2 (its idle view failed), the
   TRAIN levels (moving train), the DISCO lights and the LABS2 alarm. COLO, GARAGE, TRAIN, TRAIN2, MOSCOW2 and some
   DISCO and LABS2 views were not matched in Beetle.

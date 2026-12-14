@@ -5,8 +5,9 @@
 #   version.sh [-C REPO] --full [REV]   X.Y.Z+<short sha>
 #
 # The base is the newest version tag vX.Y.Z reachable from REV (tag the commit where this scheme starts, for example
-# v0.1.0). Without one it is the VERSION file at REV (one line, X.Y.Z). Every commit after the base, oldest first
-# along the first parent, then bumps the version by its subject, so each commit has its own version:
+# v0.1.0). Without one it is the VERSION file at REV (one line, X.Y.Z). Every non-merge commit after the base,
+# parents before children (also the commits a pull request merge commit brings in), then bumps the version by its
+# subject, so each commit has its own version:
 #   type!: ... or a "BREAKING CHANGE:" line in the body   major (minor while the major is 0, as SemVer allows 0.x)
 #   feat: ...                                             minor, patch reset to 0
 #   fix: ...                                              patch
@@ -43,7 +44,8 @@ VER="${VER%%[-+]*}"
 MAJ=${BASH_REMATCH[1]} MIN=${BASH_REMATCH[2]} PAT=${BASH_REMATCH[3]}
 
 if [[ -n "$RANGE" ]]; then
-    # One record per commit: subject, then body, NUL-terminated.
+    # One record per commit: subject, then body, NUL-terminated. Not --first-parent: with merge-commit pull requests
+    # the first-parent line holds only the merges, which --no-merges drops, so nothing would count.
     while IFS= read -r -d '' rec; do
         rec="${rec#$'\n'}"   # git ends each record with a newline, so the next one starts with it
         subject="${rec%%$'\n'*}"
@@ -55,7 +57,7 @@ if [[ -n "$RANGE" ]]; then
         elif [[ "$subject" =~ ^fix(\([^\)]*\))?: ]]; then
             PAT=$((PAT + 1))
         fi
-    done < <(git -C "$ROOT" log --reverse --first-parent --no-merges --format='%s%n%b%x00' "$RANGE")
+    done < <(git -C "$ROOT" log --reverse --topo-order --no-merges --format='%s%n%b%x00' "$RANGE")
 fi
 
 if (( FULL )); then

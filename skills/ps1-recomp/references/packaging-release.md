@@ -29,10 +29,12 @@ executable; keep them local and private.
   (on one framework version: "setup host (no game C" and "BIOS backends linked: OpenBIOS"). Name it so the release
   checks can still refuse the real game executable.
 - **Test the kit the way a player builds it** before publishing: a fresh folder outside the repo, no `PSXRECOMP_*`
-  environment variables, an empty compiler cache (`CCACHE_DIR` pointing at an empty folder; a warm personal cache
-  made one baseline look 3x faster), then once with the CUE only and once with CUE + BIOS. A published kit failed
-  without a BIOS because the static overlay pass required the retail BIOS for its BIOS-resident recipes; CI with a
-  stand-in disc did not catch it. Get the user's OK on a locally built kit before publishing.
+  or `RETCOMM_*` environment variables (an earlier setup run on a dev PC left a user-level `RETCOMM_*` variable
+  that pointed the toolchain folder elsewhere; strip it from the test's environment), an empty compiler cache
+  (`CCACHE_DIR` pointing at an empty folder; a warm personal cache made one baseline look 3x faster), then once
+  with the CUE only and once with CUE + BIOS. A published kit failed without a BIOS because the static overlay pass
+  required the retail BIOS for its BIOS-resident recipes; CI with a stand-in disc did not catch it. Get the user's
+  OK on a locally built kit before publishing.
 - The packaging script archives `HEAD`. To test uncommitted work, use a throwaway clone with local submodule URLs
   and temporary commits, or archive a tree made from a temporary index, which leaves the real index and history
   alone:
@@ -58,6 +60,12 @@ executable; keep them local and private.
   parentheses as `{(}` and `{)}`).
 - While a setup launcher installs its toolchain, do not run tests with the toolchain pack's own Python: it failed
   with "No module named 'encodings'" while the pack was being written. Use another Python for the test scripts.
+- **Check the shared toolchain pack after each setup-launcher test on a dev PC.** On one PC the pack's shared
+  `latest` folder, which other builds and sessions use, was emptied twice during setup-launcher tests. Both times
+  it happened at the start of the launcher's rebuild, not at the disc check. Builds of other sessions that used the
+  pack in those minutes may have failed. The cause was not settled. After such a test, check that the pack is
+  complete (its compiler, CMake and Python run), not only that the folder exists. Restore it by copying a versioned
+  copy of the pack into place, not with a junction or link to that copy.
 - Tell the player where the game ended up: when the kit's build finishes, open the file manager at the release
   folder with the game executable selected (players did not find it when the launcher only started the game and
   the build script only printed the path).
@@ -87,6 +95,13 @@ For anything that does ship an executable (test zips, the setup host):
 Use `scripts/version.sh` (SemVer from `feat:` / `fix:` / `chore:` subjects after the newest `vX.Y.Z` tag; `feat!:` or a
 `BREAKING CHANGE:` line bumps major, or minor while 0.x). Tag the commit where the scheme starts. Compile the version
 into the build and write it into a `VERSION.txt` in the zip, with the commit for test builds (`--full`).
+
+The script counts every non-merge commit after the tag, parents before children (`git log --topo-order`). An older
+copy walked `--first-parent --no-merges`. That works where pull requests are rebase-merged, but where they land as
+merge commits the first-parent line holds only the merges, `--no-merges` drops them all, and nothing counts: one
+port's script still printed 0.1.0 after three `fix:` commits, which blocked a release until it was fixed. A
+version-pinning line in a merged release commit was skipped the same way. If a project carries its own copy, check it
+against a merge commit before the first release.
 
 ## Test builds
 

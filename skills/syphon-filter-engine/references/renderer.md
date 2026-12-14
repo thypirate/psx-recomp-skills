@@ -17,6 +17,11 @@ Addresses are SF3 USA examples. Find the same code in another game with `scripts
   in gameplay; 2 or 4 around cutscene skips, longer at death. Find the scene list per frame; do not hard-code it.
   The number of lists before the scene can change from one frame to the next (SF2, MOSCOW start: the scene was
   list 5, then 3), so never compare list numbers across two frames; count from each frame's scene list.
+  Why (SF2, observed): in some frames the game sends one or two extra lists after the frame-end function's entry,
+  each a VRAM copy and no triangles (a 16x64 copy), and they count as the next frame's first lists. Seen in MOSCOW,
+  WRECK, DISCO and LABS1. Count from the scene list everywhere two frames' primitives are matched (sprite anchors,
+  untagged screen-space pieces, HUD, fades). A low pair ratio for untagged scene pieces and HUD in one level gives
+  it away (MOSCOW about 20%, MOSCOW2 98%).
 - **Draw offset is centred: (192,120).** Primitives use coordinates around 0, so a full-screen quad spans about
   -192..192 x -120..120. Fades, cutscene letterbox bars and the glare tile are such quads.
 - **SF2 two-player split screen** (observed in the arenas): a vertical split of the 384-wide frame. The GTE screen
@@ -138,7 +143,13 @@ world models (overlays not checked).
   it. Anything that draws later from VRAM (60 fps in-betweens) must sample the page as it was before the scroll.
 - **Snow** (SF2 Moscow levels, observed): a level object whose handler code comes from the level's DLF archive. It
   projects each flake with RTPS outside the hooked renderers and splits and repacks the result on the CPU. It needs
-  PGXP's CPU mode to stay precise and carries no 60 fps identity tag; its fall steps at 20 Hz in the original.
+  PGXP's CPU mode to stay precise and carries no 60 fps identity tag. The flakes reach the GPU as small flat
+  see-through triangles in the scene list, drawn in screen space, so in-betweens pair them like other untagged
+  screen-space pieces (same look, nearest within 48 px) and they fall smoothly at 60 fps once lists are counted from
+  the scene list ("Frame structure" above); their fall steps at 20 Hz only in the original.
+- **Rain and bullet tracers** (SF2 SLUMS rain, MOSCOW2 tracers, observed): untagged screen-space Gouraud lines. Each
+  line's head-to-tail vector is about the drop's motion over one game frame. The drops fall at the right speed (one
+  step per 3-vblank hold).
 - **Aiming reticle**: drawn as layers, the current one plus fading copies of the last few frames.
 - **Rifle scope box** (SF3, observed): at the start of each game frame the game draws into the buffer on screen. It
   draws a black rectangle at the screen centre, then sets the draw area to that box. Then it resubmits the shown

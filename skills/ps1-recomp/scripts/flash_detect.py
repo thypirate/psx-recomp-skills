@@ -5,6 +5,8 @@ Usage:
                           [--drop-outliers 0.25] [--crops 12] [--ignore x0,y0,x1,y1 ...] [--out DIR]
 
 Needs numpy and Pillow. Frames are sorted by the last number in the file name (burst_0.png, burst_1.png, ...).
+Names with another number after the frame index (a frame-kind suffix such as burst_12_f0.png) sort wrongly: rename
+them to f_0000.png, f_0001.png, ... first.
 
 A flash pixel differs from BOTH neighbouring frames by more than --diff (max over RGB channels) while those two
 neighbours agree within --agree: something drawn for one frame only (a black strip at the screen edge, a sliver at a

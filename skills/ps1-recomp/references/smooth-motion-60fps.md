@@ -77,6 +77,13 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
   in-betweens (the flash goes), then list the ending sprites and their anchors with a debug command.
 - **HUD and text**: untagged glyphs pair with the nearest identical glyph; when a digit changes it slides from a
   neighbouring slot. Treat "different image at exactly the same place" as a switch, not a move.
+- **Count lists from the scene list in every match across frames**, not only for sprite anchors: the pairing of
+  untagged screen-space pieces (HUD, screen-space particles such as snow), fade overlays and anything else that
+  needs "same list" in both frames. On one port a level sometimes sent an extra list after the frame-end entry, a
+  VRAM copy and no triangles, and it counted as the next frame's first list. Matched by list number, only about 20%
+  of the untagged scene pieces found a partner (98% in a sister level): the snow fell at the game rate while the
+  camera moved smoothly. Store each primitive's list as an offset from its frame's scene list and compare that.
+  A low pair ratio for untagged scene pieces and HUD in one level, against its neighbours, gives it away.
 - **Layered effects** (reticles, trails): pair whole layers with the matching older layer.
 - **VRAM copies after the draws.** In-betweens sample a VRAM snapshot taken at the frame's end, but the GPU drew
   each polygon from VRAM as it was at that point of the lists. Any later copy in the same frame that overwrites
@@ -181,6 +188,11 @@ Keep a safety net for slow PCs: skip in-betweens while the game cannot keep its 
 
 ## Testing
 
+- **Headless runs have no presenter.** With `--headless` (one framework version) nothing is presented, so no
+  in-betweens are drawn and the provider's pair counters stay at 0. Run 60 fps checks with `--hidden-window`.
+- **Is an effect stepping at the game rate?** Hold the camera still and measure how much the effect's region
+  changes on each present. A region that changes only on the first in-between of each hold, and not at all on the
+  other two, moves at the game rate (20 Hz on a 20 fps game): the in-betweens do not carry it.
 - **Find the corners that bend.** A debug dump per in-between of every drawn corner (polygon, corner, emit path,
   where its old position came from, old and final position) shows which source moved a corner against its
   neighbours. Compare frames of a run with the fix switched off and on, one switch per fix.
@@ -203,7 +215,11 @@ Keep a safety net for slow PCs: skip in-betweens while the game cannot keep its 
 Burst-capture presented frames (`present_shot` burst) from a savestate with a held input, label frame kinds (a
 corner marker in debug builds: game frame vs in-between 1/2), and run `scripts/flash_detect.py`. Use frame-exact
 starts (N vblanks after the load) so runs compare 1:1. A capture tool can itself deliver frames out of order; drop
-whole-frame outliers before counting.
+whole-frame outliers before counting. The detector orders files by the last number in the name: burst files named
+with a frame-kind suffix after the index (`..._f0`) sort by that suffix, so rename them to `f_NNNN` first. Two
+bursts with a hidden window can start in different phases of the hold: compare A against B by frame kind (game frame
+with game frame, in-between 1 with in-between 1), not by index, and mask the host's on-screen display (a toast with
+the wall time changes in every run) with `--ignore`.
 
 - **Reproduce with content behind the effect.** A black box over a dark sky looks the same with or without the bug.
   The same box over lit ground showed it at once. Use the player's exact spot, or ask for a savestate there.

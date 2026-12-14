@@ -206,7 +206,9 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
     copy it into the build folder (or re-configure), then re-run any script that edits the staged copy (the disc
     roster, multi-disc.md).
   - Packaged player builds may link only the open BIOS: a `--bios` option for the user's retail BIOS is then
-    ignored and saves go to the open-BIOS folder. Make retail-BIOS savestates with a development build.
+    ignored and saves go to the open-BIOS folder. A playtest zip without the staged `overlay_toolchain/` folder
+    did the same. Make retail-BIOS savestates, and run retail-BIOS save checks, on a development build folder or a
+    kit build.
 - Multi-player games: set the player count in `game.toml` and the build if the game has a two-player mode.
 
 ## 5. Toolchain traps
@@ -222,6 +224,9 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
 - **Windows shells, for scripts and agents:**
   - Git Bash's `sed` drops carriage returns: `sed` on a CRLF file writes LF lines, also with `-i`. Use `sed -b` to
     keep CRLF, or edit such files with a tool that keeps line endings.
+  - `powershell -File script.ps1 -List "a","b"` passes the array parameter one joined string, not two items.
+    Call the script in-process instead: `& script.ps1 -List @("a","b")` (from another shell, through
+    `powershell -Command`).
   - A script (Python, PowerShell) that runs a bare `bash` may start WSL's bash, not Git Bash; `cd /d/...` then
     fails. Call Git Bash by its full path (for example `C:/Program Files/Git/usr/bin/bash.exe`; ask the user where
     it is installed).
