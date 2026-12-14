@@ -39,6 +39,28 @@ matched; method in ps1-recomp `references/playtest-loop.md`, "A flicker sweep ov
 - **Port bug, found later by the playtester**: MOSCOW's snow falling in 20 Hz steps with 60 fps on. It was once
   listed here as the original's; it was a list-numbering bug in the in-between pairing and is fixed (same section,
   "Moscow snow"). SLUMS's rain still steps at 20 Hz in the in-betweens, a known limitation (same section).
-- **Leave out of a static-view metric**: the COLO opening camera slide, MOSCOW2 (its idle view failed), the
+- **Leave out of a static-view metric (SF2)**: the COLO opening camera slide, MOSCOW2 (its idle view failed), the
   TRAIN levels (moving train), the DISCO lights and the LABS2 alarm. COLO, GARAGE, TRAIN, TRAIN2, MOSCOW2 and some
   DISCO and LABS2 views were not matched in Beetle.
+
+## SF3 sweeps after v1.0: what the original does
+
+Two sweeps of the released SF3 over all 19 campaign levels, against Beetle with the camera matched: one for flicker,
+snow, fog and water, one for lighting and shadows (same method; ps1-recomp `references/playtest-loop.md`, "A flicker
+sweep over every level", item 7).
+
+- **Original, also on Beetle**: the AFRICA2 mine lights and the MCAVES cave lights flicker in bursts, alternating
+  every game frame; the AFRICA1 red beacon blinks 20 game frames on, 20 off (account for its phase in a static
+  compare); muzzle-flash light flickers the floor in LONDON3 and the SENATE2 subway.
+- **Same as Beetle**: vertex lighting, dark areas and overall brightness on every level; blob shadows under the
+  feet; SNOWCAMP snow speed (smooth at 60 fps); the distance fog, which fades to black; the static LONDON2 dock water.
+- **Port bug, 60 fps only**: thin diagonal HUD lines (the radar pointer, a hint's leader line) shimmered at 20 Hz.
+  Fixed (enhancement-sites.md, 60 fps "HUD lines").
+- **Player options, not bugs**: dithering "Off (true colour)" and accurate blending off read brighter than the
+  console; perspective-correct texturing shows other texels on the big RIDGE floor (about 10% darker there); the
+  colour presets other than Off shift colour by design; with 60 fps colour blending on, one-frame flashes ramp
+  over the in-betweens (same total light).
+- **Hard to measure from the level starts**: scripted openings (AFRICA2, LONDON3, AFGHAN1, AFGHAN3, TRIAGE2, SENATE2)
+  overwrite position and heading writes; opening firefights (JUNGLE3, AFRICA2, LONDON3, AFGHAN1, AFGHAN3, SENATE2)
+  bring muzzle-flash light and deaths; in AFGHAN3 the idle player is killed and the level restarts. No level start
+  has rain or animated water. Use mid-level spot saves for these.

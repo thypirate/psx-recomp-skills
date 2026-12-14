@@ -83,6 +83,17 @@ earlier, all from the CD drive model). So:
   them before comparing with the port's native-resolution capture, then compare at the same size.
 - One port matched an odd-looking room this way: 0.0-0.9% of pixels differed by more than 3 steps at 5 bits, all on
   edge lines and dither. The room was the original's design.
+- **Brightness and lighting.** Average luma over 16x16 blocks, and keep only blocks whose shapes match on both sides
+  (pose and edge noise otherwise dominate). Two questions, two pairs: is the core right? Compare the port's native
+  frame with Beetle (one port: mean luma within 0.4/255 and dark-area ratio 0.95-1.01 on every level). What does an
+  option do? Compare the port's presented frame with its own native frame at the same pose.
+- **Particle speed** (rain, snow, sparks). Track points, not masks: build a histogram of point displacements between
+  frames a few game frames apart and subtract a baseline histogram from unrelated frame pairs. Plain mask overlap
+  locks onto a shift of (0,0), because static models fill most of the mask. Measure at two lags; one port's snow read
+  33-37 px/s in every mode at a 3-frame lag and 33.5-35.7 at a 2-frame lag: the same speed within noise.
+- **Fog.** Average luma per screen row (bands) at matched camera and compare band by band; then toggle the options
+  that could touch it (depth buffer, model detail, aspect, geometry correction) and check the fog colour and fade
+  distance do not move.
 
 ## Spot compares: match the camera, not the player
 
@@ -99,6 +110,12 @@ Beetle there yourself:
   player stood within 7 units of the port's spot, and Beetle drew snow where the port had a hole. With the eye
   within 2 units and the heading within 0.3 degrees, Beetle drew the same "hole": a near cliff face drawn over the
   snow, the original's own picture. A mismatched camera made a port bug out of original behaviour.
+- Switch off every port feature that moves the camera before you match it. A camera-collision mod moved the port's
+  eye about 40 units near a wall, so the "same" heading showed another picture. Measure the port with it off.
+- A level that opens with scripted movement overwrites position and heading writes. Use a timeline instead: a
+  screenshot every N frames with no input on both sides, paired afterwards by camera. Opening firefights spoil
+  static views too (muzzle-flash light, deaths, a restart when the idle player is killed): make spot saves later in
+  the level, out of enemy view, rather than measuring at the start.
 - Read RAM in one full read (all 2 MB) for each snapshot; many small reads can span frames and mix two game states.
 - **Walk the ordering table** on both sides to name what covers a pixel. Start at the table's head (for a table
   cleared in reverse order, its last entry) and follow the links as the DMA does (smooth-motion-60fps.md, "Walk
