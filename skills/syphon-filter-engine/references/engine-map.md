@@ -167,6 +167,10 @@ Observed on the port with the framework's disc roster (see the ps1-recomp skill,
 - Shortcut to a disc-2 level: from a savestate before One Player, press through to the gate sub-state and write
   the level number into the pending value there; TITLE passes it to the pack loader, which derives the level, pack
   and disc requirement from it. Writing a different same-disc level there worked the same way.
+- **Testing a kit's disc change** without playing to WRECK (the last disc-1 level): on TITLE, write DARKMUSE (the
+  first disc-2 level) into the pending level; the gate asks for disc 2. Answer with `disc_select 2`, then check that
+  the DARKMUSE briefing comes up and the current-disc byte reads 1 (disc 2). One release candidate's kit passed this
+  on both build paths (setup launcher and build script).
 - Disc 2's overlays need their own AOT profile (13 campaign overlays plus the shared files; `extract` passed).
 - All-levels smoke (SF2, both discs, method in the ps1-recomp skill, `references/overlays.md`): the flags that
   were not failures were run-time data words in the level overlay (1-30 words in 8 levels, stable from the briefing

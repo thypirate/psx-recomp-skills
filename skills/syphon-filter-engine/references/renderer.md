@@ -15,6 +15,8 @@ Addresses are SF3 USA examples. Find the same code in another game with `scripts
   then the scene (world, characters, objects, shadows), then HUD lines and panels, then the HUD font (the scene and
   HUD lists are numbered 3, 4 and 5 in both ports' debug output). Holds are always 3 vblanks
   in gameplay; 2 or 4 around cutscene skips, longer at death. Find the scene list per frame; do not hard-code it.
+  The number of lists before the scene can change from one frame to the next (SF2, MOSCOW start: the scene was
+  list 5, then 3), so never compare list numbers across two frames; count from each frame's scene list.
 - **Draw offset is centred: (192,120).** Primitives use coordinates around 0, so a full-screen quad spans about
   -192..192 x -120..120. Fades, cutscene letterbox bars and the glare tile are such quads.
 - **SF2 two-player split screen** (observed in the arenas): a vertical split of the 384-wide frame. The GTE screen
@@ -127,7 +129,13 @@ world models (overlays not checked).
   stays very faint. In 15-bit colour, 7/255 rounds to 0, so faint glare adds nothing on the PS1; keep 5-bit rounding
   in anything that redraws it.
 - **Fire/particles**: libgs `GsSortSprite` rotated sprites (become quads), static 32x32 texture, additive; each
-  particle record has a life counter (SF3 `+0x26`).
+  particle record has a life counter (SF3 `+0x26`). A fire can burn behind a wall that hides it: only the draw
+  order keeps it out of sight (SF2, the burning car at the MOSCOW start).
+- **Scrolling textures** (SF2, observed): a column-rotate routine animates a texture page with VRAM copies at the
+  end of the scene list, after the polygons that sample it: one 63x256 copy shifts the page by one halfword column,
+  then twelve 1x64 copies wrap the columns round. WRECK's fire wall scrolls every other game frame, SLUMS2's sewer
+  water every game frame. WRECK also has a small 16x64 copy at the start of the lists, before any polygon samples
+  it. Anything that draws later from VRAM (60 fps in-betweens) must sample the page as it was before the scroll.
 - **Snow** (SF2 Moscow levels, observed): a level object whose handler code comes from the level's DLF archive. It
   projects each flake with RTPS outside the hooked renderers and splits and repacks the result on the CPU. It needs
   PGXP's CPU mode to stay precise and carries no 60 fps identity tag; its fall steps at 20 Hz in the original.

@@ -42,6 +42,16 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
 - **Re-subdivided geometry.** The game cuts near polygons anew each frame. Corners new this frame need their old
   position rebuilt from their parents (same midpoint rule), and a corner shared by two paths must be interpolated the
   same way (homogeneous) in both, or seams open.
+- **Texture with the GPU's depth, not the in-between's z.** An in-between can put every corner in the right place
+  and still flicker: the GPU weights a perspective-correct texture by each packet word's own depth (the GTE SZ or
+  its PGXP value), not by the projection z the in-between moves the corner with. The two differ on corners the
+  game builds on the CPU. A subdivision corner left at the game's screen midpoint keeps the depth the game's
+  arithmetic carried, often one parent's (294 where the mix of both parents was 214), and PGXP's CPU mode passes it
+  on. On one port that made a near ground slab and the corners of the 16:9 margin show another part of their
+  texture in two of three presents. Fix: per corner, multiply the z behind the in-between's reciprocal z by native
+  depth / in-between z, blended from the older frame's copy of the triangle to the newer one's. That one ratio fixed
+  both bugs; two fix agents had each written it, and merging both would have applied it twice. Before you suspect
+  clipping or the widescreen rule, dump the GPU's per-word depth and the in-between z for each corner.
 - **Behind-camera triangles.** Clip in-betweens at the camera plane and at the screen edges, like the GPU's
   projective path does; clipping only at the plane lets Gouraud colour from a far off-screen corner darken the visible
   part. Draw triangles the GPU would reject as oversize the same way the GPU does.
@@ -59,12 +69,26 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
   Fit a rigid rotation per draw call (Horn's method, camera space) and turn by alpha x angle; hold a spinning part
   that is right at the camera at the newer frame.
 - **Particles and sprites** have no stable vertices: identify each by address + life (a function override that only
-  records and declines), so they move, grow and fade through in-betweens.
+  records and declines), so they move, grow and fade through in-betweens. A sprite that ends between two game
+  frames fades out at its old place in the draw order, anchored to the next triangle both frames share. Count list
+  positions from each frame's scene list, never by list number: the number of lists before the scene can change
+  from one frame to the next (5, then 3 on one port). There no triangle matched, the anchor fell on a later list,
+  and a fire sprite hidden behind a wall flashed over the player for one present. To check, turn sprites off in the
+  in-betweens (the flash goes), then list the ending sprites and their anchors with a debug command.
 - **HUD and text**: untagged glyphs pair with the nearest identical glyph; when a digit changes it slides from a
   neighbouring slot. Treat "different image at exactly the same place" as a switch, not a move.
 - **Layered effects** (reticles, trails): pair whole layers with the matching older layer.
-- **Shared texture slots**: a game that copies each character's face into one VRAM slot before drawing it makes the
-  in-between read the last character's face; snapshot per draw.
+- **VRAM copies after the draws.** In-betweens sample a VRAM snapshot taken at the frame's end, but the GPU drew
+  each polygon from VRAM as it was at that point of the lists. Any later copy in the same frame that overwrites
+  texels or a CLUT a polygon already sampled breaks it. Shared texture slots: a game that copies each character's
+  face into one slot before drawing it makes the in-between read the last character's face; point each polygon at
+  the copy's source, or snapshot per draw. Texture scrolls: animated fire or water shifted one column per step by
+  VRAM copies at the end of the scene list. The frame-end snapshot then holds the next step, and on one port the
+  animation stepped back once per scroll, at 60 fps only. Fix: at the list-DMA hook, if a list holds a copy that
+  overwrites texels or a CLUT an earlier polygon of the frame sampled, take a second snapshot before that list
+  reaches the GPU. Texture those polygons from it, unless a copy between that snapshot and the polygon writes the
+  same area. Copies at the start of the lists, before any polygon samples them, are harmless. Give the early
+  snapshot its own debug switch.
 - **2D screens** (title, menus, memory card): skip in-betweens when neither frame has projected 3D.
 - **Camera cuts and teleports**: interpolating across a cut draws a swoop through the level. Detect cuts (eye jump
   over a threshold, or a large change in orientation) and show the newer frame unblended. A mod that moves the
@@ -166,7 +190,13 @@ Keep a safety net for slow PCs: skip in-betweens while the game cannot keep its 
   `feat/input-schedule`: `PSX_LATE_PRESENT=0`) and check the cadence trace reads game frame, in-between 1,
   in-between 2. The game's own in-between governor reads the same stepping as a slow host: on one port, paused-step
   `present_shot` captures showed in-betweens only with the provider's governor switched off (its environment
-  variable). Give the governor an off switch for that reason too.
+  variable). Give the governor an off switch for that reason too. Real-time captures meet it as well: after a
+  savestate load the governor holds in-betweens back for a while, so switch it off before you measure 60 fps
+  flicker. Record the vblank span of each burst: a governor that drops to one present per hold (3 vblanks) changes
+  what a per-present metric counts.
+- **Does an animation step back?** Crop the animated region on every present, label each crop by the first
+  animation frame it matches, and count presents whose label is older than the previous present's. To prove which
+  VRAM snapshot an in-between samples, force its blend factor to 1 and compare the region's mean per present.
 - **What is the game's own.** Render the same frames with the original look (vertex correction off, nearest
   filtering, no post shader, 60 fps off). A wedge or notch that is there too belongs to the game; leave it.
 

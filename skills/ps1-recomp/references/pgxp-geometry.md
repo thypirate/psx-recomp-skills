@@ -112,3 +112,7 @@ records, keeps paintings and walls straight. The game re-subdivides every frame,
 - Sharpening post shaders make small faces and far textures sparkle; keep them light and 3D-only (HUD untouched).
 - Things that look like PGXP bugs but are original: texture shimmer without mipmaps, animation quantisation,
   ordering-table swaps. Check Classic.
+- **Gaps the PS1 rounded away.** Exact positions show the model as it was built. On one port a held handgun floated
+  0.4-0.8 PS1 pixels above the fist: the PS1 floors both to the same row, so they touch on hardware, on Beetle and
+  with vertex snapping on. Compare the exact and the integer positions of both parts before calling it a bug. The
+  user left it as the original; a real fix would move the held object's corners in the game module.

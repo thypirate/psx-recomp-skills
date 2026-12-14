@@ -4,7 +4,7 @@ description: Recompile a PlayStation 1 (PS1/PSX) game into a native PC port with
 license: MIT
 compatibility: Needs a PSXRecomp checkout (https://github.com/mstan/psxrecomp), git, Python 3, a C/C++ toolchain, and the user's own disc dump and BIOS. Bundled scripts are Python 3 (some need numpy and Pillow) and bash. Optionally a MIPS-capable decompiler such as Ghidra, directly or through the REA MCP server.
 metadata:
-  version: "0.17.0"
+  version: "0.18.0"
   status: draft
 ---
 
@@ -135,8 +135,9 @@ The slowest part of every fix is reproducing the bug. Set up the loop in
 [references/playtest-loop.md](references/playtest-loop.md): bug reports with build, save, settings and steps;
 savestates copied (never written in place); an all-levels save library to test every feature and fix on every
 level; frame-exact routes; one-frame flash detection
-(`scripts/flash_detect.py`); compare against Classic / 4:3 / 60 fps off and Beetle before calling it a port bug;
-before/after numbers with repeats; a test zip; commit only after the playtester's OK; a plain-words fix log.
+(`scripts/flash_detect.py`); a flicker sweep of every level against Beetle; compare against Classic / 4:3 /
+60 fps off and Beetle before calling it a port bug; before/after numbers with repeats; a test zip; commit only
+after the playtester's OK; a plain-words fix log.
 When only the player sees a bug, give them an A/B kit (one launcher script per switch) and record their own
 session through the debug server (`scripts/live_poll.py`) instead of guessing from your runs.
 

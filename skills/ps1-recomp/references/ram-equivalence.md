@@ -62,6 +62,8 @@ then `compare`. With the savestate library (playtest-loop.md) this covers every 
 - **Compile cache**: a cold and a warm run-time compile cache diverged a few frames after game entry on one framework
   version (compiled code charged different memory timing than the interpreter; investigation.md, "Framework fixes").
   Restore the same cache before each run, or turn background compilation off, and re-run any pair whose cache grew.
+  For a quick build-against-build check, share one overlay cache: run both from one folder and swap only the
+  executable. Two folders with different cache histories differed in 1-16 bytes of timing state on one port.
 - **Assert checkpoints, not only equality**: the game state or level you expect at a frame, a RAM value after an
   action (`ram16@addr = value`: health after damage, an item after a pickup). Fail fast when the guest frame stops or
   game entry is not reached in time. Routes are brittle (a turn of 12-15 frames reached a pickup; 10, 11 and 16+

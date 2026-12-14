@@ -37,19 +37,27 @@ executable; keep them local and private.
   and temporary commits, or archive a tree made from a temporary index, which leaves the real index and history
   alone:
   `GIT_INDEX_FILE=<tmp> git read-tree HEAD; GIT_INDEX_FILE=<tmp> git add -A; tree=$(GIT_INDEX_FILE=<tmp> git write-tree); git archive $tree`.
-  Repack the published kit from the commit afterwards.
+  Repack the published kit from the commit afterwards. Not every kit step archives `HEAD`: one project's setup-host
+  build read the working copy. Finish all kit steps before you edit release docs, or the kit carries the edits.
 - On Windows, `git archive` with `core.autocrlf=true` wrote CRLF files and a vendor script then failed with
   `curl: (3) URL rejected`: archive with `core.autocrlf=false`.
 - `git archive` applies the `.gitattributes` line-ending rules, the working copy may not. Copy kit scripts from
   the archived tree, not from the working copy. Give batch files `*.cmd text eol=crlf`: `cmd.exe` can miss `goto`
-  labels in a file with LF endings.
+  labels in a file with LF endings. Editing a `.cmd` with `sed -i` from Git Bash (msys) or rewriting it as text from
+  Python can drop the CRLF endings too: convert it back to CRLF after every scripted edit.
 - Agent shells may set `NoDefaultCurrentDirectoryInExePath=1` (seen on Windows). `cmd.exe` then does not run a
   script from the current folder by bare name, and a kit's `call Other.cmd` fails although it works for a player.
-  Clear the variable when testing player scripts.
+  Clear the variable when testing player scripts. A test that starts a kit script through `cmd /c` from
+  PowerShell `Start-Process` did not find it by bare name either: give the script's full path.
 - **Scripted launcher tests.** A test script that clicks through the setup wizard (handed to it in an environment
   variable) is inherited by the game the setup starts afterwards, which may run the same script on its own launcher
   screen. Make every step harmless there too. If the script quits the launcher when it runs out of steps, end it
-  with a long wait so the build is not cut short.
+  with a long wait so the build is not cut short. Without such a hook, an SDL/ImGui wizard can still be driven
+  from outside on Windows: capture the window (`PrintWindow`) to find each control's position, move and click with
+  `SetCursorPos` plus `mouse_event`, and type the disc path into the file dialog with `SendKeys` (escape
+  parentheses as `{(}` and `{)}`).
+- While a setup launcher installs its toolchain, do not run tests with the toolchain pack's own Python: it failed
+  with "No module named 'encodings'" while the pack was being written. Use another Python for the test scripts.
 - Tell the player where the game ended up: when the kit's build finishes, open the file manager at the release
   folder with the game executable selected (players did not find it when the launcher only started the game and
   the build script only printed the path).
@@ -71,7 +79,8 @@ For anything that does ship an executable (test zips, the setup host):
   size as a warning.
 - Compare every 32-byte run of the executable with the disc's user data (2048 bytes per sector) and with the BIOS
   dumps; skip low-entropy runs (fewer than 12 distinct bytes, short repeating steps). On one port this took about
-  45 s with numpy and caught planted 33-byte runs.
+  45 s with numpy and caught planted 33-byte runs. A fresh worktree has no tools environment: create the project's
+  Python environment with numpy before running the packaging script, or the audit fails.
 
 ## Versions from commit subjects
 

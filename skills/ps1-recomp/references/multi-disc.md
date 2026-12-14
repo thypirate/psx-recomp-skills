@@ -50,6 +50,8 @@ disc. Framework docs: `docs/config_schema.md` (`[game].discs`), `docs/TCP_COMMAN
   actually opens before concluding a state "does not load". In the version used here the files were
   `state_<id>_discN_slotNN` in one folder per BIOS setup: each disc has its own copy of every slot number, the
   mounted disc's file wins, and an empty slot can load the other disc's state and mount that disc by itself.
+  The same version's Windows build warned that saves "predate per-disc naming" when they did not: it counted every
+  `state_*.pst` file, per-disc names included. Check the file names before acting on that warning.
 
 - The disc roster lives in the staged config in the build folder. In the version used here the post-build step
   re-staged `game.toml` and wiped the roster: re-run the roster script after every rebuild, or later-disc savestates
@@ -87,9 +89,17 @@ A build kit (packaging-release.md) generates the game from the player's own disc
 - The wizard's UI library (recomp-ui) matched a picked file to a wizard row by file stem. A placeholder row name
   that equals a real disc file's stem (for example the plain disc name) is matched to that file instead of the
   row the player picked for; give placeholder rows a suffix no disc file has (one kit used " (with its .bin)").
+- **Which disc the launcher selects at start** is the host's choice in the version used here: the first roster disc,
+  unless the player's `settings.toml` remembers another. The launcher UI only follows it (its own "unset" value never
+  comes from the host). A different default needs a host-side key in `game.toml`, which is a framework change. Do
+  not ship a `settings.toml` to set it: it looks like a player's choice, is lost on a settings reset, and the setup
+  host copies the kit's `settings.toml` into the built game only when the game has none yet. One user kept disc 1
+  as the default for that reason (disc 2 is one click away).
 - A non-wizard path (a `.cmd` / `.sh` build script) needs the same checks. Test both paths with: the right later
   disc, a wrong one (expect a stop), none (expect the question), and the BIOS present and absent. Then boot each
-  disc in the built game and switch discs once.
+  disc in the built game and switch discs once. The switch needs no play to the end of disc 1: write a later-disc
+  level ("Reach a later disc's levels" above), answer the game's prompt with `disc_select`, and check the new
+  level's briefing and the current-disc variable.
 
 ## Native code for each disc
 

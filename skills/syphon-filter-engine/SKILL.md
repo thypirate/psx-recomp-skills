@@ -4,7 +4,7 @@ description: Engine knowledge for recompiling the PlayStation 1 Syphon Filter ga
 license: MIT
 compatibility: Builds on the ps1-recomp skill (same repository). Needs the user's own Syphon Filter disc, Python 3 for scripts/find_sites.py, and a PSXRecomp game project.
 metadata:
-  version: "0.12.0"
+  version: "0.13.0"
   status: draft
 ---
 
@@ -25,7 +25,7 @@ addresses in the game project's own notes.
 | Game | Boot EXE (USA) | State of knowledge |
 |---|---|---|
 | Syphon Filter 3 | SCUS_946.40 | Full port: every site here observed and used. |
-| Syphon Filter 2 | SCUS_944.51 (disc 1), SCUS_944.92 (disc 2, byte-identical boot EXE) | Ported from SF3 and playtested: PGXP, widescreen up to 21:9 (two-player split screen included), character geometry, near clip, 60 fps in-betweens, analog stick, the enhanced look (filtering, presets, movie filter, remapping), fast loading, camera collision, whole-scene depth buffer, full models at distance, right-stick camera, mouse aim (every SF3 parity feature); all 21 campaign levels pass an automated smoke on both discs, and a human playtest passed the natural disc swap, every disc-2 level, campaign carry-over and the ending; scripted routes passed the level-end outros, the ending movie and all 20 arenas. Game-state values, overlay and FOG layout, DLF handler archive, self-modifying renderer and disc swap observed. 53 of 60 SF3 site patterns match in the boot EXE (same code, shifted), and four patterns written from the SF2 port (backdrop and quad-half sites) match in both games; the world renderer stores vertices unpacked and has an older off-screen test and facing branch (SF2-form patterns). See [references/signatures.md](references/signatures.md) and [references/enhancement-sites.md](references/enhancement-sites.md#porting-sf3-modules-to-sf2). |
+| Syphon Filter 2 | SCUS_944.51 (disc 1), SCUS_944.92 (disc 2, byte-identical boot EXE) | Ported from SF3 and playtested: PGXP, widescreen up to 21:9 (two-player split screen included), character geometry, near clip, 60 fps in-betweens, analog stick, the enhanced look (filtering, presets, movie filter, remapping), fast loading, camera collision, whole-scene depth buffer, full models at distance, right-stick camera, mouse aim (every SF3 parity feature); all 21 campaign levels pass an automated smoke on both discs, and a human playtest passed the natural disc swap, every disc-2 level, campaign carry-over and the ending; scripted routes passed the level-end outros, the ending movie and all 20 arenas. A first release shipped as a build kit, and a flicker sweep of all 21 levels against Beetle found three 60 fps-only bugs, all fixed. Game-state values, overlay and FOG layout, DLF handler archive, self-modifying renderer and disc swap observed. 53 of 60 SF3 site patterns match in the boot EXE (same code, shifted), and four patterns written from the SF2 port (backdrop and quad-half sites) match in both games; the world renderer stores vertices unpacked and has an older off-screen test and facing branch (SF2-form patterns). See [references/signatures.md](references/signatures.md) and [references/enhancement-sites.md](references/enhancement-sites.md#porting-sf3-modules-to-sf2). |
 | Syphon Filter 1 | (not checked) | Not tried. Expect the same families; confirm everything. |
 
 Treat any SF1/SF2 statement in this skill as inferred until you observe it in that game.

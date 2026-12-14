@@ -87,8 +87,28 @@ the other frame, or an in-between that draws differently from the game frame.
 - **Geometry entering view**: level geometry is static, so one camera map turns any old position into a new one.
   Draw pieces leaving the view underneath, in their own place in the draw order.
 - **Face slot**: retarget polygons whose texels a later same-frame VRAM copy overwrites (one face copy each).
+- **Scrolling textures** (SF2 WRECK fire wall, SLUMS2 sewer water; [renderer.md](renderer.md#effects-and-2d)):
+  the scroll copies come after the polygons and have no earlier copy to retarget to. Sampled from the frame-end
+  snapshot, the fire wall stepped back one animation step once per scroll, at 60 fps only. Fix: a second VRAM
+  snapshot at the DMA start of the list that holds the scroll, used by the polygons the scroll overwrites
+  (`ps1-recomp` `references/smooth-motion-60fps.md`, "VRAM copies after the draws"). Back-steps 9-10 per window
+  went to 0; 19 of 21 levels drew pixel-identical in-betweens (only the two scrolling ones changed).
 - **Layers** (night-vision trail, reticle): pair whole layers by age/shape, not single lines.
-- **Particles**: key each sprite by its record address and life counter, so it moves, grows and fades.
+- **Particles**: key each sprite by its record address and life counter, so it moves, grows and fades. An ending
+  sprite fades out anchored to the next triangle both frames share: compare that triangle's list counted from each
+  frame's scene list ([renderer.md](renderer.md#frame-structure)). Compared by list number, the anchor fell after the
+  scene, and the MOSCOW car fire flashed over Lian and her platform through the wall that hides it (16 flashes in a
+  short walk, 0 after). Check such a flash with effect sprites off in the in-betweens, then list the ending sprites
+  and their anchors. Other rules that pair the two frames' primitives by list (in SF2, the same-look and fade
+  pairing) may share the weakness; not tested yet.
+- **Subdivision corners near the camera** carry their own packet depth: the midpoint placement (PGXP section
+  above) leaves a corner at the game's screen midpoint when the perspective point is more than about 8 pixels away
+  (beside the camera, past the screen edge), and under PGXP's CPU mode that corner keeps the depth the game's
+  arithmetic carried, not the mix of its parents. The GPU textures with that depth, the in-betweens textured with
+  their own z: the WRECK ground slab near the camera and the 16:9 and 21:9 margin corners in DARKMUSE and HWAY
+  flickered at 20 Hz. One per-corner ratio (native depth / in-between z, blended between the frames) fixed all
+  three (59 flips to 0 on WRECK, 60 and 55 to 0 at 16:9); the widescreen widen rule was not the cause. A faint
+  seam on the WRECK slab stays in the game frames at 20 fps too; it would need a framework change.
 - **Fades**: the full-screen flat semi-transparent overlay gets a colour blended between the older and newer game
   frame at the in-between position (1/3, 2/3); pair overlays by order so night vision's additive green is not
   blended from the wrong one. Make it an option (Auto: smooth, original steps in Classic).
