@@ -89,6 +89,8 @@ A build kit (packaging-release.md) generates the game from the player's own disc
 - The wizard's UI library (recomp-ui) matched a picked file to a wizard row by file stem. A placeholder row name
   that equals a real disc file's stem (for example the plain disc name) is matched to that file instead of the
   row the player picked for; give placeholder rows a suffix no disc file has (one kit used " (with its .bin)").
+  In one framework version the two-disc wizard rows showed the picked paths TOML-escaped (doubled backslashes on
+  Windows). That is only cosmetic: the build used the right files.
 - **Which disc the launcher selects at start** is the host's choice in the version used here: the first roster disc,
   unless the player's `settings.toml` remembers another. The launcher UI only follows it (its own "unset" value never
   comes from the host). A different default needs a host-side key in `game.toml`, which is a framework change. Do

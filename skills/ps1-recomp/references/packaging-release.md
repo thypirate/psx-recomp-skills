@@ -41,6 +41,10 @@ executable; keep them local and private.
   `GIT_INDEX_FILE=<tmp> git read-tree HEAD; GIT_INDEX_FILE=<tmp> git add -A; tree=$(GIT_INDEX_FILE=<tmp> git write-tree); git archive $tree`.
   Repack the published kit from the commit afterwards. Not every kit step archives `HEAD`: one project's setup-host
   build read the working copy. Finish all kit steps before you edit release docs, or the kit carries the edits.
+- **Framework pin bumps:** a packaging script's "allow dirty tree" option may still read the submodule pins from
+  `HEAD`, not from the working tree's gitlink. One project's kit for an uncommitted pin bump stopped on the moved
+  submodule, and with the "allow moved submodules" option it packed the old framework. Read the pins from the
+  temporary-index tree above (`git ls-tree $tree <submodule>`), and check the framework commit inside the kit.
 - On Windows, `git archive` with `core.autocrlf=true` wrote CRLF files and a vendor script then failed with
   `curl: (3) URL rejected`: archive with `core.autocrlf=false`.
 - `git archive` applies the `.gitattributes` line-ending rules, the working copy may not. Copy kit scripts from
@@ -60,12 +64,9 @@ executable; keep them local and private.
   parentheses as `{(}` and `{)}`).
 - While a setup launcher installs its toolchain, do not run tests with the toolchain pack's own Python: it failed
   with "No module named 'encodings'" while the pack was being written. Use another Python for the test scripts.
-- **Check the shared toolchain pack after each setup-launcher test on a dev PC.** On one PC the pack's shared
-  `latest` folder, which other builds and sessions use, was emptied twice during setup-launcher tests. Both times
-  it happened at the start of the launcher's rebuild, not at the disc check. Builds of other sessions that used the
-  pack in those minutes may have failed. The cause was not settled. After such a test, check that the pack is
-  complete (its compiler, CMake and Python run), not only that the folder exists. Restore it by copying a versioned
-  copy of the pack into place, not with a junction or link to that copy.
+- To run Generate and rebuild again on a kit that has already built, set the setup host's force-setup variable
+  (`<PRODUCT>RECOMP_FORCE_SETUP=1` in one framework version). The wizard then shows the open BIOS again: pick the
+  retail BIOS again if the test needs it.
 - Tell the player where the game ended up: when the kit's build finishes, open the file manager at the release
   folder with the game executable selected (players did not find it when the launcher only started the game and
   the build script only printed the path).
@@ -76,6 +77,48 @@ executable; keep them local and private.
   absolute paths out of compile flags, leave out sources that use `__DATE__`/`__TIME__`, verify with a rebuild from
   a second folder (zero misses), and refuse a seed made for another version. What remains is the retail BIOS C (one
   file of about 70 s) and configure time.
+
+### The shared toolchain pack on Windows
+
+- **What happened.** On one PC the pack's shared `latest` folder, which other builds and sessions use, was emptied
+  twice during setup-launcher tests, at the start of the launcher's rebuild. A sandbox repeat left 2 of about 15,700
+  files. Builds of other sessions that used the pack in those minutes may have failed.
+- **Why.** The rebuild script ran the framework's `ensure-toolchain` step. With the pack already cached, its success
+  path still registered the toolchain for the user (`register_toolchain_user_env` in `tools/toolchain_pack.py`),
+  and `_set_latest_pointer` replaced `latest`: it deleted the real folder with errors ignored, failed to make a
+  symlink (no admin rights), then failed to copy over DLLs that were still open, and swallowed the error. It reached
+  a real folder because the Python tool looked for the cache under `~/.local/share/retcomm` before
+  `%LOCALAPPDATA%/retcomm` on Windows, while the C setup host looks in `%LOCALAPPDATA%` first. So the first setup
+  rebuild copied the whole pack (about 800 MB) into the user folder and pointed the user `Path` and
+  `RETCOMM_TOOLCHAIN_DIR` at it, and each later rebuild deleted and copied it again (about 20 s; half-deleted if a
+  file was open). The game build itself still worked.
+- **The framework fix** (on one fork; check whether your framework version has it): the Python tool uses the same
+  cache order as the C host; `_set_latest_pointer` renames the old folder aside, makes the pointer (a symlink, else
+  a directory junction, else a copy) and removes the aside folder only after that worked; the self-heal removes
+  only links and pointer files, never a real folder; and the Python side honours `PSXRECOMP_TOOLCHAIN_READONLY=1`.
+  A game repo gets it by bumping its framework pin, then re-testing the kit (below).
+- **General lessons.**
+  - Two implementations of one lookup (here the C host and the Python tool) must search in the same order, or one
+    writes where the other never looks.
+  - Never delete a folder that may be in use with errors ignored and then rebuild it in place. Rename it aside,
+    make the new one, then remove the old one. On Windows without admin rights a directory junction (`mklink /J`)
+    works where a symlink fails. A cleanup step removes only the links it made.
+  - When something breaks after a step that "succeeded" (a cached run), read that step's success path before
+    blaming the probe that failed: here the cached run re-registered the toolchain every time.
+- **Testing setup on a dev PC.**
+  - Sandboxing `USERPROFILE` and `LOCALAPPDATA` is not enough: the setup's Python writes the user environment
+    (`HKCU\Environment`) through `winreg`. Set `PSXRECOMP_TOOLCHAIN_READONLY=1`, or stub `winreg.SetValueEx` with a
+    `sitecustomize.py` on `PYTHONPATH`. Export the user `Path` and `RETCOMM_TOOLCHAIN_DIR` before the test and
+    restore them after.
+  - A sandboxed `USERPROFILE` needs a `Desktop` folder, or the setup wizard's file dialog fails.
+  - Watch the pack's file count every 10 s while the setup rebuilds. Counts before and after can miss a wipe that
+    is copied back in between.
+  - After a test, check that the pack is complete (its compiler, CMake and Python run), not only that the folder
+    exists. On a framework without the fix, restore `latest` by copying a versioned copy of the pack into place, not
+    with a junction or link to that copy.
+  - Even with the fix, the setup host's `toolchain/.psxrecomp-bin` file names the versioned pack folder, so the
+    next Generate and rebuild registered that folder (not `latest`) in `RETCOMM_TOOLCHAIN_DIR` and added it to the
+    user `Path` once (two pack entries). Minor, but check the user environment after a test and restore it.
 
 ## Executable audit
 
@@ -102,6 +145,10 @@ merge commits the first-parent line holds only the merges, `--no-merges` drops t
 port's script still printed 0.1.0 after three `fix:` commits, which blocked a release until it was fixed. A
 version-pinning line in a merged release commit was skipped the same way. If a project carries its own copy, check it
 against a merge commit before the first release.
+
+To see which version a change will get without committing it, make a commit object that no branch points to and
+ask the script about it: `c=$(git commit-tree HEAD^{tree} -p HEAD -m "fix: ...")`, then `version.sh $c`. For a
+merge, give `git commit-tree` two `-p` parents. Nothing in the branch, index or working tree changes.
 
 ## Test builds
 
