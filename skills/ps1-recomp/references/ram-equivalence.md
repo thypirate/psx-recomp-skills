@@ -80,7 +80,11 @@ then `compare`. With the savestate library (playtest-loop.md) this covers every 
   stopped at frame 601 instead of 600. Record the frame each checkpoint really stopped at, and treat unequal frames as
   "re-run", not as a difference. Exact pausing (the runtime or a mod stopping the host at vblank N) removes it.
   For a one-off RAM identity check without the checkpoint script, pause both builds on the same exact vblank
-  before you dump, and dump a main-vs-main pair the same way: that pair's differences are the noise floor.
+  before you dump, and dump a main-vs-main pair the same way: that pair's differences are the noise floor. On one
+  framework version the pause and step commands needed `PSX_X_DEBUG_PAUSE=1`; then load the save, pause, step N
+  frames and dump RAM or take native screenshots, and both builds stop on the same frame. Build the base in the same
+  tree as the change: a base built in another tree, with no code change, differed in 17 bytes of the BIOS's
+  exception register save area (the interrupt landing points below).
 - **Timers.** Render work changes how long the GPU and DMA take, and a game can read that time through hardware
   timers. On one port a shipped-profile widescreen change differed from main only in render-side state (primitive
   pool, ordering tables, render counters) and a controller serial timer baseline; no serial timeout was taken and

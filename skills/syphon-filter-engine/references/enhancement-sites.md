@@ -99,8 +99,21 @@ the other frame, or an in-between that draws differently from the game frame.
   frame's scene list ([renderer.md](renderer.md#frame-structure)). Compared by list number, the anchor fell after the
   scene, and the MOSCOW car fire flashed over Lian and her platform through the wall that hides it (16 flashes in a
   short walk, 0 after). Check such a flash with effect sprites off in the in-betweens, then list the ending sprites
-  and their anchors. Other rules that pair the two frames' primitives by list (in SF2, the same-look and fade
-  pairing) may share the weakness; not tested yet.
+  and their anchors. The same-look and fade pairing had the same weakness (next bullet).
+- **Moscow snow and other untagged screen-space pieces** (SF2): the flakes, the HUD and other untagged pieces pair
+  with a same-looking piece of the older frame in the same list. MOSCOW sometimes sends an extra VRAM-copy-only list
+  ([renderer.md](renderer.md#frame-structure)), so compared by list number only about 20% of the flakes found a
+  partner (MOSCOW2 98%) and MOSCOW's snow fell at 20 Hz while MOSCOW2's fell smoothly. Fix: store each primitive's
+  list as an offset from its frame's scene list (set once the frame's scene list is known) and compare offsets in
+  the same-look, old-partner and fade pairing. MOSCOW untagged scene pieces paired 99.1% after, HUD 99.4%; game
+  frames at 20 fps, RAM and the savestate stamp stayed the same, and WRECK, DISCO and LABS1 in-betweens matched more
+  shadow and HUD pieces. A playtester found it, not the flicker sweep: it steps, it does not flash.
+- **Rain and tracers stay at 20 Hz in the in-betweens** (SF2, known limitation): rain drops and bullet tracers are
+  untagged screen-space Gouraud lines ([renderer.md](renderer.md#effects-and-2d)). Pairing them like other untagged
+  pieces (nearest same-looking line within 48 px) left 80-90% of SLUMS's drops unpaired, and some paired drops slid
+  to a neighbour's place. One approach: pair each new head with an old head about one trail vector back, since a
+  line's head-to-tail vector is its motion per game frame. A trial paired about 90% of the drops, and moved MOSCOW2's
+  tracers in the in-betweens too. It was not kept (the user's call): the rain stays as in the original, at 20 Hz.
 - **Subdivision corners near the camera** carry their own packet depth: the midpoint placement (PGXP section
   above) leaves a corner at the game's screen midpoint when the perspective point is more than about 8 pixels away
   (beside the camera, past the screen edge), and under PGXP's CPU mode that corner keeps the depth the game's
@@ -279,7 +292,8 @@ plus reading the code around it) and registered on its exact SF2 instruction wor
 - **60 fps in-betweens.** Same cadence and list roles as SF3 ([renderer.md](renderer.md#frame-structure)). Tags go into
   the 12-byte world records and the character renderers' 12- and 8-byte records. SF2 turns some linked quads into the
   triangle of their second half: one more hook re-binds that packet. Moscow snow carries no tag (drawn outside the
-  hooked renderers): it follows the scene's motion in between, and its own fall still steps at 20 Hz. SF2's
+  hooked renderers): it pairs as untagged screen-space pieces and falls smoothly once lists are counted from the
+  scene list ("Moscow snow" bullet in "60 fps in-between frames" above). SF2's
   frame-build vblank already takes 19-21 ms of host time, so in-betweens on the emulation thread slowed heavy levels
   to 44-58 vblanks a second; the render thread plus a governor timed on the two-second vblank rate fixed it
   (`ps1-recomp` `references/smooth-motion-60fps.md`). The port moved the framework pin to SF3's (on the fork thypirate/psxrecomp,
