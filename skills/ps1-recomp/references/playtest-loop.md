@@ -87,7 +87,10 @@ current:
 - Keep it separate from the player's own saves and never write the library in place; copy it into each task's
   build or scratch folder.
 - When a build changes the compatibility stamp, remake or restamp the library (and say which) before the next
-  test round, so no test is skipped because a save was refused. A framework pin move or a build flavour change
+  test round, so no test is skipped because a save was refused. Check before you remake: make one fresh save on the
+  new build and compare its header words with a library save ("Read the stamp from the header" above). All equal:
+  reuse the library as it is, verified on the new build (about a minute, against about 45 minutes for a remake on
+  one port). A framework pin move or a build flavour change
   (PGXP) can change it too: plan the library for it before the move (sibling-ports.md, "Framework pin and
   savestates").
 - Test savestate loads the way the player makes them (in-game menu or hotkey, several in a row), not only at boot:
@@ -98,7 +101,9 @@ current:
   what the change could touch (debug-command counters, the game's own words), not screenshot bytes: two runs of the
   same build rarely give byte-identical frames after a load.
 - Harness traps: the first launch of a fresh build copy compiles its BIOS module into `cache/` and can take over two
-  minutes, so give it a longer startup timeout or warm the cache first. A launch that times out leaves the game
+  minutes, so give it a longer startup timeout or warm the cache first. With an empty overlay cache, the first load
+  of a big level compiles its overlays and can block the debug server for more than 5 s: give verify runs a longer
+  per-frame timeout or one retry. A launch that times out leaves the game
   running and holding its debug port: kill the process you started on any startup failure. The runtime starts in
   the executable's folder, so pass the save folder (`--memcard-dir`), the input schedule (`PSX_INPUT_SCHEDULE`) and
   output paths as absolute paths; relative ones resolve against the build folder and fail.
@@ -119,6 +124,10 @@ launcher's saved option file before the run. In one framework version that was `
 executable: `[[feature]]` tables with `package_id`, `id` and `enabled`, values under `[feature.values]`. Restore it
 to its empty form (only `format_version = 2` there) before you hand the kit over, or the player starts with your
 test options.
+
+Before you hand a kit over, strip what a build folder collects while you test: the runtime's overlay capture file
+(`overlay_captures.json.d` in one version, which holds game code as base64) and the `cache/` folder. The player's
+first run rebuilds both.
 
 Kits, test folders and analysis worktrees pile up (several GB each). List them for the user now and then and delete
 only with their OK. Keep any folder a running agent still copies from (its build, layout or saves) until that agent
@@ -196,6 +205,31 @@ screenshots: both the port and the original change many pixels each frame. Compa
 The original's cause is often the PS1 itself: affine texturing and whole-pixel vertices make terrain triangles swim
 and pop as the camera moves.
 
+### A flicker sweep over every level
+
+To find flicker before players report it (walls, ceilings, ground, windows), sweep the whole game once. One port
+found three 60 fps-only bugs this way in 21 levels, each fixed by its own agent afterwards.
+
+1. **Views.** From each level save, a few static views (camera still, player idle). Run each on the port at 60 fps,
+   on the port with in-betweens off (20 fps on a 20 fps game), and on Beetle with the camera matched
+   (differential-testing.md, "Spot compares"; within 0.4 degrees there).
+2. **Metric.** Per pixel over a fixed window, count flips that return (A, B, A). Keep only pixels with 3 or more
+   flips, inside a 2x2 opening (drops single noisy pixels), and stop the window at a scene cut. Count on every
+   present, cropping a strip if full frames cost too much: sampling every third present hid flashes that only the
+   in-betweens had. Switch the in-between governor off and record each burst's vblank span (smooth-motion-60fps.md,
+   "Testing").
+3. **Classify.** Also on Beetle: original. Port at 60 fps only: an in-between bug. At 20 fps too: a port bug in the
+   game frames. A switch that turns in-betweens off in the same run separates the scene's own animation from
+   in-between dropouts.
+4. **Widescreen margins.** Beetle has no widescreen: check the margins against the port at the same width with
+   in-betweens off.
+5. **Exclude** views whose content changes on its own (alarm and disco lights, an opening camera slide, a level on
+   a moving vehicle, a view the game does not let stand idle) and list them as not measured.
+6. **Repeat.** Flip counts are noisy: one configuration gave 4,826 and 7,524 in two runs. Repeat every bisect step.
+
+Keep each finding's spot save and evidence images for the fix agent. The spot save may not show the sweep's view:
+re-read the camera heading after loading it and steer to the sweep's heading (differential-testing.md).
+
 ## Captures and detectors
 
 - Burst-capture presented frames from a savestate (`present_shot` with a burst length), at a fixed internal
@@ -219,7 +253,9 @@ and pop as the camera moves.
   there: interpolated from both frames on the normal path means motion, not error.
 - Render-path check: force the in-between's blend factor to 1 (a debug command) and compare it with the next game
   frame. Pixel-equal means both renderers draw the same (shading, depth, masks, post-processing); any difference
-  is a renderer mismatch to fix first.
+  is a renderer mismatch to fix first. Alpha 1 also tells a rule mismatch from motion: the two in-betweens and the
+  game frame after them then show the same moment, so a region that changes among those three presents has a
+  rendering-rule bug, not motion.
 - The car, room or sky may change brightness by itself (lights passing a moving vehicle). Measure the frames'
   mean brightness over time before blaming the port for "flicker" there, and test in the phase the player saw.
 - On Windows Git Bash, a POSIX path (`/c/...`) passed inside an environment variable or a debug-command argument is

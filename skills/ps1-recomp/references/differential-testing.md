@@ -71,7 +71,8 @@ earlier, all from the CD drive model). So:
 - **Frame-exact captures.** Keep one connection open and send each `ping` and `screenshot` as a pair in one write
   (one JSON line each), then read both replies. The `ping` reply stamps the screenshot with its frame. A new
   connection per command lets frames pass between the two. (The native runtime may take only one command per
-  connection; check your version.)
+  connection; check your version.) A side that cannot pause at a chosen frame (the Beetle build on one port):
+  capture every frame in real time with its frame number, and pair the two series by frame number afterwards.
 - **Inputs and writes.** The stock `psx-beetle` in the version used here drove pad 1 only and had no RAM write
   command, so a two-player route or a menu shortcut could not run on it. A scratch build that patched two of its
   sources (a pad-2 setter and a byte write) and relinked took about a minute. Keep such a build outside the
@@ -89,8 +90,10 @@ The port's savestates do not load in Beetle. To compare one spot (a missing poly
 Beetle there yourself:
 
 - Write the player's position into every copy the game keeps (the actor record and any follow or camera copies),
-  then steer by position feedback: read the position, press toward the target, repeat. Turn in place on both sides
-  with the same pad schedule to match headings.
+  then steer by position feedback: read the position, press toward the target, repeat. Match headings the same
+  way: read the heading back and turn until it is on target. The same turn presses did not give the same heading
+  from run to run, and one savestate settled a few degrees apart in two build folders (their overlay caches had
+  compiled at different times). Re-read the heading after every load.
 - Then match the **camera**, not only the player. Read the eye position and heading the renderer uses on both sides
   and steer until the eye is within a few units and the heading within a fraction of a degree. On one port the
   player stood within 7 units of the port's spot, and Beetle drew snow where the port had a hole. With the eye
@@ -109,7 +112,8 @@ Beetle there yourself:
 - It cannot play the native runtime's replay files. To compare a late scene, make a route from a memory-card save
   (copy the card to both sides) plus an input schedule, or compare against a real-hardware video.
 - Visual enhancement bugs (PGXP, widescreen, 60 fps) have no Beetle counterpart; compare against the native
-  build's own Classic mode instead, then Beetle for the base behaviour.
+  build's own Classic mode instead, then Beetle for the base behaviour. Beetle has no widescreen: judge the wide
+  margins at 60 fps against the port at the same width with in-betweens off.
 
 ## Same game, two builds: determinism and the equivalence gate
 
