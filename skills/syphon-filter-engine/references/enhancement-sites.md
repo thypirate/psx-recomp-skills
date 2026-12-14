@@ -125,6 +125,16 @@ the other frame, or an in-between that draws differently from the game frame.
 - **Fades**: the full-screen flat semi-transparent overlay gets a colour blended between the older and newer game
   frame at the in-between position (1/3, 2/3); pair overlays by order so night vision's additive green is not
   blended from the wrong one. Make it an option (Auto: smooth, original steps in Classic).
+- **HUD lines** (SF3): the radar pointer and the hint leader lines (a "JUMP" hint) are plain GP0 line packets, so
+  any change to how the in-betweens draw lines shows there first. The in-between drew them as an integer quad with
+  another slope than the renderer's line, and the diagonals shimmered at 20 Hz at 60 fps (33 and 63 pixels on each
+  in-between, 0 between game frames). Drawing them with the renderer's own line shape (`ps1-recomp`
+  `references/smooth-motion-60fps.md`, "Draw lines as the renderer draws them") took both to 0; the turning radar
+  pointer moves smoothly. Quick test spots: the first level's radar with the player still, then turning, and the
+  first South Africa mission's jump hint, from the all-levels save library.
+- **Flash colour blending** (SF3): in-between colours blend between game frames, which also stops the subway walls
+  flickering. A one-game-frame flash becomes a ramp over the in-betweens with the same total light; a debug switch
+  gives the hard step. Kept as is.
 - **HUD glyphs**: a glyph drawn exactly where the older frame drew a different glyph of the same font is a change,
   not a move. Otherwise a changed countdown digit slides in from the same digit two slots away.
 - **Colour**: round in-between colours to 5 bits per channel like the PS1 (faint glare 7/255 must add nothing).

@@ -25,6 +25,11 @@ already saved settings.
 - At high internal resolution, use scaled (fine) dithering; native-scale dithering becomes a checkerboard.
 - The GPU dithers texture-modulated polygons but not rectangle primitives; renderer shortcuts that draw quads as
   rectangles change dithering and can cause shimmer when another path draws the same thing as polygons.
+- "Dithering off" is not "no rounding". The console rounds every shaded colour down to 5 bits per channel; dithered
+  paths do that as part of the dither. One port's "Off (true colour)" mode returned the full-precision colour with no
+  floor: about 4/255 brighter on average, dark areas 20-35% brighter than the console. Compare each dithering mode's
+  brightness against the reference, not only its pattern. A semi-transparency blend built on a different colour
+  basis (k/31 instead of k*8/255) also read about 2% brighter with the accurate-blending option off.
 - Post shaders (sharpen, clarity, saturation): mask them to 3D so HUD and text stay untouched; keep sharpening light
   (strong sharpening made small faces and far textures sparkle on one port); make sure "0" really means off.
 - Anti-aliasing and supersampling are player choices; measure cost.
@@ -38,6 +43,10 @@ picture at native resolution as the original reference. If the artifact survives
 original; record it (playtest-loop.md, fix log) and leave it unless the user wants an enhancement. Example: a sky
 mesh whose quads map their texture at very different texel densities showed as a patchwork of squares at high
 resolution, and just as clearly in native Classic; it was left as is.
+
+A brightness difference is not always lighting. A large floor polygon near the camera read about 10% darker than the
+reference; only perspective-correct texturing off restored it. The corrected texture coordinates showed another part
+of a stained texture. Bisect the options before you call a region "darker lighting".
 
 ## Movies (MDEC)
 

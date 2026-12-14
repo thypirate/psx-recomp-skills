@@ -33,6 +33,15 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
   primitives are filtered. If the game frame and the in-between differ in any rule, the screen alternates at the game
   rate. Read these settings from the renderer, not from an environment variable a player never sets (and make test
   tools run with the player's settings, or they will hide exactly this).
+- **Draw lines as the renderer draws them, not by the PS1 rule.** The game frames come from the framework's
+  hardware renderer, and that renderer may not rasterise like the console: one GL backend drew a GPU line above 1x
+  as a float quad through the two end pixels' centres, half a pixel longer at each end and half a pixel to each
+  side, and at 1x with GL_LINES and a per-scale sample shift. The in-between drew each line as an integer quad from
+  the first end to one past the last. On a diagonal that quad has another slope, so thin HUD lines (a radar pointer,
+  a hint's leader line) landed on other pixels in every in-between and shimmered at 20 Hz; axis-aligned lines
+  matched, which hid it. Read the backend's line code and copy its shape. Keep the integer corners for pairing and
+  identity, and carry separate float corners for drawing, so the matching logic does not change while the pixels
+  do. Paired lines then move between the two frames' exact shapes. The 1x path (GL_LINES) is not covered by a quad.
 - **Colour depth.** PS1 colours are 5 bits per channel: a full-screen additive glow of 7/255 rounds to 0 and adds
   nothing on hardware. Round in-between colours to 5 bits.
 - **No partner.** Geometry entering view has no old position; geometry leaving view exists only in the old frame.
@@ -209,6 +218,17 @@ Keep a safety net for slow PCs: skip in-betweens while the game cannot keep its 
 - **Does an animation step back?** Crop the animated region on every present, label each crop by the first
   animation frame it matches, and count presents whose label is older than the previous present's. To prove which
   VRAM snapshot an in-between samples, force its blend factor to 1 and compare the region's mean per present.
+- **A constant count on every in-between is a shape mismatch.** If a region differs by 0 pixels between game
+  frames and by the same count on in-between 1 and in-between 2 (33 and 33, 63 and 63), the in-betweens draw that
+  primitive with another shape, not at another position. Look at how they rasterise it, not at interpolation.
+- **Interpolated flicker escapes a flip counter.** Colour blending in the in-betweens turns an on/off flash into a
+  ramp (a one-game-frame flash became 21, 28, 35, 41, 35, 28, 21: the same total light, full brightness for one
+  vblank instead of three). A "returning flip" metric under-counts such a ramp at 60 fps. Measure game frames only,
+  or by frame kind, before you conclude that 60 fps hides or softens a flicker. The ramp itself may be a deliberate
+  trade (one port kept it because it stopped walls flickering); name the switch that gives the hard step.
+- **Real-time 60 fps timing on a loaded host.** The late-present rule can hold back nearly every in-between on a
+  busy machine (47-58 vblanks a second), even with no capture running. Run timing and flash measurements with it off
+  (`PSX_LATE_PRESENT=0` on the fork) and check the cadence trace shows no held presents.
 - **What is the game's own.** Render the same frames with the original look (vertex correction off, nearest
   filtering, no post shader, 60 fps off). A wedge or notch that is there too belongs to the game; leave it.
 

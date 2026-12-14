@@ -228,6 +228,15 @@ found three 60 fps-only bugs this way in 21 levels, each fixed by its own agent 
    a moving vehicle, a view the game does not let stand idle) and list them as not measured.
 6. **Repeat.** Flip counts are noisy: one configuration gave 4,826 and 7,524 in two runs. Repeat every bisect step.
 
+7. **Beyond flicker.** The same matched views answer more questions in one pass: lighting and brightness, shadows,
+   fog, particle speed (rain, snow) and water animation (differential-testing.md, "Beetle as an image oracle"). Run
+   lighting as its own agent on its own ports: it needs option toggles on every level. Level starts often have no
+   weather or water at all; scan for mid-level spots and make spot saves there.
+
+A later sweep of another port found its one port bug, thin diagonal HUD lines shimmering at 60 fps, by comparing
+in-between frames against game frames on a still scene (smooth-motion-60fps.md, "Draw lines as the renderer draws
+them"). Every other difference came from player options or was the original's.
+
 Keep each finding's spot save and evidence images for the fix agent. The spot save may not show the sweep's view:
 re-read the camera heading after loading it and steer to the sweep's heading (differential-testing.md).
 
@@ -270,7 +279,9 @@ re-read the camera heading after loading it and steer to the sweep's heading (di
   SDL_DIRECTINPUT_ENABLED=0 SDL_JOYSTICK_DIRECTINPUT=0 SDL_JOYSTICK_GAMEINPUT=0`). Runs made while a pad was in use may
   be contaminated; re-run them.
 - Before trusting a run, check that the debug port you talk to belongs to the process you started (a stale headless
-  run on the same port answers with a huge frame count or unknown commands).
+  run on the same port answers with a huge frame count or unknown commands). A run whose runtime was slow to start
+  can leave a process bound to its port after the script gives up: give parallel runs distinct ports and look for
+  leftovers after any failed run.
 - Host hotkeys (a performance display, a menu key) can be tested in a window that has no focus: on Windows, post a
   `WM_KEYDOWN` / `WM_KEYUP` pair with the key's scan code in `lParam` to the game window; SDL3 handled them as key
   presses on one port. `present_shot` captures include the host's on-screen display, `screenshot` (VRAM) does not.
