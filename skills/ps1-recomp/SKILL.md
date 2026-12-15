@@ -175,6 +175,7 @@ Run each with `--help` first. All take paths and addresses as parameters; none c
 | `scripts/flash_detect.py` | Find one-frame flashes in a folder of consecutive frames (burst captures or frames pulled from a video). |
 | `scripts/version.sh` | SemVer of a commit from `feat:` / `fix:` / `chore:` subjects since the newest `vX.Y.Z` tag. |
 | `scripts/audit_release.py` | Refuse a release zip or folder that holds disc images, BIOS files, saves, cards or generated code. |
+| `scripts/make_icon.py` | App icon (`.ico`/`.png`/`.svg`) from one glyph of the official logo, keyed by alpha and colour, on a dark rounded square with glow and rim; writes a preview of every size. See packaging-release.md, "README art and the app icon". |
 
 ## What this skill does not cover yet
 

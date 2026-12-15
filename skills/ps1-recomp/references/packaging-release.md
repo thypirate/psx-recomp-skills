@@ -255,3 +255,30 @@ bundles, scratch notes. `scripts/audit_release.py` does this with an allowlist.
   release job failed (`unzip: command not found`, exit 127) on a script that passed locally, where Git Bash had it.
   Before relying on a tool in a release job, check the runner image has it.
 - High-DPI: windows sized in physical pixels look small at 150-200% scaling; decide with the user whether it matters.
+
+## README art and the app icon
+
+Ship as little publisher artwork as works. The pattern three sibling ports settled on:
+
+- **Launcher**: no box art. Pass no `LAUNCHER_BOXART` in the game's CMake; the launcher draws its placeholder.
+  Players can drop their own image in `<build dir>/artwork/<SERIAL>/`; a file with `front` in its name is shown
+  first. Say so in the README and in `assets/ICON_SOURCE.md`.
+- **README**: while the port does not run yet, show the cover: the square key art from the official store page of
+  the game's re-release, scaled to 512 px (`width="512"`), with a copyright caption and nothing else changed. Once
+  the port plays, replace it with a screenshot of the port itself (default look, composed window output, a
+  recognisable level) and drop the cover file.
+- **App icon** (`APP_ICON` in the CMake game macro; also the window and AppImage icon): one glyph cut from the
+  official logo, a numeral for a sequel, else the first letter of the wordmark, on a dark rounded square with a
+  glow and a thin rim that are your own. No cover art in it. `scripts/make_icon.py` keys the glyph and writes the
+  `.ico`/`.png`/`.svg`; commit its outputs, not the logo.
+- **Finding the source images**: the store's concept page embeds its media list as JSON. Fetch the page and list
+  `"role":"…","type":"IMAGE","url":"…"` entries: `LOGO` is a transparent wordmark PNG, `MASTER` the square cover
+  (served as JPEG despite a `.png` name). Pick the concept for the same game, not a later entry in the series.
+- **Record the source** in `assets/ICON_SOURCE.md`: image URLs and the page they came from, the crop box, band and
+  span, what was added, sizes, a copyright and takedown line, and the commands that rebuild the files.
+- Keying pitfalls seen: a logo's glow can be opaque around the letters, so alpha alone does not separate them; pale
+  tinted glow pixels pass a plain low-saturation test and leave specks along the outline (demand near-white for
+  bright pixels); an element that crosses the glyph (a syringe, a bullet trail) runs off the crop edge unless kept
+  only inside the glyph's width. Check the preview of every size on a dark and a light strip, zoomed in.
+- A small source glyph (about 100-150 px tall) upscales soft at 512 px; say so in the notes rather than sharpening
+  or redrawing it (no generated art).
