@@ -51,7 +51,11 @@ wrong conclusion on a real port before it was found. Framework docs: `docs/HOST_
   Opt the process out from the harness (`SetProcessInformation` with `ProcessPowerThrottling`, execution-speed
   throttling off).
 - Freeze reports and single long hitches seen only while several game instances run at once are host contention,
-  not bugs: rerun the run alone before you log one.
+  not bugs: rerun the run alone before you log one. To test under contention on purpose without disturbing other
+  sessions, run two busy loops and pin them and the game to the same two CPUs (an affinity mask).
+- Headless modes are not real-time measurements: one version's `--headless` used the software rasterizer at about
+  a third of real time (pipeline.md, "4. Boot smoke test"); do not read its rate as a slowdown. Measure pacing in a
+  visible or hidden window (`--hidden-window`), not headless.
 - **A removed startup hold moves "frame after N seconds".** A build that drops a few seconds of startup work
   reaches more frames in the same wall time (170-210 more in 10 s on one port). Never compare the frame reached
   after a fixed time across such builds; anchor to guest frames.

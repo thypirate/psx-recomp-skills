@@ -111,10 +111,13 @@ world models (overlays not checked).
   In both twins. A widescreen site.
 - **Shared face texture slot**: before drawing a character the game copies its face texture into one VRAM slot
   (SF3 x 896, y 0). Anything that draws later from VRAM (60 fps in-betweens) must use its own copy per face.
-- **Near fade and hide** (observed in SF2; the same code is in SF3, inferred): the character draw loop compares
-  three quarters of the model origin's depth with two small constants. Below the larger one the character is drawn
-  see-through (Lian's fade when the camera is close), below the smaller one not at all. A camera mod that moves the
-  eye in must respect it ([enhancement-sites.md](enhancement-sites.md#camera-collision)).
+- **Near fade and hide** (observed in SF2; in SF3 the see-through line is observed, the hide line inferred): the
+  character draw loop compares three quarters of the model origin's depth with two small constants. Below the
+  larger one the character is drawn see-through (Lian's fade when the camera is close), below the smaller one not at
+  all. The draw loop keeps that near value for the character, and the renderer sets the semi-transparency bit on its
+  packets while the value lies between the two constants. A camera mod that moves the eye in must respect both
+  lines: in origin depth (SZ) each line sits at four thirds of its constant, plus a couple of units for rounding
+  ([enhancement-sites.md](enhancement-sites.md#camera-collision)).
 - Far characters swap to a simpler model by depth (type record: full model at +0x20, simple at +0x24); the swap
   is off while aiming. See [enhancement-sites.md](enhancement-sites.md#draw-distance-fog-and-level-of-detail).
 

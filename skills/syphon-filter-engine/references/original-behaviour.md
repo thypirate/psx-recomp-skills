@@ -47,9 +47,15 @@ matched; method in ps1-recomp `references/playtest-loop.md`, "A flicker sweep ov
   WRECK. Original, not bugs: dark frames at the AIRBASE cell door (Beetle too); flash-detector hits from camera
   shake, gunfire and rotors (animation, no A-B-A); back-steps in CHINBOSS and GULAG2 (cutscene camera sweeps).
   Port bugs it found: the two-player wedge and Lian hidden by camera collision (both fixed, enhancement-sites.md).
-- **WRECK's parachute opening cannot be compared**: on the port it starts about 7 game frames earlier and lands
-  about 100 units off, the same on every run on both sides; shifting the vblank counter does not change it (COLO
-  matches). Cause unknown (maybe a CD or XA timing gate). Use a later WRECK save for diff tests.
+- **WRECK's parachute opening** (a port difference, fixed) started about 7 game frames early on the port. Cause:
+  the opening voice line (XA) gates the intro, and the framework's drive model gave seeks no travel time, so the
+  line started about 0.5 s early.
+  A framework fix that models the seek time brought the line within a vblank of Beetle and the landing spot is now
+  the same everywhere. The first movement still reads about 4 level frames later by the counter: the level-start
+  frames take 2 vblanks on the port and 3 on Beetle, so the port counts more level frames before the line ends
+  (engine-map.md, "XA voice lines"; enhancement-sites.md, "Frame pacing").
+  Compare such openings where the player lands, not at a fixed level frame, and use cold boots: a savestate load
+  hides drive timing.
 
 ## SF3 sweeps after v1.0: what the original does
 

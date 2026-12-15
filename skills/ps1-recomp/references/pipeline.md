@@ -145,7 +145,9 @@ the authority for commands; `docs/config_schema.md` for `game.toml`; `docs/BUILD
   without the cache.
 - Generate output should be reproducible across hosts; when it is not byte-identical, find out which files differ
   and why (on one port only the overlay shards that record the compiler path differed).
-- A fresh build may compile the BIOS backend on its first start. Warm it up once before timing a smoke test.
+- A fresh build may compile the BIOS backend on its first start (the retail BIOS module took about 30 s on one
+  port), and the debug server stays silent meanwhile, so a boot smoke test on a fresh build fails. Start it once
+  first, or give the first start a longer timeout.
 
 ## 4. Boot smoke test
 
@@ -163,7 +165,9 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
   movie, so the pass checked the main word and the title word at the end (`--expect-final main=4
   --expect-final title=0`, names your own).
 - Headless runs are not paced to real time (one build ran 60-100 game frames per wall second), so schedule by
-  frame, not seconds. Long intro movies (several minutes on some games) need a press or a long run.
+  frame, not seconds. In a later framework version `--headless-opengl` ran unpaced (vblanks per second there is
+  throughput), while `--headless` used the software rasterizer at about a third of real time; neither rate is a
+  slowdown. Long intro movies (several minutes on some games) need a press or a long run.
 - **Find the button that skips the movie, and check it worked.** Games differ: on one port a 12-frame Start press
   was accepted over TCP but did nothing, while Cross held for 30 frames ended the movie at once
   (`--press FRAME:0xBFFF:30`; masks are the PS1 pad's, active low). A press the debug server accepted is not a press
@@ -184,7 +188,8 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
     launch the game.
   - `ping` may be answered by an I/O thread without a frame number; use `frame`. `quit` may reply "emu busy or
     frozen" and still exit cleanly: the run report's `exit_origin` decides. Wait for the exit before killing, and
-    kill only PIDs you started.
+    kill only PIDs you started. Other commands can get the same `{"ok":false,"err":"emu busy or frozen"}` reply on a
+    loaded host: retry, and treat a missing key in a wait loop as transient, not as a failure.
   - `psx_freeze_dump_*.json` pairs (slow frames + hard freeze, one frame, a PC in the BIOS) written at shutdown,
     even on clean exits, came from the watchdog at process exit on one framework version: not a game freeze.
     A pair written at frame 1 of every launch, PC in the BIOS, means host work in the first vblank: on one version
@@ -192,6 +197,10 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
     work from the dump's main-thread stack (`llvm-symbolizer --obj=<exe>` with the image base plus each offset), and
     time the stall by polling the runtime's heartbeat file (written by its own thread; the debug server is silent
     meanwhile). Framework fix and design rules: investigation.md, "Framework fixes".
+    Time every dump against the savestate loads and the quit before blaming gameplay. Right after a load, read the
+    load's frontend time (`frontend=` in milliseconds on the log's `LOADED` line in one version) first: the first
+    load can wait for host work such as the replay's disc digest. Waits at quit (background compilation shutting
+    down) wrote dumps too.
   - Menu screenshots (the runtime menu's capture key) failed in headless runs; test menu behaviour through debug
     commands instead. On Windows an open handle on the compile cache can block the next launch's setup: retry.
   - The executable is named after the window title (underscores for spaces), not `psx-runtime`. It writes
