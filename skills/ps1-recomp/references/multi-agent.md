@@ -89,6 +89,11 @@ statement that all have exited; open questions at the end; a short separate summ
   had pushed that release commit minutes earlier, and `git status` then showed main "ahead 2, behind 1". Never
   force-push to fix that: reset local main to `origin/main` and put your commits on top; the tested build stands
   only if the source it used is unchanged (see the pull-request check above).
+- **`gh pr merge` answers "already merged"** when the user or another session merged it first (it happened to two
+  pull requests in a row on one project). Not an error: check the merged flag and that your tip is in
+  `origin/main`, then clean up. Main can also change under a series of small pull requests (another session
+  replaced the README's picture between two of them): start each new branch from a fresh `origin/main` and read
+  the file there before you edit it, not your memory of it.
 - **`git cherry` marks a commit picked with a conflict as not merged** (`+`): the patch changed while the conflict
   was resolved. Before deleting such a branch, find the commit on main that carries it (same subject) and check
   its diff holds the branch's change.

@@ -116,7 +116,12 @@ current:
   output paths as absolute paths; relative ones resolve against the build folder and fail. A relative `present_shot`
   file path failed silently that way: no error, no file.
   Wall-clock timeouts in a capture script fail now and then under load (3 of 21 waits for a disc prompt in one
-  remake): re-run the failed save before you suspect the build.
+  remake): re-run the failed save before you suspect the build. Do not start another game run on the machine while
+  a save script runs: one windowed capture for another project made 3 of 7 title-menu waits time out.
+- Watch a run through the debug server, not its log: the runtime's redirected stdout is buffered, so a line such as
+  the savestate's `LOADED` reaches the log file only at exit. Read the frame counter with the `frame` command; in one
+  runtime version `ping` carried no frame field. A `PSX_LOAD_SLOT` load happens at boot, so that counter counts
+  from boot and "600 frames after the load" is frame 600.
 - Replays: native replay files may desync on a build whose code changed. Block connected pads when playing them
   (a pad press can stop playback).
 
@@ -132,6 +137,21 @@ launcher's saved option file before the run. In one framework version that was `
 executable: `[[feature]]` tables with `package_id`, `id` and `enabled`, values under `[feature.values]`. Restore it
 to its empty form (only `format_version = 2` there) before you hand the kit over, or the player starts with your
 test options.
+
+**A kit to finish the game from a later level** (the player has played the first part and wants the rest):
+
+- Start from the build players run (the release executable), not a dev build, so the test covers what ships.
+- Its `game.toml` disc roster holds absolute paths from the machine and folder it was built in, which may be gone
+  (a deleted release worktree): point them at the disc copies that exist.
+- Make saves on that executable for the remaining levels only, with the open BIOS it ships if it has no retail
+  BIOS backend (the saves land in the open-BIOS save folder), and verify each in a fresh process.
+- One launcher starts straight in the first level: `PSX_LOAD_SLOT=<file slot>` (0-based) with `--no-launcher`, the
+  disc that level needs and `--memcard-dir` set to the kit's play folder. Add a launcher that boots the same disc
+  for loading any later slot from the menu (after a crash), and one per overflow save folder.
+- Ship two copies of the saves: a play folder the launchers use (it also takes the player's memory card and own
+  savestates) and a clean `library/` to copy back from.
+- Before handing it over, run the main launcher's command line (hidden window, muted, debug port) on a copy of the
+  play folder and read the game's level, state and disc words.
 
 Before you hand a kit over, strip what a build folder collects while you test: the runtime's overlay capture file
 (`overlay_captures.json.d` in one version, which holds game code as base64) and the `cache/` folder. The player's
