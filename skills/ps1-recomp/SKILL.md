@@ -4,7 +4,7 @@ description: Recompile a PlayStation 1 (PS1/PSX) game into a native PC port with
 license: MIT
 compatibility: Needs a PSXRecomp checkout (https://github.com/mstan/psxrecomp), git, Python 3, a C/C++ toolchain, and the user's own disc dump and BIOS. Bundled scripts are Python 3 (some need numpy and Pillow) and bash. Optionally a MIPS-capable decompiler such as Ghidra, directly or through the REA MCP server.
 metadata:
-  version: "0.23.0"
+  version: "0.24.0"
   status: draft
 ---
 
@@ -175,7 +175,7 @@ Run each with `--help` first. All take paths and addresses as parameters; none c
 | `scripts/flash_detect.py` | Find one-frame flashes in a folder of consecutive frames (burst captures or frames pulled from a video). |
 | `scripts/version.sh` | SemVer of a commit from `feat:` / `fix:` / `chore:` subjects since the newest `vX.Y.Z` tag. |
 | `scripts/audit_release.py` | Refuse a release zip or folder that holds disc images, BIOS files, saves, cards or generated code. |
-| `scripts/make_icon.py` | App icon (`.ico`/`.png`/`.svg`) from one glyph of the official logo, keyed by alpha and colour, on a dark rounded square with glow and rim; writes a preview of every size. See packaging-release.md, "README art and the app icon". |
+| `scripts/make_icon.py` | App icon (`.ico`/`.png`/`.svg`) drawn from plain shapes (no logo or cover art goes in): a seven-segment glyph in a reticle on a dark rounded square with glow and rim; writes a preview of every size. See packaging-release.md, "README art and the app icon". |
 
 ## What this skill does not cover yet
 

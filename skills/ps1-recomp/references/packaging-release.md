@@ -258,27 +258,24 @@ bundles, scratch notes. `scripts/audit_release.py` does this with an allowlist.
 
 ## README art and the app icon
 
-Ship as little publisher artwork as works. The pattern three sibling ports settled on:
+Ship no publisher artwork at all: no official logo, no cover or box art, not even a piece cut from them, in the
+repository (README images included) or in any release. Recomp catalog sites refuse to list a project that ships
+them; one port was refused because its app icon was one numeral keyed out of the official logo (its icon script and
+`ICON_SOURCE.md` said so). Three sibling ports had followed this file's earlier advice (logo glyph icon, store cover
+in the README) and all three had to replace their art and release again.
 
-- **Launcher**: no box art. Pass no `LAUNCHER_BOXART` in the game's CMake; the launcher draws its placeholder.
-  Players can drop their own image in `<build dir>/artwork/<SERIAL>/`; a file with `front` in its name is shown
-  first. Say so in the README and in `assets/ICON_SOURCE.md`.
-- **README**: while the port does not run yet, show the cover: the square key art from the official store page of
-  the game's re-release, scaled to 512 px (`width="512"`), with a copyright caption and nothing else changed. Once
-  the port plays, replace it with a screenshot of the port itself (default look, composed window output, a
-  recognisable level) and drop the cover file.
-- **App icon** (`APP_ICON` in the CMake game macro; also the window and AppImage icon): one glyph cut from the
-  official logo, a numeral for a sequel, else the first letter of the wordmark, on a dark rounded square with a
-  glow and a thin rim that are your own. No cover art in it. `scripts/make_icon.py` keys the glyph and writes the
-  `.ico`/`.png`/`.svg`; commit its outputs, not the logo.
-- **Finding the source images**: the store's concept page embeds its media list as JSON. Fetch the page and list
-  `"role":"…","type":"IMAGE","url":"…"` entries: `LOGO` is a transparent wordmark PNG, `MASTER` the square cover
-  (served as JPEG despite a `.png` name). Pick the concept for the same game, not a later entry in the series.
-- **Record the source** in `assets/ICON_SOURCE.md`: image URLs and the page they came from, the crop box, band and
-  span, what was added, sizes, a copyright and takedown line, and the commands that rebuild the files.
-- Keying pitfalls seen: a logo's glow can be opaque around the letters, so alpha alone does not separate them; pale
-  tinted glow pixels pass a plain low-saturation test and leave specks along the outline (demand near-white for
-  bright pixels); an element that crosses the glyph (a syringe, a bullet trail) runs off the crop edge unless kept
-  only inside the glyph's width. Check the preview of every size on a dark and a light strip, zoomed in.
-- A small source glyph (about 100-150 px tall) upscales soft at 512 px; say so in the notes rather than sharpening
-  or redrawing it (no generated art).
+- **Launcher**: no box art. Pass no `LAUNCHER_BOXART` in the game's CMake, and `--no-fetch-boxart` to the scaffold;
+  the launcher draws its placeholder. Players can drop their own image in `<build dir>/artwork/<SERIAL>/`; a file
+  with `front` in its name is shown first. Say so in the README and in `assets/ICON_SOURCE.md`.
+- **README**: a screenshot of the port itself once it runs (default look, composed window output, a recognisable
+  level); a screenshot of the running port was not flagged by the same review. Before that, show the app icon or
+  nothing.
+- **App icon** (`APP_ICON` in the CMake game macro; also the window and AppImage icon): your own drawing.
+  `scripts/make_icon.py` draws one from plain shapes and reads no image: a seven-segment glyph (the port's numeral)
+  in a targeting reticle on a dark rounded square with a glow and a thin rim. Commit its outputs and record the
+  command line in `assets/ICON_SOURCE.md`. If a port has a bespoke icon script, check that it reads no image.
+- Check the preview of every size on a dark and a light strip: at 16-24 px the script drops the reticle and draws a
+  bigger, bolder glyph.
+- **Replacing old art**: change the files, say why in `ICON_SOURCE.md` and the changelog, release again, and remove
+  the old kits from earlier releases (they still ship the old art). Old files stay in git history; rewriting it is
+  the user's call.

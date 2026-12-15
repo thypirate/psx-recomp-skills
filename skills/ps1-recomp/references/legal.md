@@ -12,6 +12,9 @@ This is practical guidance, not legal advice. When in doubt, ask the user and le
   analysis tools and long listings pasted into docs or issues.
 - Runtime dumps (RAM, VRAM, traces), savestates, memory cards and replays: they contain game data.
 - Local notes that quote any of the above.
+- Publisher artwork: official logos, cover or box art, or a piece cut from them (an app icon keyed out of the
+  logo counts), in the README too. Recomp catalog sites refuse projects that ship it. Draw your own icon
+  (packaging-release.md, "README art and the app icon").
 
 The framework's own project scaffold commits `generated/` (its bundled-release model, so CI can build without the
 disc). That is a choice for the user to make knowingly, not a default to inherit: ask, and if they keep generated
