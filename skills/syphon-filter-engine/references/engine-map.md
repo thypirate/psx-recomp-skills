@@ -31,7 +31,8 @@ RAM read); "inferred" means read from code only.
 - **Frame counters** (SF2, observed): besides a vblank counter, a level-frame counter steps once per game frame
   (every 3 vblanks). Key scripted presses to it on the port and on Beetle for frame-exact comparisons
   (`ps1-recomp` `references/differential-testing.md`). Up skips the opening scenes of some SF2 levels (HWAY,
-  CHINBOSS, GULAG, LABS2).
+  CHINBOSS, GULAG, LABS2). The level-frame counter can start again mid-route: on the SF2 AIRBASE route it restarted
+  after a detection fail. Key captures on such routes to the count of recorded samples, not to the counter.
 - `$gp` differs between SF2 and SF3, but the fog, far-limit and pacing globals sit at the same `gp` offsets.
 - **Level index**: the level loader indexes a level table (wraps past 0x26 to 0; SF2 bound
   0x2B, 43 levels), picks a
@@ -134,6 +135,9 @@ Each level's `DLF.RFF` carries the object handler code (`OBJ_*.BNR` members) plu
 - Cost: in the first level one weather handler alone was about 60% of all interpreted instructions. A runtime cache
   unit built from an execution capture took it out of the interpreter (candidate checksum matched live bytes).
   Use the runtime cache for this code; the framework's AOT relocation methods need fix-up streams DLF does not have.
+- First visits: SF2's handler code runs interpreted on a level's first visit until background compilation lands
+  (about 25-55 s in the levels measured, about 0.4 ms of CPU per vblank in one), and near-native from the second
+  visit on. A run report from a first visit overstates the interpreted share; rerun warm.
 
 ## Self-modifying code
 
@@ -230,3 +234,10 @@ Observed on the port with scripted routes (find the words in your own build; no 
   ([enhancement-sites.md](enhancement-sites.md#fast-loading)).
 - After a seek the drive must report standing by, not reading: SF3's intro movie and title menu broke when the
   drive model said "reading" right after a seek (a framework fix, but this engine exposes it).
+- **XA voice lines** (SF2, observed): the end of a line is counted, not timed. The game's CD ready callback steps a
+  `$gp`-relative counter once per data or null sector and sends `Pause` once the count passes an end value kept in
+  another global. Find it from the `Pause` at a line's end in the CD command log: the PC that sends it is in the
+  callback, and a write trace on the counter it compares confirms it. Some level openings (WRECK, COLO) start with
+  a voice line that gates the scripted intro, so the drive's seek time moves the whole opening: a drive model with
+  no seek travel time started WRECK's line about 0.5 s early (`ps1-recomp` `references/differential-testing.md`,
+  "Seek time"). Compare the counter per vblank against Beetle.

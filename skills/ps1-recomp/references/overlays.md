@@ -125,6 +125,12 @@ Overlay code counted as place "text" means the floor is wrong (section above).
   Read `overlay_loader_status` at two moments inside verified gameplay and report the difference (native and
   interpreted dispatches over that frame interval) next to the totals, with the frame range and whether the
   runtime compile cache was warm.
+- **Run it warm before calling code "never compiled".** The run report counts interpreted code from game entry,
+  including a level's first visit before background compilation lands. On one port heap handler code ran
+  interpreted for about 25-55 s on each level's first visit and near-native on the next. Rerun with the cache warm.
+- Lines such as "excluded: OBSERVED_PC_ONLY" or "BRANCH_TARGET_ONLY" in one framework version were the
+  classifier's listing of executed PCs, not failures. `unit_valid 0` next to a hot PC meant no usable cache unit
+  at its last interpreted hit.
 
 Typical causes of interpreted code, and fixes:
 
@@ -161,7 +167,14 @@ bytes at that PC, or it falls back to the interpreter. To prove one:
 
 Measure interpreted instruction counts per session before and after; a port went from about 29,000 interpreted
 dispatches in one level to about a hundred by declaring its level code. Whether the interpreter costs frame rate is a
-separate measurement: compare at equal settings.
+separate measurement: compare at equal settings. With the cache warm and an idle pad, compare process CPU time per
+vblank between the default run and one with native overlay code and automatic compilation off
+(`PSX_OVERLAY_NATIVE_OFF=1 PSX_OVERLAY_AUTOCOMPILE_OFF=1` in one framework version). On one port first-visit
+interpretation cost about 0.4 ms of CPU per vblank.
+
+Whether compiled and interpreted code leave the same RAM is a third question: run the same save both ways and
+compare, with at least three runs of each (ram-equivalence.md, "Frame offset"). A gap found by a shadow or verify
+harness may come from the harness itself (investigation.md, "Framework fixes").
 
 ### Every level, automated
 

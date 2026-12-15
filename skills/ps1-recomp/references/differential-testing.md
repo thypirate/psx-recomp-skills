@@ -65,6 +65,17 @@ earlier, all from the CD drive model). So:
   frames, and gave up in a broken state. The differential CD command log (same commands, same parameters, different
   status) found it; the fix was the faithful standby status in the framework.
 - Log the CD command sequence on both sides and diff it before blaming the game code.
+- **Seek time.** A drive model whose seeks take no travel time makes data read from far away arrive early. On one
+  port a level's opening voice line (XA) started about 0.5 s early and the scripted intro ran ahead with it; Beetle
+  delivered the line's first data sector 30 vblanks later. The framework fix models Beetle's `CalcSeekTime`
+  distance terms on reads after a `Setloc` (`ReadN`/`ReadS`) and on `SeekL`/`SeekP`. It changes long-seek timing in
+  every game on that framework, so run each sibling's equivalence gate at the next pin move.
+- **How the game times a stream.** A game may end an XA line by counting the data and null-sector INT1s in its CD
+  ready callback and sending `Pause` past an end count, not by an end-of-file flag or a timer. Compare that counter
+  per vblank against Beetle, not per game frame: a game frame can take a different number of vblanks on each side.
+- **Savestate loads hide drive timing.** A framework's load boost capped CD read delays for 180 vblanks after a
+  savestate load on one version, so comparisons from level saves could not show the seek bug. Test drive timing from
+  a cold boot.
 
 ## Beetle as an image oracle
 
@@ -73,6 +84,9 @@ earlier, all from the CD drive model). So:
   connection per command lets frames pass between the two. (The native runtime may take only one command per
   connection; check your version.) A side that cannot pause at a chosen frame (the Beetle build on one port):
   capture every frame in real time with its frame number, and pair the two series by frame number afterwards.
+- **Per-frame RAM timelines from Beetle.** Its debug server answered about one command per frame in one version.
+  For a value per vblank, read one RAM block per poll that holds both the value and a guest vblank counter, and key
+  each sample on that counter, not on the poll.
 - **Inputs and writes.** The stock `psx-beetle` in the version used here drove pad 1 only and had no RAM write
   command, so a two-player route or a menu shortcut could not run on it. A scratch build that patched two of its
   sources (a pad-2 setter and a byte write) and relinked took about a minute. Keep such a build outside the

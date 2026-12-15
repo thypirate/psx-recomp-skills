@@ -60,7 +60,8 @@ then `compare`. With the savestate library (playtest-loop.md) this covers every 
   own settings cannot leak in. Use two profiles: *faithful* (every enhancement off) and *shipped* (player defaults).
   Name every option and its value in the report.
 - **Compile cache**: a cold and a warm run-time compile cache diverged a few frames after game entry on one framework
-  version (compiled code charged different memory timing than the interpreter; investigation.md, "Framework fixes").
+  version (compiled code charged different memory timing than the interpreter; investigation.md, "Framework fixes";
+  fixed there, and a later check found live compiled and interpreted code charging the same cycles).
   Restore the same cache before each run, or turn background compilation off, and re-run any pair whose cache grew.
   A "run-time compile cache kept growing" error on both builds of a freshly staged pair is first-run compile churn,
   not a difference: rerun only those scenarios (one gate took a `--scenario` option); they then compare normally.
@@ -82,11 +83,16 @@ then `compare`. With the savestate library (playtest-loop.md) this covers every 
   stopped at frame 601 instead of 600. Record the frame each checkpoint really stopped at, and treat unequal frames as
   "re-run", not as a difference. Exact pausing (the runtime or a mod stopping the host at vblank N) removes it.
   For a one-off RAM identity check without the checkpoint script, pause both builds on the same exact vblank
-  before you dump, and dump a main-vs-main pair the same way: that pair's differences are the noise floor. On one
+  before you dump, and dump main against main the same way: those differences are the noise floor. On one
   framework version the pause and step commands needed `PSX_X_DEBUG_PAUSE=1`; then load the save, pause, step N
   frames and dump RAM or take native screenshots, and both builds stop on the same frame. Build the base in the same
   tree as the change: a base built in another tree, with no code change, differed in 17 bytes of the BIOS's
   exception register save area (the interrupt landing points below).
+  **Run at least three times per configuration.** A save loaded while the game runs lands on one of a few distinct
+  outcomes, so two identical samples prove nothing: on one port two runs of each setup matched each other and
+  differed across setups (1,263 words in one level), and more runs showed that difference was run-to-run noise. Compare
+  the spread within each setup with the difference across setups; only a difference no setup shows on its own
+  counts. The same holds for compiled against interpreted code (overlays.md, "Proving that a hot PC runs native").
 - **Timers.** Render work changes how long the GPU and DMA take, and a game can read that time through hardware
   timers. On one port a shipped-profile widescreen change differed from main only in render-side state (primitive
   pool, ordering tables, render counters) and a controller serial timer baseline; no serial timeout was taken and
@@ -116,7 +122,7 @@ then `compare`. With the savestate library (playtest-loop.md) this covers every 
   cold boot before calling the move unfaithful. Differences in game globals still need the steps above.
   New hook sites alone can do the same with their option off: the hooked code runs a little differently, so an
   interrupt lands elsewhere. One option-off build differed from main only in a few interrupt-context words and in
-  bytes of GPU packets still in flight. Compare such a run to a main-vs-main pair at the same frame, and confirm
+  bytes of GPU packets still in flight. Compare such a run to main-vs-main runs at the same frame, and confirm
   the game state converges at a later frame (it was identical again there).
 - **Heap addresses** belong to one fixture savestate, not to the game; an allocation-order change moves them.
 - **Lead from the first difference**: the earliest frame and the first differing write (address, value, PC, return

@@ -65,6 +65,9 @@ executable; keep them local and private.
   from outside on Windows: capture the window (`PrintWindow`) to find each control's position, move and click with
   `SetCursorPos` plus `mouse_event`, and type the disc path into the file dialog with `SendKeys` (escape
   parentheses as `{(}` and `{)}`).
+- `--headless` skipped the launcher in one framework version, so a headless smoke test with `--bios` and `--disc`
+  never touches the launcher's config path (its saved BIOS and disc settings plus the `game.toml` disc roster). To
+  test that path, boot headless with neither option.
 - While a setup launcher installs its toolchain, do not run tests with the toolchain pack's own Python: it failed
   with "No module named 'encodings'" while the pack was being written. Use another Python for the test scripts.
 - To run Generate and rebuild again on a kit that has already built, set the setup host's force-setup variable
@@ -145,8 +148,9 @@ For anything that does ship an executable (test zips, the setup host):
   size as a warning.
 - Compare every 32-byte run of the executable with the disc's user data (2048 bytes per sector) and with the BIOS
   dumps; skip low-entropy runs (fewer than 12 distinct bytes, short repeating steps). On one port this took about
-  45 s with numpy and caught planted 33-byte runs. A fresh worktree has no tools environment: create the project's
-  Python environment with numpy before running the packaging script, or the audit fails.
+  45 s with numpy and caught planted 33-byte runs. A fresh worktree has no tools environment and the toolchain pack's
+  Python has no numpy: create the project's Python environment with numpy, and make the packaging script name that
+  Python explicitly instead of taking whichever comes first on the path, or the audit fails.
 
 ## Versions from commit subjects
 
@@ -189,6 +193,8 @@ merge, give `git commit-tree` two `-p` parents. Nothing in the branch, index or 
   the same port, the smoke test's runtime gets no server and the test fails, or talks to the other game and quits
   it. On one project another session's game took the fixed port mid-build. Let the OS pick a free port
   (`scripts/smoke_boot.py` does by default, `--port 0`), and fail at once on an explicit port that already answers.
+  Still give every release and test script a `--port` option: an agent briefed with a port range (multi-agent.md)
+  must keep its runs inside it, and a script that always picks a random port breaks that policy.
 - Name ad-hoc fix zips with the version plus a suffix naming the fix (`0.4.8+camfix`).
 
 ## Release
@@ -205,6 +211,10 @@ merge, give `git commit-tree` two `-p` parents. Nothing in the branch, index or 
   pins the version), then check the version script prints X.Y.Z at the commit the release workflow will run on.
 - Before starting the release workflow, `git fetch` and check that the remote main tip is the commit whose kit was
   tested, and that every submodule commit it pins exists on its remote.
+- A recorded pins file (framework commits written into the release for players to see) can be wrong without
+  failing: one project's recording script wrote `<missing>` for a submodule that was not initialised, and nothing
+  checked it. Run the matching verify script (or compare the file with `git submodule status --recursive`) before
+  every release.
 - Publish zip + `.sha256`; let a CI workflow download the asset, verify the checksum and audit the contents again.
 - Ship third-party licence notices for everything compiled in (the framework keeps them in its runtime licences
   folder) and the framework's licence.

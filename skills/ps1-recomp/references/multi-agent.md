@@ -18,7 +18,7 @@ so every agent (whatever tool it runs in) reads them.
   port its server does not start, and the client talks to whatever holds the port. Or both processes may bind the
   same port, and each command reaches either of them. Use one port per parallel run, never a shared one. Check the
   port is free before starting, and that the listener is the process you started; unattended tools take a free port
-  from the OS.
+  from the OS, but release and test scripts an agent runs need a `--port` option so it can stay inside its range.
 - **A new worktree needs the framework's submodules.** Initialize them recursively in the worktree
   (`git -C <worktree>/<framework> submodule update --init --recursive`) before the first generate, or it fails with
   `Missing shared component` (pipeline.md, "1. Scaffold").

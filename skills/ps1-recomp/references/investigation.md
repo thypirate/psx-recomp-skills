@@ -115,6 +115,16 @@ record it. Then:
   frame, and an equivalence gate failed on its own baseline. Test: run from power-on once all-compiled and once
   all-interpreted; the traces must be identical. The fix moved game entry by about 125 frames, so comparisons made
   across that framework change differ.
+- **Check the checker before the live code.** A native-against-interpreter shadow harness (one framework version ran
+  a call both ways and compared) reported one function costing about 10,500 cycles native and 14,400 interpreted.
+  Live play charged the same cycles both ways; the gap was the harness:
+  - Stamp the guest cycle count on every memory operation each pass records. The first operation whose stamp
+    differs names the cause.
+  - Release-only fast paths (the cycle step, the instruction-cache fetch) carried their own replay gates and skipped
+    the charge during the shadow pass. Keep one such gate, in the shared slow path.
+  - A whole-call shadow must stop both passes at the same point (pc, `$sp` and the count of replayed operations).
+    The interpreter pass stops where control leaves the function; the native pass had run past it.
+  After the harness fix one level went from 30 divergences to none.
 - A stale generated header in the framework's source tree can shadow the build's copy. On one port a code-generation
   hash header left in the runtime's include folder by an earlier tool run made the host keep an old hash, refuse the
   new BIOS module and silently boot the open-source BIOS instead. `ninja -t deps <object>` shows which copy an object
@@ -127,12 +137,16 @@ record it. Then:
     worker thread at a low priority. Consumers wait only when they need the value: writing the recording, starting a
     playback, a disc swap. A quit in the first second then waits for the digest (exit 1.8 s after a quit at 1 s,
     0.8 s at 2 s), and the file still carries the full digest.
+  - Before a consumer waits, raise the worker to the waiter's priority. The first savestate load finishes the
+    power-on replay and waits for that digest; with the worker below normal priority on a busy host, the main thread
+    stalled 1-2 s, and over 15 s under heavy load, and the watchdog reported a freeze after the load.
   - Do not cache such a digest by path, size and modification time on Windows: NTFS timestamps can collide.
   - Join file-reading workers before the C runtime tears down its stdio (at exit and in the runtime's shutdown).
   - Arm the freeze watchdog only after one healthy window (a couple of seconds, or a few hundred unpaused samples),
-    and give the unarmed phase a time limit, so a real hang at boot is still reported. Test both: a boot stall
-    writes no report, a forced hang writes one. Force a real hang with the debug pause (`PSX_X_DEBUG_PAUSE=1`, then
-    the debug server's pause command).
+    and give the unarmed phase a time limit, so a real hang at boot is still reported. Give a savestate load the
+    same grace: re-arm at the first healthy window after the load, or after a time limit (30 s on one port). Test
+    both: a boot or load stall writes no report, a forced hang (also right after a load) writes one. Force a real
+    hang with the debug pause (`PSX_X_DEBUG_PAUSE=1`, then the debug server's pause command).
   - Prove the replay identity did not change: compute the disc digest yourself from the image files the way the
     framework does and compare it with the digest in the replay file, then play old replays on the new build and new
     ones on the old build (gaps.md, "Replay determinism").

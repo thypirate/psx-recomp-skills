@@ -86,7 +86,8 @@ current:
   file slot, disc, level number, level name) and how to load a slot. Past the runtime's slot limit, use one
   save folder per batch, each with its own launcher or `--memcard-dir` line.
 - Keep it separate from the player's own saves and never write the library in place; copy it into each task's
-  build or scratch folder.
+  build or scratch folder. A verify pass writes too (one save script's `--verify-only` wrote screenshots into the
+  library): run it on a copy, and split the levels over two processes on two ports to halve the time.
 - When a build changes the compatibility stamp, remake or restamp the library (and say which) before the next
   test round, so no test is skipped because a save was refused. Check before you remake: make one fresh save on the
   new build and compare its header words with a library save ("Read the stamp from the header" above). All equal:
@@ -112,7 +113,8 @@ current:
   per-frame timeout or one retry. A launch that times out leaves the game
   running and holding its debug port: kill the process you started on any startup failure. The runtime starts in
   the executable's folder, so pass the save folder (`--memcard-dir`), the input schedule (`PSX_INPUT_SCHEDULE`) and
-  output paths as absolute paths; relative ones resolve against the build folder and fail.
+  output paths as absolute paths; relative ones resolve against the build folder and fail. A relative `present_shot`
+  file path failed silently that way: no error, no file.
   Wall-clock timeouts in a capture script fail now and then under load (3 of 21 waits for a disc prompt in one
   remake): re-run the failed save before you suspect the build.
 - Replays: native replay files may desync on a build whose code changed. Block connected pads when playing them

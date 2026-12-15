@@ -61,6 +61,12 @@ followed character stays drawn wherever the game's own eye would draw it, never 
   (stale and current), and check the result against the RAM at frame end.
 - A floor that protects the original look must rise at once and come back slowly (a few units per update), or it
   flickers in the 60 fps in-betweens.
+- Keep the look too, not only the drawing: where the game's own eye draws the character solid, keep it above the
+  see-through threshold; elsewhere above the hide threshold. The cost is a slightly farther view on some updates,
+  never past the game's eye.
+- To check such a rule, pair each per-frame game value (the near value the draw loop computes) with the camera
+  update it was drawn with: sample every vblank and keep the last sample before the next camera update. The first
+  vblank after an update still shows the previous draw.
 
 The near plane will cut walls the camera now sits against: near clipping (widescreen.md) and 60 fps in-betweens must
 handle those polygons, or collision trades one bug for another.
@@ -109,7 +115,13 @@ handle those polygons, or collision trades one bug for another.
   - Characters may be drawn first in a frame, so the room left when one is drawn says little. Sample the work
     pointer every vblank instead: a frame's packets stay put while the game waits for its vblank, so the largest use
     seen in one buffer before the game switches buffers is that frame's total.
-  - Fall back for a hold time (60 vblanks on two ports), not frame by frame, or models flip back and forth.
+  - Fall back with hysteresis, not frame by frame and not on a plain hold timer. A plain hold (60 vblanks on two
+    ports) flipped every hold period in a scene that sat at the threshold: on one port distant guards switched model
+    every 1-3 s. Remember the expensive models' cost when the guard trips (the extra use measured over the frames
+    around the trip), and switch back only after the hold and when the last frame's use plus that cost fits a band
+    inside the trip line. Size the band from the frame-to-frame swing with a still camera, not from one model.
+  - For a "model pops" report, log the guard's per-draw choice counters (full against simple, trips, switches) as
+    one line every few frames before looking at pictures.
   - Measure the busiest frames on every level, standing and moving, with and without the feature. A sibling game
     may run much closer to the end: one game peaked at about two thirds with full models, its sibling at 94% in
     one opening scene (90% without them), where the fallback then trips briefly.

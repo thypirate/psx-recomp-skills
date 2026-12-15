@@ -213,9 +213,15 @@ General method: `ps1-recomp` `references/camera-and-draw-distance.md`.
   for every bracketed position guess, capped at the game's eye; the floor rises at once and comes back a few units
   per update (`ps1-recomp` `references/camera-and-draw-distance.md`, "The game's own near rule"). Frames where she
   was hidden but the original drew her went to 0 on DISCO, SLUMS2 and AIRBASEX (15, 19 and 9 before); no A-B-A
-  flicker at 60 fps; collision off unchanged. Still open: she can be see-through where the original draws her solid
-  (DISCO, SLUMS2; as before), and enemies between eye and player were not tested. SF3 has the same draw-loop rule and
-  no such protection yet (inferred).
+  flicker at 60 fps; collision off unchanged.
+- **Keep her solid where the original does** (SF2, a later fix): the same floor uses the see-through line wherever
+  the game's own eye draws her solid, and the hide line only where it already draws her see-through (both lines in
+  [renderer.md](renderer.md#character-renderers)). See-through-where-the-original-is-solid frames went from 38 to 0
+  on six routes, none hidden. Cost: the view sits farther out on about 8% of updates (17 units on average, 40 at most,
+  never past the game's eye). Check it by pairing the near value with the camera update it was drawn with
+  (`ps1-recomp` `references/camera-and-draw-distance.md`). Enemies between eye and player were not tested. SF3's
+  camera collision already keeps the see-through line where the game's eye draws the player solid; it has no
+  hide-line floor where the original draws them see-through (not tested there).
 
 ## Draw distance, fog and level of detail
 
@@ -237,16 +243,27 @@ General method: `ps1-recomp` `references/camera-and-draw-distance.md`.
   the draw loop around it is the same code as SF3's, including the depth fades that also read the simpler model
   (left alone in both). The guard samples the work pointer every vblank, because characters are drawn first
   and the room left at the hook says little about the frame's end ([renderer.md](renderer.md#frame-structure),
-  primitive buffer). SF2 runs much closer to the end: the COLO opening peaks at 94%, so the 16 KB fallback (held 60
-  vblanks) trips there for about a fifth of the scene and briefly in the LABS2 opening; in the other levels it
-  tripped at most once (21 savestates, standing and running). Off equals a build without the module (168 of 168
-  checkpoints); on, the different draw cost can move the 20 fps tick by a vblank, as camera collision does.
+  primitive buffer). SF2 runs much closer to the end: the COLO opening peaks at 94%. Off equals a build without the
+  module (168 of 168 checkpoints); on, the different draw cost can move the 20 fps tick by a vblank, as camera
+  collision does.
+- **SF2 guard with hysteresis.** The first guard (trip within 16 KB of the end, then simple models for a plain 60
+  vblanks) flipped the GULAG guards between full and simple every 1-3 s while the player hung from a catwalk: that
+  scene sits at the trip line with full models and well under it with simple ones. A distant character's full model
+  costs about 4.5 KB of primitive buffer; a frame's use swings 1.5-3 KB with a still camera, and up to 72 KB at
+  camera cuts. The fix trips 8 KB from the end, remembers the full models' extra cost at the trip, and goes back only
+  after the hold and when the last frame plus that cost stays 4 KB inside the trip line. GULAG then had no switches,
+  24 level saves none, and the COLO opening went from 39 trips to 2 and stayed under the limit. The original draws the
+  simple model there steadily. SF3's guard is the same plain hold (inferred to flip the same way at its threshold).
 
 ## Frame pacing
 
 - End-of-frame wait (`frame_end_entry`, `frame_vsync_wait`): `while VSync(-1) < last_stamp + vblanks_per_frame`
   (two `$gp`-relative globals), then stamps `last_stamp`.
   `vblanks_per_frame` = 3 from the EXE's initial data and is never written: 20 fps. Menus take another branch (wait 2).
+- SF2 level starts (from the code and frame timing): the limiter waits with `VSync(2)` while a `$gp`-relative
+  level-start count is between 1 and 11. Whether those first frames finish in 2 vblanks or need 3 depends on the
+  emulated CPU and GPU time: on the port they took 2, on Beetle 3. Level starts are therefore timing-sensitive;
+  compare a scripted opening after it settles (where the player lands), not at a fixed level frame.
 - Logic is fixed-step per game frame: a count of 2 makes the game run 1.5x fast. 60 fps means in-between frames,
   not a lower count.
 
