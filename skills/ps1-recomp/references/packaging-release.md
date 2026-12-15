@@ -269,7 +269,12 @@ in the README) and all three had to replace their art and release again.
   with `front` in its name is shown first. Say so in the README and in `assets/ICON_SOURCE.md`.
 - **README**: a screenshot of the port itself once it runs (default look, composed window output, a recognisable
   level); a screenshot of the running port was not flagged by the same review. Before that, show the app icon or
-  nothing.
+  nothing. To take it: a copy of the current build with no saved settings file (so the look is the default), a
+  windowed run (not headless: `present_shot` needs a present surface) that loads the level's library save with
+  `PSX_LOAD_SLOT`, muted and pads blocked, then `present_shot` to an absolute path about 600 frames after the load
+  (past the opening camera and the on-screen hints); poll `present_shot_seq` until it moves and `wrote` is 1.
+  Record level, look, size and method in `ICON_SOURCE.md`. When the README's picture changes, re-read its status
+  text too: one README showed gameplay above "does not build or boot yet".
 - **App icon** (`APP_ICON` in the CMake game macro; also the window and AppImage icon): your own drawing.
   `scripts/make_icon.py` draws one from plain shapes and reads no image: a seven-segment glyph (the port's numeral)
   in a targeting reticle on a dark rounded square with a glow and a thin rim. Commit its outputs and record the
