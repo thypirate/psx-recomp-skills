@@ -97,6 +97,13 @@ Marking the backdrop on a second game of the same engine showed what the guard n
   floor (not noticeable in play on that port). Fix anything larger. Check that Classic and depth-off pictures match
   the previous build exactly, and that the RAM gate (ram-equivalence.md) still passes.
 
+Near the camera the depth buffer may not apply at all: one framework version left every triangle with a corner
+nearer than a threshold (`PSX_PGXP_DEPTH_NEAR`, 1024) in painter order. In a racer's close-up intro, cars and
+drivers then kept the game's coarse sort, and another car's mirrored number plate drew over a wheel. Fix: mark the
+vertex stores of the car and driver renderers for selective depth (`psx_mod_pgxp_mark_depth`, turned on with
+`psx_mod_set_selective_depth`) while their depth is under a limit, so they sort by real depth at any distance. Keep
+it behind the car-detail option, so "original" keeps the game's order.
+
 ## Subdivided near polygons
 
 Games cut big near polygons into pieces on screen, placing new corners at screen midpoints (sometimes with a

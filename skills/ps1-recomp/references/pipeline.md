@@ -98,6 +98,8 @@ the authority for commands; `docs/config_schema.md` for `game.toml`; `docs/BUILD
 - Record the baseline in the log as a table: disc file(s), size, track mode, SHA-1/MD5/CRC, serial, `SYSTEM.CNF`
   contents (BOOT path, stack, TCB/EVENT), boot EXE size and hash, EXE header (pc, gp, text address and size, stack),
   BIOS file and hash, framework pin. Write next to each value how you verified it.
+- Is the boot EXE the game? A small EXE loaded high in RAM with a single EXE path string is often a loader that
+  unpacks compressed code: overlays.md, "A loader boot EXE and packed game code".
 - Extract the filesystem for analysis: `python -I scripts/extract_disc.py <image.bin> analysis/extracted`. Files with
   Form 2 sectors (XA audio, STR video) are written raw. Treat the disc as untrusted input (`-I`, output away from
   scripts).
@@ -226,6 +228,14 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
 - Multi-player games: set the player count in `game.toml` and the build if the game has a two-player mode.
 
 ## 5. Toolchain traps
+
+- `game.toml` is copied next to the executable only on relink (a POST_BUILD step); after a config-only change copy
+  it by hand or relink before testing.
+- Do not switch branches in a checkout while a build runs in it. To move to a merged main, use
+  `git checkout -B main origin/main` (one step, no file churn when the trees match) or wait for the build.
+- Mod packages: a manifest with `[[requirement]]` entries must be `format_version` 7. At an older format the runtime
+  dropped the whole manifest with only a stdout line ("mod manifest ignored ... requirements require
+  format_version 7"), so every feature of the package disappeared silently. Check stdout after manifest edits.
 
 - **Windows**: follow `docs/WINDOWS_TOOLCHAIN_TRAPS.md`. Source the toolchain's environment script in every shell;
   Git Bash or MSYS put their own `bin` first, and a foreign `libstdc++`/`libc++` DLL makes tools exit non-zero with no

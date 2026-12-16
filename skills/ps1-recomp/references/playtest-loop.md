@@ -125,6 +125,15 @@ current:
 - Replays: native replay files may desync on a build whose code changed. Block connected pads when playing them
   (a pad press can stop playback).
 
+- **Hidden entries.** Before driving menus for a save library, look for unlock bytes that gate list entries (one
+  racer had a "track sets" count). Poking the unlock at the main menu reaches all content without playing through;
+  the saves then carry the unlock, so say so in the library README.
+- **Two-player menus** often appear only with a second pad connected: connect port 2 through the debug server before
+  the main menu, and again in the verify process before loading a two-player save.
+- **One library per build flavour.** A PGXP build flavour and the 8 MB RAM mode change what a save holds: the whole
+  library has to be remade, and 8 MB saves load only in 8 MB mode. Keep each library in its own folder named after
+  the flavour, and point each kit launcher at the matching one.
+
 ## A playtest kit
 
 When the playtester should check many levels, hand over one folder: a copy of the build, the disc roster set up

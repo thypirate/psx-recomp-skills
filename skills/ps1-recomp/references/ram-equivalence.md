@@ -76,6 +76,14 @@ then `compare`. With the savestate library (playtest-loop.md) this covers every 
 - **List coverage**: write which scenarios, levels, frames and options each run covered, and which hook sites were
   seen to run. A pass is only as wide as that list.
 
+- **Halt before reading RAM.** A determinism check must stop emulation at an exact frame before reading (debug
+  pause plus step; `PSX_X_DEBUG_PAUSE=1` in one version). Reading a game paused by its own pause menu while the
+  emulator runs compares different moments: music streaming and timers keep moving. One 60 fps on/off check found
+  7.5 KB of differences that way, and none once both runs were halted at the same frame (six runs, one of them with
+  an 8 ms host stall every frame).
+- **On/off checks without a frame ring.** Drive a frame-exact input schedule anchored on the game's frame end, and
+  run an off-against-off control for the noise floor before reading an on-against-off difference.
+
 ## Read a difference before calling it a regression
 
 - **Frame offset.** A host pause can land a frame late, and one frame of game time changes thousands of words. On one

@@ -25,6 +25,18 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
   trails) reach the GPU after the frame ends.
 - Rooms or models drawn twice per frame need the instance in the key.
 - Aim for ~90% of vertex words tagged and ~97% matched to the previous frame; log the ambiguous ones.
+- **Static per-buffer packets.** Before designing tags, check whether renderers own fixed packet arrays per mesh
+  and buffer (address = base + count x buffer x size). One racer drew almost every 3D face from such slots: the
+  packet address normalised to buffer 0 is then the identity, with no per-frame tagging for those meshes.
+- **Name the drawn thing.** A source tag needs an instance that names what is drawn (object or car record, call
+  site, loop index), not the model pointer: shared models, part loops and renderers without an entry hook gave
+  colliding keys and wrong pairs (one wheel's corner paired with another wheel's, one driver's with another's).
+- **Hook every store.** A hook-site generator that walks a function must not stop at the first `jr ra` (early
+  returns), nor classify a GTE store by the nearest GTE command above it (branches): use the store pattern. Diff the
+  generated list against a whole-image scan of every `swc2` screen-XY store. One port's generator had missed 70 of
+  160 stores; car bodies, drivers and roadside sprites bent in every in-between.
+- **Read projections without PGXP if you can.** A build flavour that changes the savestate layout (PGXP) makes the
+  whole save library unusable; rebuilding the projection from GTE state at the hook avoids that.
 
 ## Pitfalls (each one cost a bug on a real port)
 
@@ -77,6 +89,11 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
 - **Rotating parts** (rotors, wheels): a per-vertex straight-line lerp cuts the chord of the circle and makes a slab.
   Fit a rigid rotation per draw call (Horn's method, camera space) and turn by alpha x angle; hold a spinning part
   that is right at the camera at the newer frame.
+- **Wheels too fast to pair.** A wheel that turns near 180 degrees per game frame cannot be paired at all: the rim
+  collapses into a sliver at the hub and the wheel looks faint at 60 fps. Leave its corners unpaired and place the
+  newer wheel with its own car body: fit the body's rigid motion (R, t) from its paired corners, take each newer
+  wheel corner back by R^T(v - t) and move it forward by alpha. The screen motion field is no substitute: in a chase
+  view it is the ground's, and the tyres slid under the body.
 - **Particles and sprites** have no stable vertices: identify each by address + life (a function override that only
   records and declines), so they move, grow and fade through in-betweens. A sprite that ends between two game
   frames fades out at its old place in the draw order, anchored to the next triangle both frames share. Count list
@@ -105,6 +122,25 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
   reaches the GPU. Texture those polygons from it, unless a copy between that snapshot and the polygon writes the
   same area. Copies at the start of the lists, before any polygon samples them, are harmless. Give the early
   snapshot its own debug switch.
+- **Static level geometry needs the world flag.** Without it the camera fit has no samples, and nothing carries
+  geometry that leaves the view: black wedges at the screen edges in the in-betweens.
+- **A HUD drawn through the GTE** (rev-counter needles, rings) must stay out of tagging, pairing and the motion
+  field. Check in-betweens against game frames for the HUD, not only the 3D scene.
+- **CLUT uploads inside the draw list** are common in racers (palette animation). Refusing such a frame dropped
+  every in-between on those tracks; accept uploads outside the draw area.
+- **Where in-between additions go.** When the HUD sits in the same list as the scene, "append after the scene
+  list" lands on top of the HUD, and "before the first HUD primitive" breaks when the game draws some HUD packets
+  first (an ordering-table rank at the far end). Anchor at the end of the last scene primitive.
+- **A black hairline along a quad's diagonal** means the quad's two triangles took different paths (one paired, one
+  not). Pair 2D quads by packet address, not per triangle by look.
+- **Games that never clear the framebuffer** rely on stale pixels in holes of the scene (under the sky when the
+  camera rolls, past the near ground). An in-between drawn on a cleared target shows black there. Draw the older
+  frame's finished image (from the VRAM snapshot) as a backdrop first, and in native widescreen extend it into the
+  margins too (one port repeated the image's outermost columns); otherwise a rolling car flickers black wedges.
+- **Oversize at the in-between's own position.** The GPU drops a primitive too large on screen; the game frame then
+  shows nothing there. Decide that from the in-between's own corners: one racer flashed a pole beside the track
+  over half the screen for one present. When PGXP draws such a primitive in the game frame from its 3D corners
+  (skipping the size limit), the in-between must keep it too, or it flickers. Follow the renderer's rule.
 - **2D screens** (title, menus, memory card): skip in-betweens when neither frame has projected 3D.
 - **Camera cuts and teleports**: interpolating across a cut draws a swoop through the level. Detect cuts (eye jump
   over a threshold, or a large change in orientation) and show the newer frame unblended. A mod that moves the
@@ -113,6 +149,12 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
   bumps a handoff counter; the scene capture records it when capture *starts* (input and camera run before the
   frame ends); a different counter between the two paired scenes means no in-between. Camera mods that move the
   view in and out (collision) must not reverse direction between game frames, or the in-betweens show it as flicker.
+- **Cuts in racers.** A cut keeps most static track vertices on both sides, so a "too few matched vertices" test
+  never fires. Measure the camera's rotation per frame from the fitted map and call more than about 30 degrees a cut
+  (driving and orbit close-ups turned 0-5, a crash about 10, real cuts 72 and 99). A cut between two side-on
+  close-ups of different cars turns nothing: during the intro only, also call it a cut when every car on screen
+  jumps more than about 60 px (orbit moves stayed under 28, that cut jumped 154). Keep that test out of racing,
+  where a car passing the bumper camera jumps 69-109 px.
 - **Fades and night-vision steps** are often the game's own uneven 20 Hz steps; check with 60 fps off.
 - **Spinning parts cut near the camera.** When the game subdivides a rotor blade near the camera at each game
   frame's angle, turning the cut pieces makes wedges. Record each original polygon before the game cuts it; in the
@@ -251,6 +293,13 @@ bursts with a hidden window can start in different phases of the hold: compare A
 with game frame, in-between 1 with in-between 1), not by index, and mask the host's on-screen display (a toast with
 the wall time changes in every run) with `--ignore`.
 
+- **Same-moment check.** Force the blend factor to 0 and compare each in-between against the older game frame in
+  the VRAM snapshot: it separates producer bugs from ordinary motion differences.
+- **Dumps make frames late.** Scenario dumps written inside the render path delay frames, and the governor then
+  skips in-betweens because of the dump. Judge skip counts from runs without dumps.
+- **Short recordings hide in-betweens.** A player's screen recording often repeats pictures (about 30 distinct a
+  second at "60 fps"), so it cannot show which presents are in-betweens. Ask for a 60 fps recording with no
+  dropped or doubled frames, the track and the camera view, and a savestate just before the moment.
 - **Reproduce with content behind the effect.** A black box over a dark sky looks the same with or without the bug.
   The same box over lit ground showed it at once. Use the player's exact spot, or ask for a savestate there.
 - **Know which present you captured.** Screenshots taken asynchronously in real time drop most samples. Paused

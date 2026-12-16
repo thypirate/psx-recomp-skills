@@ -24,6 +24,40 @@ object code. A static recompiler only sees the boot EXE unless you tell it about
   with no gaps or overlaps, extracted members should match the loose files' hashes where both exist, and it should
   reject a bad header, a truncated file and an extent past the end (test it with made-up inputs).
 
+## A loader boot EXE and packed game code
+
+Some games boot a small loader that unpacks the real game EXE and its overlays from compressed files. The smoke test
+still passes (the loader works, the interpreter runs the unpacked code), so check for this before generating:
+
+- **Is the boot EXE the game?** Signs of a loader: a small EXE loaded high in RAM, a single EXE path string in it,
+  and large code-named files that look random. Entropy per file (a few lines of Python over 4 KB blocks) tells
+  packed files (close to 8 bits per byte) from plain code and data.
+- **Find the decompressor before guessing a format.** Follow the loader's file-read path to the unpack call; look
+  for the end-marker compare and the caller's stride. One game compressed every 2048-byte CD sector as its own
+  stream (the caller advanced 0x800 per sector); a whole-file decoder failed on it in confusing ways.
+- **Verify the decoder against RAM.** Read the unpacked image from Beetle (or from the port after the load) and
+  compare. Compare by contiguous runs of differing bytes: a run inside a function prologue is code patched at run
+  time (investigation.md, "Engine research recipes"); runs in tables or past the code are data.
+- **Get the images to the recompiler from the player's disc.** Never commit decoded images. Options, best first:
+  1. A declarative decoder in the AOT overlay pipeline: each packed file, its load address and the SHA-256 of the
+     decoded image, so a wrong decode stops the build. The fork thypirate/psxrecomp, branch
+     `feat/input-schedule`, has one for per-sector LZ files (the `sector_lz_files` source method, listed in
+     `docs/AOT_SHARDING.md`); another format needs a small decoder of its own there, with unit tests.
+  2. Headless materialization (run the game's own loader at build time): the framework's long-term plan, most
+     general, several days of framework work.
+  3. RAM captures after play: fine for analysis, useless for a build kit.
+- **Measure the gap and the fix.** The run report's `overlay_loader.disp_interp` against `disp_native`, and
+  `interp_detail.per_address.hottest` (PC, place, `last_caller_ra`), before and after. On one game the unpacked code
+  ran fully interpreted (about 1.1 million interpreted calls to the first menu) until its images were declared;
+  afterwards 28.
+- **Computed jumps into unrolled copy loops.** A hand-written decompressor often copies a match by jumping into an
+  unrolled byte-copy table (`jr reg`, reg = table end - stride * length). The static pass finds none of the
+  targets: read the arithmetic and seed every one (32 per copy of the routine on one game, where the loader and the
+  game EXE each had a copy). The tell: interpreted hot spots at a fixed stride, all called from one function.
+- **A slot at or past the EXE's end.** The overlay slot may start in the EXE's zero padding or after its BSS.
+  `scripts/psxexe_to_elf.py --overlay` grows the image up to such a slot (and still refuses to overwrite non-zero
+  bytes).
+
 ## Find load addresses from the loader
 
 1. Find the file-open calls (BIOS/libcd file functions, or the game's own sector reader) and the path strings they use.
@@ -40,6 +74,10 @@ object code. A static recompiler only sees the boot EXE unless you tell it about
      overlay sets in seconds. Still inference: confirm with the loader's code and a runtime read.
 4. Record the result as O only after a runtime check: arm a write trace on the arena, or read RAM after the load and
    compare with the file bytes.
+
+- **List every caller of the file loader.** Read the file-name argument of each call: it answers "what loads
+  code?" faster than playing, and the destination pointers give each slot's bounds. On one game every file went
+  through one loader function and only three of its callers loaded code; the rest loaded textures and data.
 
 The same address range is often reused (title code, then level code, in one slot). The runtime must pick native
 code by content, so every overlay image is declared with its load address and guarded by its bytes.
@@ -150,6 +188,17 @@ Lowering the overlay-region floor further, so more EXE text counts as overlay, c
 compile; check the cold LLE BIOS boot afterwards each time. On one port, lowering the floor to just above the BIOS
 area let both the self-modified renderer and the copied routine run native: interpreted instructions in 10,000
 gameplay frames fell from about 34 million to about 15 million, the rest being heap handler code and lazy stubs.
+
+Reading what is left:
+
+- **Racing games: blind driving covers a track.** A loop that holds accelerate and swings the steering reaches the
+  race's own end (time up) and the retry menu on every track. Modes without a time limit (time trial, two players)
+  need a frame cap. Results screens, replays and championship progress still need a human.
+- **Read leftovers by caller.** `interp_detail.per_address.hottest` with `last_caller_ra`, across all runs: on one
+  game every leftover was a two-instruction BIOS stub called from one overlay's memory-card code, not worth a fix.
+- **Count from a second run after a rebuild.** The runtime compile cache is keyed by the code-generation hash, so the
+  first run after a rebuild interprets run-time installed code until it is compiled again (about 25,000 interpreted
+  calls on one game; 36 on the next run).
 
 ### Proving that a hot PC runs native
 

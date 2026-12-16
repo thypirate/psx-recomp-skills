@@ -87,6 +87,50 @@ finding to log and check, not game behaviour.
 - Keep exported evidence (decompiler bundles, traces) in a gitignored folder and cite its ID in the log; it holds
   decompiled game code, so it never goes into git.
 
+## Engine research recipes
+
+Questions to settle before any enhancement, with recipes that worked on a port whose engine had no prior notes:
+
+- **Debug strings name globals.** Shipped games often keep their debug `printf` calls and format strings. Decompile
+  the callers of the printf-like function first: on one game the format strings named the whole settings block
+  (players, mode, track, demo flag).
+- **Game state.** When the top level loops over overlay phases (a menu overlay, a race overlay), the resident
+  overlay is the top state: read it from an overlay id byte the loader sets, or compare a word of the slot with each
+  decoded overlay. Screen ids then live in that overlay's BSS and mean something only while it is resident.
+  RAM-diff recipe for a screen id: two snapshots per screen, keep bytes stable within a screen and different across
+  four or more screens with small values, then confirm by cross-references (the overlay writes it).
+- **Attract demo.** An idle title or language menu may start a demo after about 1,500 frames. Measure menus right
+  after loading a menu savestate, and check the demo flag before reading race or level state.
+- **Self-modifying code without a write trace.** Diff RAM against the decoded images at several phases (menus, race
+  start, mid-race, demo). Resolve each run of differing bytes to its function (a decompiler's containing-function
+  lookup); runs outside any function are data. Then scan the images for code that builds instruction words (for
+  `jr ra`, a `lui` of 0x03E0) to find the writer.
+- **A stubbed debug print.** A release build may switch PsyQ `FntPrint` off at boot by writing `jr ra; nop` over its
+  first two instructions. The recompiled copy then no longer matches, and every call runs those two instructions
+  interpreted (464 calls in a short session on one game). `SetDumpFnt` stores the FntPrint address in the dump
+  pointer, which names it.
+- **Frame pacing.** Look for more than one VSync: games often carry their own copy beside the library one.
+  Cross-reference every reader of the vblank counter; the wait's argument and its writers give the designed rate per
+  mode (one racer: menus wait 1 vblank, races 2). Without a frame ring, take two RAM snapshots with the vblank
+  counter and list words that advanced by dv (60 Hz) or dv/2 (30 Hz); each VSync copy's last-vblank word shows which
+  wait is in use. Also check whether the logic advances one fixed step per drawn frame: such a game cannot simply
+  wait fewer vblanks for 60 fps, it would run twice as fast (smooth-motion-60fps.md instead).
+- **Renderer capture.** `gpu_frame_dump` and `gpu_frame_capture` need a build with debug tools: a release build
+  compiles the GPU packet ring out and every capture is empty (0 packets, ring capacity 0). Keep a second build folder
+  (`rebuild --build-dir <dir> --cmake-extra=-DPSX_DEBUG_TOOLS=ON`, about 2 minutes, no regenerate). At 30 fps every
+  other frame holds only environment commands: capture several and take the largest. With ordering-table DMA the
+  capture's `func` is the DMA walker, not the function that built the packet: classify packets by their RAM address
+  (each renderer usually owns a pool) and by ordering-table rank.
+- **An empty write trace is not "nobody writes".** On one port a native write trace on a word that recompiled code
+  writes every frame recorded nothing; Beetle's trace showed the writer. Check with Beetle before concluding.
+- **Which picture a command takes.** `screenshot` reads native VRAM, `screenshot_hires` the high-resolution
+  framebuffer (PGXP and texture filtering visible), `present_shot` the presented, aspect-fitted frame (widescreen
+  margins, 60 fps in-betweens, post shader). While emulation is halted, `screenshot_hires` works; `present_shot`
+  writes only after a frame step that follows the request.
+- **Debug pad input in release builds.** The debug server's host-pad layer (`set_input` with the host layer, needed
+  to test a title pad transform such as analog triggers) reached the game in a release build only with
+  `--headless`; with `--hidden-window` it was ignored without an error.
+
 ## Framework rules worth internalising
 
 - **No printf debugging, no log files.** If you need to see runtime state, add a debug-server command (or a

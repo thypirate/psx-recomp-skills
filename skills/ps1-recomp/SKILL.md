@@ -4,7 +4,7 @@ description: Recompile a PlayStation 1 (PS1/PSX) game into a native PC port with
 license: MIT
 compatibility: Needs a PSXRecomp checkout (https://github.com/mstan/psxrecomp), git, Python 3, a C/C++ toolchain, and the user's own disc dump and BIOS. Bundled scripts are Python 3 (some need numpy and Pillow) and bash. Optionally a MIPS-capable decompiler such as Ghidra, directly or through the REA MCP server.
 metadata:
-  version: "0.25.0"
+  version: "0.26.0"
   status: draft
 ---
 
@@ -81,6 +81,8 @@ Follow the phases in order; each has a reference with commands, checks and traps
    many are headerless). Load addresses come from the loader's code, never from guessing. If the overlay arena is
    a zero hole inside the boot EXE's text, set the overlay-region floor now, not later: otherwise all overlay code
    runs interpreted. Read [references/overlays.md](references/overlays.md).
+   If the boot EXE is a small loader that unpacks compressed code, decode it at build time from the player's
+   disc before anything else (overlays.md, "A loader boot EXE and packed game code").
 3. **Generate and rebuild.** `generate` from the disc (it builds the emitters; pass `--bios` with the user's BIOS
    to get the retail BIOS backend), then `rebuild` (not a bare build: it stages pieces a plain build skips).
    [references/pipeline.md](references/pipeline.md).
