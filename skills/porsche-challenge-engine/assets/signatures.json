@@ -1,0 +1,1135 @@
+{
+ "about": "Instruction templates for Porsche Challenge engine sites, in the disassembly syntax of scripts/find_sites.py (see its --help). No game bytes and no game addresses: each pattern is a short list of instruction descriptions with '*' for jump and branch targets, address halves and gp-relative offsets; the scanner prints each site's address and instruction word from the user's own file. image: which file the pattern was written for (boot = the boot loader EXE; car = the game EXE, menu = the front-end overlay, game = the race overlay, each decoded with scripts/pc_unpack.py). Written from the USA disc (SCUS-94187); usa records the result there. confidence: high = a site hooked in a working port, medium = role from disassembly or notes. A hit in another region is a lead: disassemble it before hooking.",
+ "signatures": [
+  {
+   "id": "loader_decompressor",
+   "area": "loader",
+   "image": "boot",
+   "role": "Entry of the boot loader's LZ decompressor (a0 source, a1 destination). Called once per 2048-byte CD sector: every sector is its own stream.",
+   "pattern": [
+    "addu v1,a1,zero",
+    "ori at,zero,0xffff",
+    "lui a2,*",
+    "addiu a2,a2,*",
+    "lbu t2,0x0(a0)",
+    "addiu a0,a0,0x1"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "loader_sector_unpack_call",
+   "area": "loader",
+   "image": "boot",
+   "role": "The loader's CD read path calls the decompressor for each sector as it arrives (the first sector skips the unpacked-size word just before).",
+   "pattern": [
+    "jal *",
+    "addu a0,t0,zero",
+    "andi v0,v0,0xffff",
+    "lui v1,*",
+    "lw v1,*(v1)",
+    "lui a0,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "file_loader",
+   "area": "loader",
+   "image": "car",
+   "role": "Entry of the game's one file loader (name, destination). Every code and data file goes through it; its callers name the files.",
+   "pattern": [
+    "addiu sp,sp,-0x98",
+    "addu a3,a0,zero",
+    "sw s0,0x90(sp)",
+    "addu s0,a1,zero",
+    "lui a1,*",
+    "addiu a1,a1,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "game_decompressor",
+   "area": "loader",
+   "image": "car",
+   "role": "Entry of the game EXE's own copy of the decompressor (unpacks the menu and race overlays). One caller, inside the file loader path.",
+   "pattern": [
+    "addu v1,a1,zero",
+    "ori at,zero,0xffff",
+    "lui a2,*",
+    "addiu a2,a2,*",
+    "lbu t2,0x0(a0)",
+    "addiu a0,a0,0x1"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "fntprint_stubber",
+   "area": "loader",
+   "image": "car",
+   "role": "Boot code that writes `jr ra; nop` over the start of PsyQ FntPrint (the game's only self-modifying code).",
+   "pattern": [
+    "lui v0,*",
+    "addiu v0,v0,*",
+    "lui v1,*",
+    "ori v1,v1,*",
+    "sw v1,0x0(v0)",
+    "jr ra"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "fntprint_entry",
+   "area": "loader",
+   "image": "car",
+   "role": "Entry of PsyQ FntPrint as shipped (before the boot patch stubs it).",
+   "pattern": [
+    "sw a0,0x0(sp)",
+    "sw a1,0x4(sp)",
+    "sw a2,0x8(sp)",
+    "sw a3,0xc(sp)",
+    "addiu sp,sp,-0x238",
+    "addiu v0,sp,0x23c"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "medium",
+   "usa": "matched"
+  },
+  {
+   "id": "game_vsync_wait",
+   "area": "pacing",
+   "image": "car",
+   "role": "Entry of the game's own VSync copy, used by races. Waits the vblank count from the race interval word (2).",
+   "pattern": [
+    "lui v0,*",
+    "lw v0,*(v0)",
+    "lui v1,*",
+    "lw v1,*(v1)",
+    "addiu sp,sp,-0x18",
+    "sw ra,0x14(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "race_vsync_interval_store",
+   "area": "pacing",
+   "image": "car",
+   "role": "Race init: the store of the constant 2 into the VSync interval word (its only writer). The race runs at 30 fps with fixed-step logic.",
+   "pattern": [
+    "sh v0,*(at)",
+    "ori v0,zero,0x800",
+    "sw ra,0x10(sp)",
+    "lui at,*",
+    "sh zero,*(at)",
+    "lui at,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "race_frame_end",
+   "area": "pacing",
+   "image": "car",
+   "role": "Entry of the race frame end: FntFlush, DrawSync, game VSync, PutDispEnv/PutDrawEnv swap, DrawOTag of the next list.",
+   "pattern": [
+    "addiu sp,sp,-0x108",
+    "addiu a0,zero,-0x1",
+    "sw ra,0x104(sp)",
+    "sw s4,0x100(sp)",
+    "sw s3,0xfc(sp)",
+    "sw s2,0xf8(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "library_vsync",
+   "area": "pacing",
+   "image": "car",
+   "role": "Entry of the PsyQ library VSync, used by the menus (1 vblank per frame, 60 fps).",
+   "pattern": [
+    "lui v0,*",
+    "lw v0,*(v0)",
+    "lui v1,*",
+    "lw v1,*(v1)",
+    "addiu sp,sp,-0x20",
+    "sw ra,0x18(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "drawotag_dma_call",
+   "area": "renderer",
+   "image": "car",
+   "role": "DrawOTag's `jalr v0` into the GPU queue: the frame's ordering table is complete here (in-between capture point).",
+   "pattern": [
+    "jalr ra,v0",
+    "addu a3,zero,zero",
+    "lw ra,0x14(sp)",
+    "lw s0,0x10(sp)",
+    "addiu sp,sp,0x18",
+    "jr ra"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "drawotagenv_dma_call",
+   "area": "renderer",
+   "image": "car",
+   "role": "DrawOTagEnv's `jalr v0` into the GPU queue (same role, with a draw environment).",
+   "pattern": [
+    "jalr ra,v0",
+    "addu a3,zero,zero",
+    "addiu a0,s3,0xe",
+    "addu a1,s1,zero",
+    "jal *",
+    "ori a2,zero,0x5c"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "init_geom_zsf",
+   "area": "draw_distance",
+   "image": "car",
+   "role": "InitGeom setting ZSF3/ZSF4 (average-Z scale factors). Halving them at each race view doubles the depth the ordering table holds.",
+   "pattern": [
+    "addiu t0,zero,0x155",
+    "ctc2 t0,gtec29",
+    "nop",
+    "addiu t0,zero,0x100",
+    "ctc2 t0,gtec30",
+    "nop"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "medium",
+   "usa": "matched"
+  },
+  {
+   "id": "pad_init_call",
+   "area": "input",
+   "image": "car",
+   "role": "Call of the PsyQ InitPAD wrapper (BIOS InitPad) with two 42-byte pad buffers.",
+   "pattern": [
+    "addiu sp,sp,-0x18",
+    "sw ra,0x10(sp)",
+    "jal *",
+    "nop",
+    "lui a0,*",
+    "addiu a0,a0,*",
+    "ori a1,zero,0x2a"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "pad_type_remap",
+   "area": "input",
+   "image": "car",
+   "role": "Entry of the per-port control remap: called when a port's device type changes; reloads that port's whole mapping table (analog types map stick bytes).",
+   "pattern": [
+    "sll v0,a0,1",
+    "addu v0,v0,a0",
+    "sll v0,v0,2",
+    "subu v0,v0,a0",
+    "sll v0,v0,1",
+    "lui v1,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "race_draw",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of the main race draw: track, cars with lighting, driver, objects, weather, then the HUD.",
+   "pattern": [
+    "lui v0,*",
+    "lw v0,*(v0)",
+    "addiu sp,sp,-0x30",
+    "sw s0,0x18(sp)",
+    "addu s0,zero,zero",
+    "sw ra,0x28(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "track_view",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of the per-view track pass (ot, ot length, ?, track, player): builds the visible segment list and draws each segment. Start of each race view.",
+   "pattern": [
+    "addiu sp,sp,-0x38",
+    "sw s2,0x20(sp)",
+    "lw s2,0x48(sp)",
+    "sw s3,0x24(sp)",
+    "addu s3,a0,zero",
+    "sw s4,0x28(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "segment_draw",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of the per-segment draw (ot, segment record, player, near flag, ot length): picks near or far meshes and the extra mesh.",
+   "pattern": [
+    "addiu sp,sp,-0x30",
+    "sw s4,0x20(sp)",
+    "lw s4,0x40(sp)",
+    "sw s1,0x14(sp)",
+    "addu s1,a0,zero",
+    "sw s3,0x1c(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "segment_walk",
+   "area": "draw_distance",
+   "image": "car",
+   "role": "Entry of the forward walk along the track graph that fills the visible segment list.",
+   "pattern": [
+    "addiu sp,sp,-0x48",
+    "sw s5,0x34(sp)",
+    "addu s5,a0,zero",
+    "sw fp,0x40(sp)",
+    "addu fp,a2,zero",
+    "sw s7,0x3c(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "segment_walk_start",
+   "area": "draw_distance",
+   "image": "car",
+   "role": "Walk start: the walk length (segments ahead, capped at 10 for one player, 4 for two) is in s4 here.",
+   "pattern": [
+    "beq s4,zero,*",
+    "addu s3,zero,zero",
+    "sll s6,a2,2",
+    "ori v0,zero,0x8",
+    "bne s7,v0,*",
+    "addu v0,a0,s6"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "segment_walk_step",
+   "area": "draw_distance",
+   "image": "car",
+   "role": "Walk step compare against the walk length (s3 against s4).",
+   "pattern": [
+    "slt v0,s3,s4",
+    "bne v0,zero,*",
+    "ori v0,zero,0x8",
+    "lui v0,*",
+    "lw v0,*(v0)",
+    "lui at,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "unpack_list_walk",
+   "area": "draw_distance",
+   "image": "car",
+   "role": "Entry of the unpack-list walk: segments to keep unpacked, 10 in both directions.",
+   "pattern": [
+    "addiu sp,sp,-0x38",
+    "sw s5,0x24(sp)",
+    "addu s5,a0,zero",
+    "sw s4,0x20(sp)",
+    "addu s4,a2,zero",
+    "xori a2,s4,0x1"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "unpack_list_start",
+   "area": "draw_distance",
+   "image": "car",
+   "role": "Unpack-list walk start (s6 = segments to walk); rebalance ahead against behind here.",
+   "pattern": [
+    "blez s6,*",
+    "ori s3,zero,0x1",
+    "sll s7,a2,2",
+    "andi v0,s4,0x8",
+    "beq v0,zero,*",
+    "addu v0,a0,s7"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "segment_cache_lookup",
+   "area": "draw_distance",
+   "image": "car",
+   "role": "Entry of the decompression-cache search (segment, view): a segment is drawn only if it is in the 24-slot cache.",
+   "pattern": [
+    "addiu sp,sp,-0x8",
+    "lui v0,*",
+    "lw v0,*(v0)",
+    "nop",
+    "blez v0,*",
+    "addu a2,zero,zero"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "segment_cache_fill",
+   "area": "draw_distance",
+   "image": "car",
+   "role": "Cache fill: unpacks one segment per frame from the unpack list.",
+   "pattern": [
+    "lui v0,*",
+    "lbu v0,*(v0)",
+    "addiu sp,sp,-0x38",
+    "sw s5,0x2c(sp)",
+    "addu s5,a0,zero",
+    "sw s4,0x28(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "medium",
+   "usa": "matched"
+  },
+  {
+   "id": "track_mesh_near_a",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of a near track mesh renderer: four primitive lists (F3, F4, FT3, FT4), each {count, vertices, packets}, packets fixed per display buffer.",
+   "pattern": [
+    "addiu sp,sp,-0x40",
+    "sw s2,0x28(sp)",
+    "addu s2,a0,zero",
+    "sw s0,0x20(sp)",
+    "addu s0,a3,zero",
+    "sw s4,0x30(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "track_mesh_near_b",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of the second near track mesh renderer (same layout).",
+   "pattern": [
+    "addiu sp,sp,-0x30",
+    "sw s2,0x20(sp)",
+    "addu s2,a0,zero",
+    "sw s0,0x18(sp)",
+    "addu s0,a3,zero",
+    "sw s4,0x28(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "track_mesh_far_a",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of a far track mesh renderer (same layout); near FT4 faces go to the near-plane clipper.",
+   "pattern": [
+    "addiu sp,sp,-0x58",
+    "sw fp,0x50(sp)",
+    "addu fp,a0,zero",
+    "sw s6,0x48(sp)",
+    "addu s6,a1,zero",
+    "addu t6,a2,zero"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "track_mesh_far_b",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of the second far track mesh renderer.",
+   "pattern": [
+    "addiu sp,sp,-0x60",
+    "sw fp,0x58(sp)",
+    "addu fp,a0,zero",
+    "sw s7,0x54(sp)",
+    "addu s7,a1,zero",
+    "addu t6,a2,zero"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "segment_extra_mesh",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of the segment extra-mesh renderer (roadside or flat detail).",
+   "pattern": [
+    "addiu sp,sp,-0x90",
+    "sw s1,0x6c(sp)",
+    "addu s1,a1,zero",
+    "sw s2,0x70(sp)",
+    "addu s2,a2,zero",
+    "sw s0,0x68(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "medium",
+   "usa": "matched"
+  },
+  {
+   "id": "near_plane_clipper",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of the near-plane clipper: cuts FT4 faces near or across the camera plane into FT3 pieces from a bump pool (the only per-frame packets).",
+   "pattern": [
+    "addiu sp,sp,-0xf8",
+    "sw s6,0xe8(sp)",
+    "addu s6,a2,zero",
+    "sw s4,0xe0(sp)",
+    "addu s4,a3,zero",
+    "sw s1,0xd4(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "car_draw",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of the car draw: picks the model level per car (full or low), falls back when slots run out, then draws body, parts, wheels, lights, driver.",
+   "pattern": [
+    "addiu sp,sp,-0xa8",
+    "sw s5,0x94(sp)",
+    "addu s5,a2,zero",
+    "sw fp,0xa0(sp)",
+    "lui v1,*",
+    "lbu v1,*(v1)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "car_part_distance",
+   "area": "car_detail",
+   "image": "car",
+   "role": "Car draw: distance squared against 4,000,000 (lights and some parts dropped beyond 2000 units).",
+   "pattern": [
+    "slt t2,v1,t2",
+    "sw t2,0x58(sp)",
+    "addu t2,a0,v0",
+    "slt t2,a1,t2",
+    "addu a0,a0,v0",
+    "ori v0,zero,0x9c3f"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "car_wheel_distance",
+   "area": "car_detail",
+   "image": "car",
+   "role": "Car draw: distance squared against 10,000,000 (wheels dropped beyond about 3162 units).",
+   "pattern": [
+    "slt t2,a1,t2",
+    "addu a0,a0,v0",
+    "ori v0,zero,0x9c3f",
+    "sw a0,0x70(sp)",
+    "slt v0,v0,a0",
+    "xori v0,v0,0x1"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "car_level_fallback",
+   "area": "car_detail",
+   "image": "car",
+   "role": "Car draw: branch on the requested level (full or low) before the slot-cap test.",
+   "pattern": [
+    "bne t1,zero,*",
+    "ori v0,zero,0x1",
+    "lui v0,*",
+    "lbu v0,*(v0)",
+    "lui v1,*",
+    "lw v1,*(v1)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "car_level_cap",
+   "area": "car_detail",
+   "image": "car",
+   "role": "Car draw: compare of slots used against the per-frame cap for that level.",
+   "pattern": [
+    "slt v1,v1,v0",
+    "bne v1,zero,*",
+    "ori v0,zero,0x1",
+    "ori t1,zero,0x1",
+    "bne t1,v0,*",
+    "nop"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "car_slot_alloc",
+   "area": "car_detail",
+   "image": "car",
+   "role": "Track load: start of the per-level model slot allocation (copies of the full and low templates).",
+   "pattern": [
+    "addu s3,zero,zero",
+    "lui s4,*",
+    "addiu s4,s4,*",
+    "lui s5,*",
+    "addiu s5,s5,*",
+    "lbu v1,0x0(s4)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "car_slot_count",
+   "area": "car_detail",
+   "image": "car",
+   "role": "Slot allocation loop compare: copies made per level (the per-frame cap).",
+   "pattern": [
+    "slt v0,s1,s0",
+    "beq v0,zero,*",
+    "addu a0,s1,zero",
+    "addu a1,s2,zero",
+    "jal *",
+    "addu a2,s3,zero"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "car_slot_copy_call",
+   "area": "car_detail",
+   "image": "car",
+   "role": "Call of the template copy (one model copy from the bump heap per slot).",
+   "pattern": [
+    "jal *",
+    "addu a2,s3,zero",
+    "addiu s1,s1,0x1",
+    "slt v0,s1,s0",
+    "bne v0,zero,*",
+    "addu a0,s1,zero"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "car_template_copy",
+   "area": "car_detail",
+   "image": "car",
+   "role": "Entry of the template copy: copies template slot 0 of a level into slot n.",
+   "pattern": [
+    "addiu sp,sp,-0x30",
+    "sw s0,0x10(sp)",
+    "addu s0,a0,zero",
+    "sw s5,0x24(sp)",
+    "addu s5,a1,zero",
+    "sw s4,0x20(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "bump_heap_alloc",
+   "area": "car_detail",
+   "image": "car",
+   "role": "Entry of the game's bump-heap allocator (about 20 KB left in a race).",
+   "pattern": [
+    "addiu a0,a0,0x3",
+    "srl a0,a0,2",
+    "lui v0,*",
+    "lw v0,*(v0)",
+    "sll a0,a0,2",
+    "addu a0,a0,v0"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "car_body",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of the car body renderer (ot, ot length, model, ?, car, backface flip): four lit lists (G3, G4, GT3, GT4), packets fixed per display buffer.",
+   "pattern": [
+    "addiu sp,sp,-0x40",
+    "sw s2,0x28(sp)",
+    "addu s2,a0,zero",
+    "sw s0,0x20(sp)",
+    "addu s0,a2,zero",
+    "sw ra,0x38(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "car_part_a",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of a car part renderer (same list scheme as the body).",
+   "pattern": [
+    "addiu sp,sp,-0x30",
+    "addu t9,a0,zero",
+    "sw ra,0x28(sp)",
+    "sw s3,0x24(sp)",
+    "sw s2,0x20(sp)",
+    "sw s1,0x1c(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "medium",
+   "usa": "matched"
+  },
+  {
+   "id": "car_part_b",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of a car part renderer (same list scheme).",
+   "pattern": [
+    "addiu sp,sp,-0x60",
+    "sw s6,0x50(sp)",
+    "addu s6,a3,zero",
+    "sw ra,0x5c(sp)",
+    "sw fp,0x58(sp)",
+    "sw s7,0x54(sp)",
+    "sw s5,0x4c(sp)",
+    "sw s4,0x48(sp)",
+    "sw s3,0x44(sp)",
+    "sw s2,0x40(sp)",
+    "sw s1,0x3c(sp)",
+    "sw s0,0x38(sp)",
+    "sw a0,0x20(sp)",
+    "lw s2,0x48(s6)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "medium",
+   "usa": "matched"
+  },
+  {
+   "id": "car_part_c",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of a car part renderer (same list scheme).",
+   "pattern": [
+    "addiu sp,sp,-0xc8",
+    "sw s7,0xbc(sp)",
+    "addu s7,a0,zero",
+    "sw fp,0xc0(sp)",
+    "addu fp,a1,zero",
+    "sw s5,0xb4(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "medium",
+   "usa": "matched"
+  },
+  {
+   "id": "ghost_translucent",
+   "area": "car_detail",
+   "image": "car",
+   "role": "Makes the time-trial ghost's fixed model slot translucent.",
+   "pattern": [
+    "addiu sp,sp,-0x20",
+    "sll v0,a0,3",
+    "subu v0,v0,a0",
+    "sll v0,v0,2",
+    "addu v0,v0,a0",
+    "sll v0,v0,2"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "medium",
+   "usa": "matched"
+  },
+  {
+   "id": "driver",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of the driver (character) renderer: a 9-part model, drawn for every drawn car.",
+   "pattern": [
+    "addiu sp,sp,-0x60",
+    "sw s6,0x50(sp)",
+    "addu s6,a3,zero",
+    "sw ra,0x5c(sp)",
+    "sw fp,0x58(sp)",
+    "sw s7,0x54(sp)",
+    "sw s5,0x4c(sp)",
+    "sw s4,0x48(sp)",
+    "sw s3,0x44(sp)",
+    "sw s2,0x40(sp)",
+    "sw s1,0x3c(sp)",
+    "sw s0,0x38(sp)",
+    "sw a0,0x20(sp)",
+    "lw s1,0x18(s6)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "hills",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of the hills and far-scenery routine (also shapes the sky's bottom edge when its sixth argument is set).",
+   "pattern": [
+    "addiu sp,sp,-0x40",
+    "sw s3,0x24(sp)",
+    "lw s3,0x50(sp)",
+    "sw s4,0x28(sp)",
+    "addu s4,a2,zero",
+    "sw fp,0x38(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "hills_exit",
+   "area": "widescreen",
+   "image": "car",
+   "role": "Hills routine exit (`lw ra`): the hill record and sky packet are still in saved registers; extend the sky edge here.",
+   "pattern": [
+    "lw ra,0x3c(sp)",
+    "lw fp,0x38(sp)",
+    "lw s7,0x34(sp)",
+    "lw s6,0x30(sp)",
+    "lw s5,0x2c(sp)",
+    "lw s4,0x28(sp)",
+    "lw s3,0x24(sp)",
+    "lw s2,0x20(sp)",
+    "lw s1,0x1c(sp)",
+    "lw s0,0x18(sp)",
+    "addiu sp,sp,0x40",
+    "jr ra",
+    "nop",
+    "addiu sp,sp,-0x48"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "sky",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of the sky routine: gradient quad and draw environment from prebuilt packets per view and buffer, then the hills.",
+   "pattern": [
+    "addiu sp,sp,-0xa0",
+    "sw fp,0x98(sp)",
+    "addu fp,a0,zero",
+    "sw s5,0x8c(sp)",
+    "addu s5,a1,zero",
+    "sw s6,0x90(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "sky_quad_one_player",
+   "area": "widescreen",
+   "image": "car",
+   "role": "One-player sky: the gradient quad is about to be queued; widen its corners here.",
+   "pattern": [
+    "addu a0,s0,zero",
+    "addu v1,v1,s4",
+    "sll v1,v1,3",
+    "sll a1,s6,3",
+    "addu a1,a1,s6",
+    "sll a1,a1,2"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "sky_quad_two_player",
+   "area": "widescreen",
+   "image": "car",
+   "role": "AddPrim call queueing the sky quad for two players (the draw environment for one player).",
+   "pattern": [
+    "jal *",
+    "nop",
+    "lw ra,0x9c(sp)",
+    "lw fp,0x98(sp)",
+    "lw s7,0x94(sp)",
+    "lw s6,0x90(sp)",
+    "lw s5,0x8c(sp)",
+    "lw s4,0x88(sp)",
+    "lw s3,0x84(sp)",
+    "lw s2,0x80(sp)",
+    "lw s1,0x7c(sp)",
+    "lw s0,0x78(sp)",
+    "addiu sp,sp,0xa0",
+    "jr ra",
+    "nop",
+    "addiu sp,sp,-0x20"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "segment_props",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of the per-segment prop renderer: packets in a fixed table, slot per segment and buffer.",
+   "pattern": [
+    "addiu sp,sp,-0x38",
+    "sw s2,0x20(sp)",
+    "addu s2,a0,zero",
+    "sw s1,0x1c(sp)",
+    "addu s1,a1,zero",
+    "addu t0,zero,zero"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "medium",
+   "usa": "matched"
+  },
+  {
+   "id": "roadside_sprites",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of the object/roadside sprite renderer (FT4 packets in an array per buffer).",
+   "pattern": [
+    "addiu sp,sp,-0xa0",
+    "sw s5,0x8c(sp)",
+    "addu s5,a3,zero",
+    "sw s2,0x80(sp)",
+    "addu s2,zero,zero",
+    "sw ra,0x9c(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "medium",
+   "usa": "matched"
+  },
+  {
+   "id": "weather",
+   "area": "renderer",
+   "image": "car",
+   "role": "Entry of the rain/snow renderer: one packet per particle and buffer; positions random-walk each update.",
+   "pattern": [
+    "lui v0,*",
+    "lw v0,*(v0)",
+    "addiu sp,sp,-0x60",
+    "sw fp,0x58(sp)",
+    "addu fp,a1,zero",
+    "sw s3,0x44(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "weather_x_keep",
+   "area": "widescreen",
+   "image": "car",
+   "role": "Rain/snow drop screen-x keep test (`sltiu` against 0x201).",
+   "pattern": [
+    "sltiu v0,v0,0x201",
+    "beq v0,zero,*",
+    "nop",
+    "lh v0,0x12(v1)",
+    "nop",
+    "slti v0,v0,0xc9"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "segment_extra_x_keep",
+   "area": "widescreen",
+   "image": "car",
+   "role": "Segment extra mesh screen-x keep test (offset then `sltiu` against 0x38f).",
+   "pattern": [
+    "sltiu v0,v0,0x38f",
+    "beq v0,zero,*",
+    "nop",
+    "lui t5,*",
+    "addiu t5,t5,*",
+    "sh zero,-0x14(s2)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "race_frame",
+   "area": "renderer",
+   "image": "game",
+   "role": "Entry of the race overlay's frame function (update, race draw, frame end).",
+   "pattern": [
+    "addiu sp,sp,-0x18",
+    "sw ra,0x14(sp)",
+    "jal *",
+    "sw s0,0x10(sp)",
+    "jal *",
+    "nop",
+    "lui v1,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "menu_frame_end",
+   "area": "pacing",
+   "image": "menu",
+   "role": "Entry of the menu overlay's frame end (library VSync(0): 60 fps).",
+   "pattern": [
+    "addiu sp,sp,-0x18",
+    "addu a0,zero,zero",
+    "sw ra,0x14(sp)",
+    "jal *",
+    "sw s0,0x10(sp)",
+    "jal *",
+    "addu a0,zero,zero"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "track_face_x_keep",
+   "area": "widescreen",
+   "image": "car",
+   "role": "Track mesh corner screen-x keep test: `addiu x,x,0x20; andi 0xffff; sltiu v0,v0,0x240` (keep if any corner is in -32..543). Four per track mesh renderer.",
+   "pattern": [
+    "addiu v0,v0,0x20",
+    "andi v0,v0,0xffff",
+    "sltiu v0,v0,0x240",
+    "*"
+   ],
+   "site_offset": 8,
+   "expect_count": 20,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "clip_outcode_x",
+   "area": "widescreen",
+   "image": "car",
+   "role": "Near-clip outcode: `sltiu v0,v1,0x201` = corner inside 0..512. Four per far track renderer.",
+   "pattern": [
+    "nop",
+    "sltiu v0,v1,0x201",
+    "beq v0,zero,*"
+   ],
+   "site_offset": 4,
+   "expect_count": 8,
+   "confidence": "high",
+   "usa": "matched"
+  }
+ ]
+}

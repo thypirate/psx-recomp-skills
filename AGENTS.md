@@ -10,12 +10,14 @@ Entry point for coding agents that do not load Agent Skills automatically.
   playtester, and working with several agents.
 - `skills/syphon-filter-engine/`: engine knowledge and hook-site signatures for the PS1 Syphon Filter games
   (SF1, SF2, SF3), used on top of `ps1-recomp`.
+- `skills/porsche-challenge-engine/`: engine knowledge, a packed-code decoder and hook-site signatures for the PS1
+  racing game Porsche Challenge, used on top of `ps1-recomp`.
 
 ## If you are working on a PS1 recomp project
 
 Read `skills/ps1-recomp/SKILL.md` first. It is short and says which file in `skills/ps1-recomp/references/` to read
 for the task at hand; read only those. Scripts are in `skills/ps1-recomp/scripts/` (run them with `--help` first). For a Syphon Filter game, also read
-`skills/syphon-filter-engine/SKILL.md`.
+`skills/syphon-filter-engine/SKILL.md`; for Porsche Challenge, `skills/porsche-challenge-engine/SKILL.md`.
 The game project's own instruction files and the framework's `psxrecomp/CLAUDE.md` take precedence over this skill.
 
 ## If you are editing this repository

@@ -53,6 +53,7 @@ python -m venv .venv
 .venv/bin/pip install "git+https://github.com/agentskills/agentskills#subdirectory=skills-ref"   # Windows: .venv\Scripts\pip
 .venv/bin/skills-ref validate skills/ps1-recomp
 .venv/bin/skills-ref validate skills/syphon-filter-engine
+.venv/bin/skills-ref validate skills/porsche-challenge-engine
 python -m py_compile skills/*/scripts/*.py
 ```
 
