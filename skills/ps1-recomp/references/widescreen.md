@@ -16,6 +16,9 @@ widened margin shows geometry the 4:3 game never had to draw correctly, so every
 1. Turn it on with the framework's generic path and play: menus/movies/briefings stay 4:3 if the title marks
    gameplay correctly (a game-mode detector). Black areas, missing walls and objects popping at the sides are what
    is left to find.
+   Config notes: a native-wide 3D title without per-primitive tags needs `[widescreen] gte_game_mode = true` even
+   when `gameplay_state_addr` gates gameplay, or the 2D-scene classifier pillarboxes it. `psx_ws_x_margin()` stays
+   non-zero whenever widescreen is configured, also in scenes presented 4:3: never read margin 0 as "4:3 scene".
 2. Find **every** 4:3 screen-bounds test (hook-sites.md, steps 1-3) and widen it by the extra margin, only while a
    wide view is active, so 4:3 runs the original comparison:
    - per-vertex "off screen" flags set from `|SX| > constant`;
@@ -63,6 +66,11 @@ The worst widescreen bugs are polygons with a vertex behind or beside the camera
   while the floor went on. The fix, in the framework: map each half's draw area to its frame (only while the
   vertical split is on) and stop each half's wide scissor at the split line. Then check each half at 4:3, 16:9
   and the widest mode, and that the HUD and menus did not move.
+
+- **Top/bottom split line.** On one racer the black line between the two views is no drawn bar: it is where each
+  view's draw area ends and the game's own near polygons stop. In the margins the scene ran through it. Shrinking
+  each draw area by one row blackened the margins but showed stale pixels in the 4:3 part. Still open there; a host
+  strip drawn only in the margins is the likely fix. That port kept two players at 4:3 meanwhile.
 
 ## Limits to accept
 

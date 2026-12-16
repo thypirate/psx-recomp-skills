@@ -10,8 +10,9 @@ Usage:
   python3 -I scripts/psxexe_to_elf.py <BOOT_EXE> <out.elf> --overlay OVERLAY.BIN@0x80xxxxxx ...
 
 --overlay copies an overlay into the EXE image at its load address, producing a snapshot of RAM for
-one game phase. The target range must be all zero in the EXE (the reserved overlay arena) and inside
-the image; anything else is refused, so a wrong address cannot silently overwrite code.
+one game phase. The target range must be all zero in the EXE (the reserved overlay arena); anything
+else is refused, so a wrong address cannot silently overwrite code. An overlay that starts or ends past
+the EXE image (a slot after the EXE's BSS, common) grows the image with zero bytes up to it.
 """
 
 import argparse
@@ -68,7 +69,9 @@ def main():
         addr = int(addr, 0)
         blob = Path(path).read_bytes()
         lo, hi = addr - load, addr - load + len(blob)
-        assert 0 <= lo and hi <= len(code), f"{path} @ {addr:#x} falls outside the image"
+        assert 0 <= lo, f"{path} @ {addr:#x} starts below the image's load address"
+        if hi > len(code):
+            code.extend(bytes(hi - len(code)))  # slot past the EXE image: zero fill up to it
         assert not any(code[lo:hi]), f"{path} @ {addr:#x} would overwrite non-zero bytes"
         code[lo:hi] = blob
         print(f"  overlay {Path(path).name}: 0x{addr:08x}-0x{addr + len(blob):08x}")

@@ -18,3 +18,4 @@
 0x00000000  skills/ps1-recomp/scripts/psxexe_to_elf.py  # ELF e_flags value for MIPS I
 0x80159000  skills/ps1-recomp/references/hook-sites.md  # made-up example of sign-extended lui+offset
 0x80169000  skills/ps1-recomp/references/hook-sites.md  # made-up example of sign-extended lui+offset
+0x80200000  skills/ps1-recomp/references/camera-and-draw-distance.md  # first byte past the 2 MB of main RAM (start of the 8 MB mode extra RAM)

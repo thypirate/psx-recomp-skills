@@ -16,6 +16,10 @@ against the other by switching ports. Framework docs: `docs/TCP_COMMANDS.md`, `d
 ## Setting up Beetle
 
 - Build per the framework's Beetle doc for your OS, apply the `beetle_*.patch` hooks, build `psx-beetle`.
+- Apply the hook patches in the order the framework doc's loop uses, not alphabetical order. With mingw the
+  STATIC_LINKING archive comes out named `.dll`; copy it to the archive name the runtime build expects. A Beetle
+  checkout shared by several ports can vanish under one of them: give each port its own patched copy and check the
+  link target before building.
 - Beetle picks its BIOS by file name and region; without the expected name it may silently boot its own OpenBIOS.
   Copy the user's BIOS under the name it expects into a gitignored folder, and check its log for the BIOS hash.
 - Some protocol details differ: Beetle may ignore `quit` (stop the process you started, by its PID), its `ping`

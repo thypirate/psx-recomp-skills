@@ -34,6 +34,9 @@ already saved settings.
   (strong sharpening made small faces and far textures sparkle on one port); make sure "0" really means off.
 - Anti-aliasing and supersampling are player choices; measure cost.
 
+- Live switches for A/B runs (debug server): `texture_filter` mode 0..3, `dithering` 0 off / 1 on / 2 fine,
+  `post_shader` with a path (empty = off). Compare with `present_shot` from the same savestate and frame.
+
 ## Is the artifact ours?
 
 A visual report on an enhanced build (squares in the sky, a flickering seam) is often in the game's own data. Before
@@ -58,6 +61,10 @@ PS1 movies (STR) are decoded by the MDEC into either:
   (title backgrounds with menus on top). A 24-bit-only movie filter misses these; recognising uploads whose source
   is recent MDEC output and filtering them as they enter the high-resolution framebuffer fixed one title screen,
   while menu text drawn afterwards stayed sharp.
+
+Check that the filter reaches the movie at all: not every game's frames take the path the filter recognises. On
+one game the intro movie gave 0 on the filter counters (`fmv_upload_filter` uploads, `fmv_filter` 24-bit frames),
+and filtered and nearest pictures matched to the pixel: leave the filter out and log the path as open.
 
 Measure before choosing: a typical cutscene is 512x240 letterboxed and stretched by non-integer factors, so nearest
 filtering makes uneven 2-3 pixel columns. On one port bicubic cut jaggies by about 70% with the same sharpness;

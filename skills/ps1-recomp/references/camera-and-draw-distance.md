@@ -99,6 +99,12 @@ handle those polygons, or collision trades one bug for another.
   port that aims to feel like the original may not want it, even as an option. One port shipped Far, Farther and
   Maximum and then removed all three, keeping only the level-of-detail fix below (it removes a flaw of the original
   and changes nothing else in the level).
+- **Three separate limits.** Raising one alone may change 0 pixels: (1) the walk or visibility length (track
+  segments ahead), (2) the streamed-geometry cache that must hold the extra pieces (rebalance pieces ahead against
+  pieces behind), (3) the ordering-table depth cut (OTZ past the table length is dropped). Halving the GTE's
+  average-Z scale factors (ZSF3/ZSF4) doubles the depth that fits, at the cost of coarser near sorting. On one racer
+  the depth cut was the real limit; with it halved, 18 segments ahead and 5 behind (was 10 and 10) about doubled what
+  was drawn with no slowdown, and the user chose it as the default after a playtest.
 - Removing a shipped option: keep the package, feature and option ids so the player's saved settings still load,
   and change only the names shown in the menu. Keep the old test-run override (environment variable) in RAM gates
   or A/B scripts that still run base builds which have the option, pinned to the original value.
@@ -125,4 +131,10 @@ handle those polygons, or collision trades one bug for another.
   - Measure the busiest frames on every level, standing and moving, with and without the feature. A sibling game
     may run much closer to the end: one game peaked at about two thirds with full models, its sibling at 94% in
     one opening scene (90% without them), where the fallback then trips briefly.
+- **More full models than the heap allows.** A game may keep a fixed number of model copies per frame (one racer:
+  one full and three simple car models for one player, and a fifth car in view was not drawn). With the framework's
+  8 MB RAM mode, swap the game's bump-heap pointer into the upper 6 MB around each extra copy, and decide at draw
+  time from RAM (copy pointer at or above 0x80200000), not from a host flag, so savestates stay consistent.
+- **Full models at a distance expose culling errors.** The simple model hid integer NCLIP mistakes: far full-model
+  cars showed black bars (inner faces through the body). Precise culling (PGXP NCLIP on exact positions) fixed it.
 - Not every distant flicker is LOD: check whether the model actually has a far version before blaming the swap.
