@@ -19,6 +19,12 @@ wrong conclusion on a real port before it was found. Framework docs: `docs/HOST_
 - Frame-period maxima in scripted runs include harness pauses (screenshot writes, RAM hashes, burst captures). Note
   the frames where the harness acted, and read p95 next to the maximum.
 
+- **Compare cost as CPU time per vblank**, with the in-between governor off and old and new runs interleaved or side by
+  side. The number of drawn in-betweens is no measure of cost: the same build drew between 5 and 274 of about 280
+  under changing load.
+- **Measure a race or level start on a warm process.** The first seconds after a launch add the runtime's own start-up
+  work (about 20 ms per vblank on one port). Reload the savestate in the running game and measure from there.
+
 ## Keep the measurement from changing the result
 
 - Polling the debug server once a second slowed one game (44-47 pictures a second polled, 56-60 unpolled). Read

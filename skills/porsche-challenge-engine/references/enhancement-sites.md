@@ -33,7 +33,11 @@ geometry (ps1-recomp `references/smooth-motion-60fps.md`).
 - **HUD:** the rev needle goes through the GTE: keep it out of tagging and the motion field. Anchor additions at the
   end of the last scene primitive (some HUD is linked first). CLUT uploads in the list are palette animation: accept
   them.
-- **Two players** stay at 30 fps: gate on the player count.
+- **Two players:** the list goes out through the plain DrawOTag call, not the one with a draw environment. Map the lower
+  view's draw area to its buffer, put the view in every key, and fit one camera per view. Without the view, one car is
+  paired across both cameras (spikes over player 2's car).
+- **Keys that were too weak:** roadside trees (add the corner record), tyre marks (record, start point and corner number; the
+  renderer's argument is the buffer index), and the 2D pool's upper end (the demo's logo).
 - **Results on the USA disc:** in-betweens drawn on 95-100% of repeated frames on all 12 tracks, the championship
   race and time trial, at most about 10 ms each; RAM identical with 60 fps on and off when halted at the same frame.
 
@@ -51,8 +55,15 @@ geometry (ps1-recomp `references/smooth-motion-60fps.md`).
   themselves (they go through the GTE).
 - **HUD** stays centred 4:3.
 - **Thin light streaks** at the edges with the camera close to scenery disappeared with PGXP.
-- **Two players:** the views widen and the sky fills, but the black line between them stops at the 4:3 edges (no
-  drawn bar to widen). Open; the port kept two players at 4:3.
+- **Sky, two traps:** search the hill line only among hills linked in this frame, and give a moved corner the colour the
+  gradient has at its place. Without both, the sky flickers on tracks with hills at the wide edges.
+- **Two players:** the views widen and the sky fills, but the black line between them stops at the 4:3 edges. Link two
+  black one-row quads into the finished list, one per view, marked to reach the wide edges.
+- **Loading screen and opening wipe:** show the load 4:3 and clear the margins, but keep "restart race" wide. Stretch the
+  wipe's right rectangle to the wide edge, and give the game its own values back when it reads the packet.
+- **Splitter pools:** move them to the 8 MB RAM with more room (peaks seen: 1,035 quads and 1,372 triangles), and drop
+  pieces out of view in both this frame and the last. The larger pools alone cost 13% CPU at a two-player start; with
+  that drop and a cheaper pairing it was 5%.
 
 ## PGXP and close-up sorting
 

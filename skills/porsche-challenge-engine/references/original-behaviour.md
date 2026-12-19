@@ -15,8 +15,17 @@ precise culling and 60 fps all off (and, where it says so, at 4:3).
   the low model there, so the original never shows it.
 - **A fifth car in view is not drawn** (per-frame model slots run out). Fixed only with the full-car option and the
   8 MB RAM mode.
+- **Gaps in the road beside the car** (bumper view, car at an angle), with old pixels and HUD traces in them: in the
+  original too (renderer, "Near ground and tyre marks"). Fixed with a true clip test and one more split level.
+- **A car beside the camera misses a panel** for about 3 frames: in the original too. Fixed by moving too-near corners to
+  the near limit.
+- **Sky in place of the ground around player 2's car** at the start: the splitter's pools are full. A smaller gap shows
+  with every feature off; wide views make it worse.
+- **A small red piece in the front wheel arch** at the USA start, and **a blue post behind the car** at the Stuttgart
+  start: in the original. Left as they are.
 - **Faint driver behind tinted glass** in the chase view: the same in the game frames.
-- **The attract demo** uses TV-style cameras through its own draw path: the far view does not apply there.
+- **The attract demo** uses TV-style cameras with a segment list and view start of their own: far-view hooks on the race
+  path do not fire there. Hook that path too.
 - **Race slowdown (inferred):** a frame that takes longer than 2 vblanks slows the race; it does not skip.
-- **Open, not yet explained:** a "time up / game over" screen where the far hillside and the banner alternated with
-  a frame without them (seen once by the playtester; not reproduced on two tracks).
+- **Not the original:** a "time up" or retry screen that alternates between two pictures above the horizon was the port's own
+  widened sky. Its bottom edge rose above the game's line and left a band that nothing draws.

@@ -35,6 +35,13 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
   returns), nor classify a GTE store by the nearest GTE command above it (branches): use the store pattern. Diff the
   generated list against a whole-image scan of every `swc2` screen-XY store. One port's generator had missed 70 of
   160 stores; car bodies, drivers and roadside sprites bent in every in-between.
+- **Keep the buffer index out of the key.** Some renderers take the display buffer as an argument. An instance key
+  built from the arguments then never matches the frame before (tyre marks blinked), or matches only every second
+  frame. Key by the record, and add something that changes when a record is reused (the point where a mark began).
+- **Billboards need more than their own corners.** A tree or bush drawn around its projected foot has local corners
+  that hold only its size, and one renderer call may draw a whole list. Two trees of one size then share a key, and
+  an in-between stretches a tree from one place to the other: a one-frame spike across the screen. Add the object's
+  record to the key.
 - **Read projections without PGXP if you can.** A build flavour that changes the savestate layout (PGXP) makes the
   whole save library unusable; rebuilding the projection from GTE state at the hook avoids that.
 
@@ -126,6 +133,10 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
   geometry that leaves the view: black wedges at the screen edges in the in-betweens.
 - **A HUD drawn through the GTE** (rev-counter needles, rings) must stay out of tagging, pairing and the motion
   field. Check in-betweens against game frames for the HUD, not only the 3D scene.
+- **Find both ends of the 2D packet pool.** A HUD range taken from a race was too short for the attract demo, whose
+  logo uses more 2D packets. The logo's last piece was HUD in one display buffer and scenery in the other, so it
+  jumped sideways in every second in-between. Take the range from the pool's own limits, not from the packets
+  seen in one scene. Move full-screen wipe rectangles with the scene, not with the HUD.
 - **CLUT uploads inside the draw list** are common in racers (palette animation). Refusing such a frame dropped
   every in-between on those tracks; accept uploads outside the draw area.
 - **Where in-between additions go.** When the HUD sits in the same list as the scene, "append after the scene
@@ -201,6 +212,15 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
   give every triangle its view (the draw area's clip rectangle: full, left, right), mix the view into the tags in
   split screen, let corners the renderer did not draw itself (subdivision pieces) take the view of the renderer call
   that made them, and fit the camera map for entering geometry per view.
+  A top/bottom split on a racer had the same fault: spikes over the second player's car at the start. Set the view
+  at the first call of each view and mix it into every instance key, also for cars, wheels and effects. Fit one
+  camera per view, take the larger turn of the two for the cut test, and compare scenery only within one view.
+  Count ambiguous corners, accepted fits and guessed corners before and after: 99 to 0, 45% to 100%, and 21,671
+  to 757 on that port.
+- **Dropping geometry is safe only against both frames.** An in-between position is a straight mix of the older and
+  the newer one, so a piece out of view now can still show in between. Drop it only when all its corners are beyond
+  the same side of the view in both frames, with a margin of a few pixels. Test in homogeneous coordinates
+  (x < left * z), where a corner behind the camera also counts correctly.
 - **Reproduce an in-between bug deterministically.** Savestate, an input route that starts at the load, a
   `present_shot` burst at a fixed vblank after the load, then a corner dump of the bad in-between. Probe one wrong
   pixel: list the older and newer corners of the triangles that cover it. On the split-screen wedge the older
@@ -233,6 +253,17 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
   framework's render thread (`[video] render_thread`, `docs/RENDER_THREAD.md`) builds and presents the in-betweens
   beside emulation: in one heavy level 59.4 vblanks a second with it, 50.0 without, with identical RAM, game frames
   and in-between images. Two frames in flight (its default) gave the same input-to-swap latency as one.
+
+### Cost of the pairing itself
+
+A profile of one port's busiest scene (a two-player race start) gave these, none of which changed the picture:
+
+- Medians by full sort took 5% of the time. A selection (quickselect) gives the same value. Test it against the
+  sort on random input, with many equal values.
+- A hash that scatters neighbouring packet words over a table of several MB makes every lookup a cache miss (4%).
+  Hash the address of a group of 16 words and keep the words of a group together.
+- Clearing large tables every frame costs more than using them. Give each entry a generation number instead.
+- Look up a triangle's older twin once, not once per corner.
 
 ### A governor that skips in-betweens
 

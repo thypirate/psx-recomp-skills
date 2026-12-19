@@ -331,6 +331,13 @@ re-read the camera heading after loading it and steer to the sweep's heading (di
 - Before calling a dark or flashing frame a 60 fps bug, run the same input at 20 fps and on Beetle and compare the
   series. Detectors also trip on camera shake, gunfire and rotors; a real in-between bug shows as A-B-A across
   single presents (a present that differs from both neighbours while they agree).
+- **Find holes with a loud colour.** In a temporary build, fill the frame with magenta before the scene is drawn and
+  count the pixels that stay magenta. The same trick proves that geometry you drop was out of view: paint it instead
+  of dropping it. Paint only while the list is sent and restore the colour after it: games copy a packet's colour
+  to its neighbours, and those then count as false hits.
+- After a savestate load, the first few frames shown were drawn before the save (about 5 on one port): compare later ones.
+- To test an effect that depends on the place (tyre marks belong to the piece of road they start on), make it at the
+  spot under test, not at the start line.
 - In one framework version the runtime's present-image ring stayed empty with an OpenGL hidden window: use
   `present_shot` bursts there.
 - Render-path check: force the in-between's blend factor to 1 (a debug command) and compare it with the next game

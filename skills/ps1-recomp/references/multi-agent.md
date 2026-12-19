@@ -135,6 +135,19 @@ merges each into its *base feature branch*, not into main. The site shows them m
   from the top branch, or ask the user how to recover.
 - A pull request left open whose changes are already on main changes nothing; close it, with the user's OK.
 
+## One tested tree, several branches
+
+When many fixes were tested together in one working tree and each needs its own branch:
+
+1. Commit the whole tested tree to a local branch and tag it. Never push it.
+2. Build each branch from the updated main with only its own hunks. Split by place in the file, so that two branches
+   never change the same or neighbouring lines; fixes that share lines belong in one branch, as separate commits.
+3. Compile every commit, not only the branch tips.
+4. Merge all branches in a temporary worktree and compare the result with the tag. It must be empty, or differ only in
+   comments: then the playtest still counts for what you push.
+5. A framework submodule needs one commit that holds all its fixes. Stack the framework branches, point the game at the
+   top one, and ask for merge commits: a squash or rebase changes the hash the game pins.
+
 ## Different agent tools
 
 If the user runs several agent tools (for example one for input/camera work and one for renderer work), give each

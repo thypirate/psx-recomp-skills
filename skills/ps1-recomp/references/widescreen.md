@@ -67,10 +67,32 @@ The worst widescreen bugs are polygons with a vertex behind or beside the camera
   vertical split is on) and stop each half's wide scissor at the split line. Then check each half at 4:3, 16:9
   and the widest mode, and that the HUD and menus did not move.
 
+- **The wide margin shows scenes you did not think of.** Check these on every game, in both display buffers:
+  - A loading screen drawn after the race or level code is already loaded counts as gameplay, and is shown wide with
+    old pictures in the margins. "Code loaded, tick 0" also holds for "restart", where the wide view must stay: tell
+    the two apart by where the game came from.
+  - Opening wipes, irises and letterbox bars stop at the 4:3 edge. When you stretch such a packet, check who reads it:
+    one game computes the next frame's wipe from its own packet, so it needs its original values back there.
+- **Stale packets in a search.** Code that looks through a game's packet pool (for example for the hill line at the
+  wide edge) also finds packets of objects that were not drawn this frame, one set per display buffer. The result
+  changes from buffer to buffer, and a sky built on it flickers. Follow this frame's ordering-table links and use
+  only the packets you meet there.
+- **A moved gradient corner needs a new colour.** When you move the corners of a gradient (sky) quad, give each the
+  colour the original gradient has at that place, or the whole sky changes brightness with the corner. Keep the
+  original colours in guest memory, so a savestate holds both. In-betweens must mix colour and position together.
+- **A widened edge must not uncover anything.** With a frame that is never cleared, a band the new shape leaves open
+  shows old pixels, different per buffer. Only ever extend past the original line.
+- **Near-ground pools.** Games that split the ground near the camera take the pieces from a small fixed pool, and
+  drop every piece once it is full. A wide view or a second player fills it: one view showed sky in place of the
+  ground around the car. Count the peak use per frame before and after widening. With the 8 MB RAM mode, move the
+  pool up there with more room. Then drop pieces that are out of view, before they are split again: that is where
+  the time goes (see smooth-motion-60fps.md, "Dropping geometry is safe only against both frames").
+
 - **Top/bottom split line.** On one racer the black line between the two views is no drawn bar: it is where each
   view's draw area ends and the game's own near polygons stop. In the margins the scene ran through it. Shrinking
-  each draw area by one row blackened the margins but showed stale pixels in the 4:3 part. Still open there; a host
-  strip drawn only in the margins is the likely fix. That port kept two players at 4:3 meanwhile.
+  each draw area by one row blackened the margins but showed stale pixels in the 4:3 part. Fix: when the finished
+  list is sent, link two black quads of one row into it, one per view, drawn last in that view, and mark them to
+  reach the wide edges. Do it before any hook that records the list, or the line is missing from the in-betweens.
 
 ## Limits to accept
 

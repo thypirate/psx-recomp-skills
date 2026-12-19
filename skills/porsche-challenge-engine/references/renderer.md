@@ -73,9 +73,41 @@ port's first list missed 70 of 160.
 - The car draw culls faces with NCLIP on whole-pixel screen positions. At the distances where the game draws the
   low model this never shows; full models that far show inner faces through the body as black bars.
 
+## Near ground and tyre marks
+
+- Two near renderers hand ground quads close to the camera to a recursive splitter (two levels, each into four pieces,
+  plus triangles along the edges). It takes its packets from two pools per frame, shared by both views: 700 quads and
+  160 triangles. Once a pool is full, every further piece is dropped.
+- A quad with no corner on screen is dropped when its corners' outcodes agree. A corner behind the camera adds no bit,
+  so the quad under the car can count as "all on one side" and leave a gap in the road. Pieces that still cross the
+  camera plane after two levels are dropped too.
+- The splitter tests a piece against the sides of the view, not above or below it, and splits pieces behind the camera
+  again. At a two-player start about 4 pieces in 10 were built for nothing.
+- The race draws with its stack in the scratchpad, next to a live matrix stack: there is no room for a third level.
+- Tyre marks are flat quads in their own records. A piece with one end nearer than H / 2 is left out whole. The
+  renderer's argument is the display buffer, not the mark.
+
+## Cars beside the camera
+
+- For a car at the low level nearer than 200 units, or the view's own car, the game sets a close-up flag and draws with the
+  matrix and H halved, so faces survive to half the distance. A car at the full level never gets the flag.
+- The driver's headrest is a semi-transparent quad, drawn after the head.
+
+## 2D packets and the race opening
+
+- All 2D packets (HUD, demo logo, text) come from one pool that ends where the sky's packets begin. The attract demo
+  fills almost all of it, a race much less.
+- The race opens in a window that grows from the left edge: black rectangles above, below and to the right. Each
+  frame's rectangle is computed from the other buffer's packet.
+- The loading screen is a 4:3 picture drawn while the race code is already resident, with race phase 0 and tick 0.
+  "Restart race" passes through the same state for about 2 s.
+- The logo screens at the start fade by drawing the screen over itself, darker, every frame.
+- Hills out of view keep their old packets, one set per buffer. Only the ordering table tells which were drawn.
+
 ## Two players
 
 A top/bottom split: one draw area per half (rows 0-119 and 120-239, offset y 120 for the bottom half; the second
 buffer 240 rows lower). The draw environments are rebuilt every frame after the sky's AddPrim and are stable when
 the ordering table is sent. The scene is drawn once per view; each player has its own track packets. The black
-line between the views is not a drawn bar: it is where each draw area ends and the near polygons stop.
+line between the views is not a drawn bar: it is where each draw area ends and the near polygons stop. Both views draw
+every car and character through the same calls and records.

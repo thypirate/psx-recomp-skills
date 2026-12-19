@@ -121,6 +121,26 @@ vertex stores of the car and driver renderers for selective depth (`psx_mod_pgxp
 `psx_mod_set_selective_depth`) while their depth is under a limit, so they sort by real depth at any distance. Keep
 it behind the car-detail option, so "original" keeps the game's order.
 
+See-through parts are a separate case. A cutout such as a headrest can be a semi-transparent polygon, drawn after the
+head in front of it, and a depth test for opaque polygons only leaves it on top. Test marked see-through polygons
+too, but let them write no depth (on the fork thypirate/psxrecomp: `psx_mod_set_selective_depth(2)`). Do not mark the
+car's shadow on the ground: it broke into slivers.
+
+## Models torn open beside the camera
+
+The GTE flags a corner nearer than half the projection distance H, and renderers leave out every face that has one.
+A car passing the camera then misses a door or a wing for a few frames. The original does this too.
+
+- **Look for the game's own close-up path first.** One racer halves the matrix and H for near cars, so that faces
+  survive to half the distance, but only on the branch of the low model. Forcing the full model skipped it and tore
+  the car open. Take the game's own test on your branch too.
+- **Closing the rest:** just before the transform, move a too-near corner straight forward to the limit, if the face
+  has another corner in front. All faces that share the corner get the same point, so the body stays closed.
+- **Not while the camera is inside the model's outline.** An intro camera that flies through a car then sees the
+  faces the game leaves out, as large dark shapes. Find the camera in the model's axes by inverting the GTE matrix.
+  Its rows can have different scales (the first two carry the screen's shape): divide each by its own squared length.
+- Long flat pieces on the ground (tyre marks) are better cut at the near depth than moved.
+
 ## Subdivided near polygons
 
 Games cut big near polygons into pieces on screen, placing new corners at screen midpoints (sometimes with a
