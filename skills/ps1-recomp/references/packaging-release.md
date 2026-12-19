@@ -35,6 +35,18 @@ executable; keep them local and private.
   with the CUE only and once with CUE + BIOS. A published kit failed without a BIOS because the static overlay pass
   required the retail BIOS for its BIOS-resident recipes; CI with a stand-in disc did not catch it. Get the user's
   OK on a locally built kit before publishing.
+- **Give the test build a player's PATH too**: the system folders only, so a compiler, CMake or Python that only a dev
+  PC has cannot hide a missing one. A kit script that opens the file manager at the end can be kept quiet by putting
+  a harmless program with that name (`explorer.exe`) first on that test PATH. Run the CUE-only and the CUE + BIOS
+  build at the same time, each in its own folder with its own empty compiler cache, to halve the wait.
+- **Say what a dev-PC test does not cover.** With the toolchain pack already installed, the first-time download is
+  untested; a build through the kit's script does not test the setup window's buttons. Name both in the report, and
+  leave an unbuilt, freshly extracted kit for the user's own click-through.
+- **Test the kit the CI made, too.** The release workflow's dry run (kits built and checked, nothing published)
+  keeps its kits as artifacts, and CI only ever has a stand-in disc. Download the Windows one
+  (`gh run download <run> -n <artifact>`), build it from the real disc, boot it and audit it before the publishing
+  run. On one port this took about 2 minutes to build, and it checks the parts only CI makes (the setup host and the
+  compiler-cache seed from its runner).
 - The packaging script archives `HEAD`. To test uncommitted work, use a throwaway clone with local submodule URLs
   and temporary commits, or archive a tree made from a temporary index, which leaves the real index and history
   alone:
@@ -138,6 +150,30 @@ executable; keep them local and private.
   - On a framework with only the first fix, the next Generate and rebuild registered the versioned pack folder
     (second bug above): check the user environment after a test and restore it.
 
+## Porting the release tooling from a sibling port
+
+Copying a finished port's kit scripts, workflows and player texts and renaming the game took one port from nothing to
+a tested local kit in one session. What the rename does not do:
+
+- **Rename the long forms first** (file names, serial, product name, environment prefix), then the bare game name. A
+  blanket replace also rewrites history and comparisons: "ported from <sibling> 2" became "ported from <this game> 2".
+- **Search the result for what belongs to the other game**: its short name, characters, "mission" or "level" wording,
+  temporary-folder prefixes, debug port range, the sibling's repository name in `VERSION.txt`. Comments count.
+- **Write the player texts again from this game's option manifests and launcher**, not from the sibling's text. Check
+  every label you quote against the launcher source.
+- **Read the option descriptions against the code.** One mod description still said two-player stays at 30 fps after
+  that feature had gone to 60. Descriptions go stale when a feature grows, and players read them.
+- **Give the smoke test this game's own signal.** The sibling's state address means nothing here. A good one is the
+  word that names the loaded code file or overlay: "the menu code is loaded" needs no input and is the same with
+  every BIOS (pipeline.md, "4. Boot smoke test").
+- **Do not inherit its bugs.** Compare each copied script with this skill's version first: the sibling still had the
+  version script that skips commits under merge pull requests ("Versions from commit subjects" below).
+- **Scaffold defaults hide in the setup host's config**: the executable name it forwards to, the environment prefix and
+  the missing rebuild flags were all wrong there. After a kit build, start the kit's root launcher and check that the
+  process that answers is the built game.
+- Changelog "Fixed" entries in a first release are faults of the original game that the port corrects. Faults the
+  port itself had during development were never released: leave them out.
+
 ## Executable audit
 
 For anything that does ship an executable (test zips, the setup host):
@@ -151,6 +187,12 @@ For anything that does ship an executable (test zips, the setup host):
   45 s with numpy and caught planted 33-byte runs. A fresh worktree has no tools environment and the toolchain pack's
   Python has no numpy: create the project's Python environment with numpy, and make the packaging script name that
   Python explicitly instead of taking whichever comes first on the path, or the audit fails.
+- **Packed game code needs its own comparison.** When the disc holds the game's code compressed (overlays.md), the
+  executable could contain the whole unpacked game and still share no run with the disc. Unpack the files in memory
+  with the project's own recipe, check them against the recipe's hashes, and compare with those bytes as well.
+- **Keep a positive control.** "Clean" means nothing until the audit has caught something: plant a few hundred bytes of
+  the unpacked code in a random file and check that it is reported with the right source and offset. Repeat after
+  every change to the audit.
 
 ## Versions from commit subjects
 
@@ -213,6 +255,11 @@ merge, give `git commit-tree` two `-p` parents. Nothing in the branch, index or 
   port reached X.Y.3 that way). If the release commit is already pushed, never rewrite it: add a second
   `chore: release X.Y.Z` at the tip with the changelog additions and a `Version-Set: X.Y.Z` line (or whatever
   pins the version), then check the version script prints X.Y.Z at the commit the release workflow will run on.
+- **Check the repository's visibility yourself** (`gh repo view --json visibility`) before you write or rely on "private
+  until the first release". One repository was already public while the project notes said private. If it is public,
+  check the tracked files and the whole history for disc, BIOS and generated files at once, not on release day.
+- A README that links to the new release is merged before the release exists. Publish right after the merge, and check
+  that the changelog date is still the publishing day.
 - Before starting the release workflow, `git fetch` and check that the remote main tip is the commit whose kit was
   tested, and that every submodule commit it pins exists on its remote.
 - A recorded pins file (framework commits written into the release for players to see) can be wrong without
@@ -249,6 +296,8 @@ bundles, scratch notes. `scripts/audit_release.py` does this with an allowlist.
   runner). Read the path configure chose (for example `CCACHE_PROGRAM` in `CMakeCache.txt`), with PATH as fallback.
 - Write a carriage return in a script as the escape `'\r'`, not a literal character an editor or line-ending
   conversion can drop.
+- In Git Bash, `git show <rev>:.github/...` can fail with "ambiguous argument" and a `\` in the path: MSYS rewrites the
+  argument. Set `MSYS_NO_PATHCONV=1` for that command, or export the tree with `git archive`.
 - Line endings: keep shell scripts LF (`.gitattributes`); Windows checkouts with autocrlf can otherwise break them.
 
 ## Windows packaging notes
