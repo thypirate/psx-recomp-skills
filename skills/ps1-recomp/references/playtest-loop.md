@@ -115,9 +115,21 @@ current:
   the executable's folder, so pass the save folder (`--memcard-dir`), the input schedule (`PSX_INPUT_SCHEDULE`) and
   output paths as absolute paths; relative ones resolve against the build folder and fail. A relative `present_shot`
   file path failed silently that way: no error, no file.
-  Wall-clock timeouts in a capture script fail now and then under load (3 of 21 waits for a disc prompt in one
-  remake): re-run the failed save before you suspect the build. Do not start another game run on the machine while
-  a save script runs: one windowed capture for another project made 3 of 7 title-menu waits time out.
+- **A menu step that times out now and then is a race in the script until proven otherwise.** One port's save
+  script lost 3 of 21 disc prompts in one run and 3 of 7 title waits in another. Both were first put down to a
+  busy machine and re-run. The real causes were the two races below; with both fixed, 17 of 17 saves passed first
+  try, with four runs at once. Read the frame at which each step was accepted: a title "found" at frame 622 when the
+  intro ends near frame 1,800 is the bug. Then compare the old and the new script with a short probe (5-8 starts
+  each, same load on the machine) before you blame the host, the build or your change.
+  - *A state word that already holds the wanted value.* A menu sub-state of 0 meant "title screen", but the word is
+    also 0 before the overlay sets it up. Wait for the state in between first (here the intro movie), then for the
+    one you want.
+  - *A write that must land on one exact frame.* The menu cleared the requested-level word on the frame it entered
+    the load state, and opened the disc prompt only if the new value was there on that same frame. A script that
+    polled the running game was 1-3 frames late and opened the prompt in 1 of 5 runs. Pause the guest, step it one
+    frame at a time until the state changes, write, then continue (`PSX_X_DEBUG_PAUSE=1` and the debug server's
+    `pause`, `step` and `continue` in one framework version): 8 of 8. Release the pause in a `finally` block.
+  - With no races left, the saves can be split over four processes, each with its own build copy and port.
 - Watch a run through the debug server, not its log: the runtime's redirected stdout is buffered, so a line such as
   the savestate's `LOADED` reaches the log file only at exit. Read the frame counter with the `frame` command; in one
   runtime version `ping` carried no frame field. A `PSX_LOAD_SLOT` load happens at boot, so that counter counts
@@ -161,6 +173,25 @@ test options.
   savestates) and a clean `library/` to copy back from.
 - Before handing it over, run the main launcher's command line (hidden window, muted, debug port) on a copy of the
   play folder and read the game's level, state and disc words.
+
+**A kit with every level** (the player picks any level, in any order):
+
+- Two launchers are enough: "new game", and "pick a level", which asks for a number (or takes it as its first
+  argument) and sets the save folder, `PSX_LOAD_SLOT` and the disc from it. The player never counts slots.
+- Print the level list with the mission names the game shows. Check each name against that level's briefing
+  screenshot; internal level names and their order are easy to mismatch.
+- Let the launcher pass extra arguments on to the game. A script can then test every number the way the player
+  starts it, with `--headless-opengl --debug-port <port>` added: read the state, level and disc words, wait about 90
+  frames, read them again, quit. 41 levels of two games took 45 s in four lanes.
+- Run that test on a copy of the kit, above all once the player has used it: each start writes memory cards into the
+  save folder.
+- The graphical launcher writes its settings and disc choice into the game folder the first time it opens. After
+  testing it, put the folder back as it was.
+- To put a newly merged fix into a kit the player already uses, replace only the executable and keep their saves,
+  recordings and settings. A fix in the port's own source may leave the savestate stamp unchanged: try the old saves
+  on the new build, in a copy, before you remake them (20 of 20 loaded on one port).
+- When the player asks whether a fix is in their kit, compare the commit the kit was built from with the fix's
+  commit (`git merge-base --is-ancestor`). Write the build commit into the kit's README for that.
 
 Before you hand a kit over, strip what a build folder collects while you test: the runtime's overlay capture file
 (`overlay_captures.json.d` in one version, which holds game code as base64) and the `cache/` folder. The player's

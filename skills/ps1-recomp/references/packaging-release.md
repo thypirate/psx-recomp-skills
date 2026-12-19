@@ -163,7 +163,11 @@ copy walked `--first-parent --no-merges`. That works where pull requests are reb
 merge commits the first-parent line holds only the merges, `--no-merges` drops them all, and nothing counts: one
 port's script still printed 0.1.0 after three `fix:` commits, which blocked a release until it was fixed. A
 version-pinning line in a merged release commit was skipped the same way. If a project carries its own copy, check it
-against a merge commit before the first release.
+against a merge commit before the first release. Until it is fixed, pass the version to the release workflow by hand.
+
+Before publishing, compare the tree of the merged release commit with the tree you built and tested
+(`git rev-parse <commit>^{tree}`). Equal trees: the local kit test still stands, whatever the merge style did to the
+commit ids. Different: rebuild the kit and test again.
 
 To see which version a change will get without committing it, make a commit object that no branch points to and
 ask the script about it: `c=$(git commit-tree HEAD^{tree} -p HEAD -m "fix: ...")`, then `version.sh $c`. For a

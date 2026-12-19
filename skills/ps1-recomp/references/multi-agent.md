@@ -84,6 +84,11 @@ statement that all have exited; open questions at the end; a short separate summ
 - **Removing a worktree on Windows** fails with "Permission denied" while any shell's working directory is inside it.
   Run the removal from the parent folder, as the last command of its step. If it failed that way, git has already
   unregistered the worktree: remove the empty folder, then delete the branch once the merge check passed.
+  Before a forced removal, look inside: directory junctions (the disc or BIOS folder of the main checkout) are
+  deleted *through*, so remove the junction itself first (`rmdir <junction>`, not recursive). Hard links are safe:
+  deleting one name leaves the other. Git asks for `--force` whenever the worktree has submodules, so check each
+  submodule for uncommitted and unpushed work yourself. Afterwards, check that the main checkout's disc and BIOS files
+  are still there.
 - **Fetch before reordering or merging into main.** Another session may push main at any moment, even a release
   commit. On one project local main was rewritten to put a fix before an unpushed release commit; the other session
   had pushed that release commit minutes earlier, and `git status` then showed main "ahead 2, behind 1". Never

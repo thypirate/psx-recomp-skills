@@ -12,7 +12,7 @@ on it. If the original does it, record it and leave it unless the user asks for 
 | ATF agent's hat cuts through the face | The face is nearer the camera than the cap brim in the model. | Left as is. |
 | Far ground shimmers (convoy, South Africa) | No mipmaps on the PS1. | Mipmaps and anisotropic filtering made SF3 worse (blockier far floors, more flicker); only supersampling cut shimmer, at a high cost. |
 | Hotel painting warps as you move | The game subdivides it on screen with in-between texture points. | Left as is (the user's call in SF3). |
-| Painting ledge bends, frame edge tears with the camera at the wall | Near subdivision from clamped points. | Left as is. |
+| Painting ledge bends, frame edge tears with the camera at the wall | Near subdivision from clamped points. | Was left as is. The ports now draw near polygons whole when geometry correction is on (enhancement-sites.md, "Near walls drawn whole"); this painting itself was not re-checked. |
 | Missing subtitles in some cutscenes | Same on Beetle. | No. |
 | Lian fades out when the camera is close | The game's own near fade (and hide, nearer still) in the character draw loop ([renderer.md](renderer.md#character-renderers)). | No; but camera collision must not push her into the hide range (enhancement-sites.md, "Keep the followed character drawn"). |
 | Texture of the painting scene breaks for 1-2 game frames | Seen in every build including 4:3 Classic. | Not investigated. |

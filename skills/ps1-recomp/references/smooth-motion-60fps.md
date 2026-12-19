@@ -180,6 +180,17 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
 - **Pick the frame's buffer from display-wide draw areas.** Choosing the area with the most triangles breaks once a
   small area redraws the scene: it holds about as many triangles as the main pass. Count only areas at least as
   wide as a display.
+- **A zoomed view can be a window inside the frame.** One sniper scope draws the dark frame first (232 triangles)
+  and then the zoomed scene in its own draw area inside it (1,251 triangles). The recorder took the area with the
+  most triangles for the frame, so two pictures in three showed the zoomed view alone, stretched over the screen, with
+  no scope, HUD or surround. Treat a draw area that lies inside the frame's area as a second view of that frame: keep
+  both, give the window its own tags and camera map (as for split screen below), and interpolate its clip rectangle
+  so it opens and closes smoothly. Check that no window is found on levels without one. Test every zoom weapon with
+  60 fps on: the all-levels smoke never raises a scope.
+- **Lists sent after the scene can hold projected triangles.** A rule that only lists without projected triangles
+  may follow the scene dropped one level's full-screen fog layer from two pictures in three. The player saw a
+  flicker; measure mean brightness per present with 60 fps on and off. Accept such a list by its draw area, and treat
+  its triangles as part of the frame when they carry no tag.
 - **Split screen has one draw area per half.** Each half of a two-player screen is its own draw area, half a
   display wide. A scene recorder that keys scenes by draw-area corner and keeps one area per frame drops the other
   half; one port's in-betweens lost the right half that way. Keep every area that tiles the displayed frame, pair

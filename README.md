@@ -1,7 +1,7 @@
 # psx-recomp-skills
 
 Agent skills for recompiling PlayStation 1 games into native PC ports with
-[PSXRecomp](https://github.com/mstan/psxrecomp). Built from real ports (Syphon Filter 2 and 3, Porsche Challenge) and tested by
+[PSXRecomp](https://github.com/mstan/psxrecomp). Built from real ports (Syphon Filter 1, 2 and 3, Porsche Challenge) and tested by
 fresh agents that had only the skill. Each skill's version is in its `SKILL.md` frontmatter.
 
 | Skill | What it covers |
