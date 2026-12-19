@@ -186,8 +186,13 @@ Observed on the port with the framework's disc roster (see the ps1-recomp skill,
   on), interpreter fallback in the level slot on disc 2 without its AOT profile (native after +177 to +1,282
   frames), and a black end frame from an idle-death reload (picture back by +3,150). To start a disc-2 level by
   script, open the disc-2 prompt with any known disc-2 level first, change the pending level while the prompt
-  waits, then answer it with `disc_select`: TITLE reads the pending value on entry and each frame, so a late write
-  leaves the prompt unarmed.
+  waits, then answer it with `disc_select`. TITLE clears the pending value as it enters the load sub-state and
+  decides about the prompt on that same frame, so a write even one frame later leaves the prompt unarmed. Pause the
+  guest and step it frame by frame into the sub-state, then write (8 of 8 prompts, against 1 of 5 by polling;
+  `ps1-recomp` `references/playtest-loop.md`, "A menu step that times out").
+- TITLE's sub-state word (SF2, observed) is 0 on the "New Game" screen, and also 0 before the overlay starts the
+  legal screen and intro movie (3). A script must see 3 before it trusts 0. Order on a cold boot: 0 (not ready), 3,
+  0 (title), 0xA (One/Two Player), 0xB (load, with the disc prompt).
 - The natural route never enters the disc-change state: the swap happens at TITLE's gate. With disc 1 put back at
   the gate, the current-disc byte reads unknown and the prompt stays up until disc 2 is in.
 

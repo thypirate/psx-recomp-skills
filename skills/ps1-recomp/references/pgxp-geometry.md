@@ -51,6 +51,16 @@ because both round to the same pixel; at exact positions they miss by a fraction
 - The hole that remained on one port was the **back-face cull on integer positions**: thin triangles edge-on on the
   integer grid but front-facing at exact positions were culled, while their neighbours were drawn corrected. Running
   the cull on precise positions (an opt-in the framework offers to mods) closed every hole.
+- **On world walls the exact cull can also open holes.** It replaces the whole-pixel sign in both directions, so it
+  also drops nearly edge-on walls that the integer test keeps. One port showed a black slit between a tunnel wall and
+  its ceiling that grew for about 16 frames, vanished and came back. Never drop a world face the integer test keeps:
+  draw it if either sign says front. A quad needs more care when the game tests only its first triangle and drops
+  the whole quad on it: a near quad is slightly bent at exact positions, so test the second triangle too and draw
+  the half that faces the camera. Use the same rule in the 60 fps in-betweens.
+- **Both sides of a shared corner must use the same source.** Where one path keeps the polygon for the near clip
+  with corners you projected yourself from integer view coordinates, and its neighbour uses the GTE's exact result,
+  the corner lands a fraction of a pixel apart and a dotted seam shows. Take the GTE's exact vertex for every corner
+  in front of the camera; use your own projection only for corners behind it.
 - Keep depth even when you snap a vertex to its PS1 pixel, or perspective texturing turns affine on those triangles.
 - If any per-frame "forget this word" or "mark depth" calls are added at store sites, cover every store site of
   that renderer (a whole-EXE scan of the `swc2` sites tells you when you have them all).
@@ -92,6 +102,13 @@ Marking the backdrop on a second game of the same engine showed what the guard n
   the backdrop, plus the bucket index of the link.
   Check every primitive kind: on one game quads first got the slot one past the far bucket and the renderer clamped
   it back, so test the entry the link really writes (after the clamp), not the index computed earlier.
+- **Prove that the mark fires.** One guard compared the return-address register with the backdrop's call site, but
+  inner calls had overwritten that register by the time the packets were linked, so it never matched and nothing
+  reported it. A black band across one level was then taken for the game's own draw distance, and a whole
+  longer-draw-distance feature was built before the software renderer, and the depth buffer switched off, showed no
+  band. Count marks per level and fail the check on zero. Set a flag at the call and clear it after the call returns
+  instead of reading the register. Before you call missing scenery "original", look at it once with the depth buffer
+  off.
 - **Validate on every level.** One screenshot pair per level, depth on vs off, from the same savestate and frame.
   Expect small residuals: world-vs-world crossings of a few pixels and character feet sinking a few pixels into the
   floor (not noticeable in play on that port). Fix anything larger. Check that Classic and depth-off pictures match
@@ -110,6 +127,21 @@ Games cut big near polygons into pieces on screen, placing new corners at screen
 one-pixel nudge). Perspective does not put the midpoint there, so straight edges bend at each cut. Placing new
 corners where perspective puts them (within a few pixels of the game's choice), and giving every piece projection
 records, keeps paintings and walls straight. The game re-subdivides every frame, which matters for 60 fps.
+
+**Better: do not cut them at all.** With perspective-correct texturing there is no reason left to cut, and the
+placement rule leaves corners behind: with an 8-pixel limit, 14,010 of 72,657 new corners on one route stayed at the
+game's place, and walls still bent. Three ports of one engine now draw the polygon whole when geometry correction is on:
+
+- First check in the disassembly that the cutters only halve texture coordinates and colours and run no GTE
+  lighting or depth-cue command; then keeping the polygon whole loses no shading.
+- Include polygons with a corner squashed onto the screen edge by the GTE's clamp. Cut, their pieces start from the
+  clamped corner and do not meet: a wall beside the camera broke into offset slabs for two game frames. Give such
+  corners their unclamped position and let the GPU clip.
+- The 60 fps code must not call such a triangle empty. Two corners far past the edge clamp to the same packet word,
+  so a zero-area test on packet words drops the triangle and leaves a black wedge in the in-betweens only. Test the
+  real positions.
+- Keep the game's own cutting in the classic look, where textures are still affine. Put whole and
+  whole-when-clamped behind separate switches for A/B runs. Check every level for holes and dark flashes.
 
 ## Look and checks
 

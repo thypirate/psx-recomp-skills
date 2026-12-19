@@ -164,6 +164,8 @@ world models (overlays not checked).
   at a RAM mirror address. So the box is black over sky and a dim copy of the scene over lit ground (the game's own
   draws; Beetle showed the same black box over a dark view). A small red dot is written straight to the GPU port on some frames and blinks in the original too.
   In-betweens must redraw all of it (smooth-motion-60fps.md, "Draws into the buffer on screen").
+- **Sniper scope** (SF1, observed): the frame holds two scenes. The game draws the dark surround over the full frame
+  area, then sets a smaller draw area inside it and draws the zoomed scene there, with most of the frame's triangles.
 - **Silenced sniper reticle** (SF3, observed): thin rotating 2D lines. A post shader that reused the game frame's
   3D mask made them pulse at 20 Hz; in-betweens need their own marks.
 - **Cutscene letterbox**: two opaque black quads (SF3 -192..192 x -120..-70 and 70..120).

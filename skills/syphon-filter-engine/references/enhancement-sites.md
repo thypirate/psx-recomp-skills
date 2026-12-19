@@ -49,7 +49,20 @@ General method: `ps1-recomp` `references/pgxp-geometry.md`.
   the GPU clips them. A corner at **exactly** `SZ = H/2` must count as behind the camera too: the GTE divide
   overflows when `H >= 2*SZ` (a `<` instead of `<=` gave a one-frame black wedge).
 - Subdivision midpoints: put new corners where perspective puts them, if within about 8 pixels of the game's
-  screen midpoint; otherwise keep the game's point.
+  screen midpoint; otherwise keep the game's point. All three ports have since gone further and keep the polygon
+  whole (next item); the placement rule stays for pieces that are still cut.
+- **Near walls drawn whole** (SF1, SF2 and SF3, observed and shipped). The quad and triangle cutters run no GTE
+  command in any of the three games (only `mtc2`/`mfc2` scratch use and `lwc2` for the size test) and halve
+  texture coordinates and colours per channel, so a whole polygon loses no shading. With geometry correction on, the
+  polygon skips the deferred pass, clamped ones included: pieces on a 20 s route went from 25,236 to 0 in SF2's GULAG
+  and from 920 to 0 in SF3's Tokyo lobby, with no holes. In SF1 the clamped polygons had to be whole too, or a window
+  wall beside the camera broke into slabs. The in-betweens' zero-area test must then skip clamped triangles (black
+  wedge at a wall top in SF3). Method: `ps1-recomp` `references/pgxp-geometry.md`, "Subdivided near polygons".
+- **Wall flicker in SF3** (observed, fixed): exact culling dropped nearly edge-on tunnel walls in Costa Rica that the
+  integer test keeps; the game drops a quad on its first triangle's facing test, which removed bent near quads (the
+  black wedge at a wall foot); and near-clip corners projected from integer view coordinates left a dotted seam in
+  the Tokyo corridor. Rules in `ps1-recomp` `references/pgxp-geometry.md`, "Characters made of parts" (the items on
+  world walls and on shared corners). SF1 and SF2 not checked for the same three.
 - Depth buffer: leave it off for scenery (the game relies on draw order; a big far sky polygon wins inside the
   cargo plane). A depth test for characters and what they hold only fixes the pistol-in-the-leg.
   Why whole-scene depth fails (observed in 3 SF3 missions, inferred for 2 more): the engine links sky and backdrop
@@ -60,7 +73,9 @@ General method: `ps1-recomp` `references/pgxp-geometry.md`.
   default of its enhanced look: the backdrop is marked painter order at the world renderer's three link sites
   (`world_tri_link`, both `world_quad_link`), by an observer loaded from the title on that stays loaded with 60 fps
   off, and in-between frames exclude it from the depth test (method in `ps1-recomp` `references/pgxp-geometry.md`).
-  SF3 guards the marks on the renderer call's return address plus the far bucket.
+  SF3 first guarded the marks on the renderer call's return address plus the far bucket. That guard never matched,
+  because inner calls overwrite the register first, and the depth-tested hills backdrop hid the ground in TRIAGE as a
+  black band. SF3 now sets a flag at the backdrop's call and clears it after the call (observed, playtested).
 - **SF2 depth buffer** (ported, on by default, playtested). Same backdrop scheme
   ([renderer.md](renderer.md#backdrop-sky-skyline-mountains)): with depth alone the backdrop covered the level (an
   AIRBASE corridor end wall showed the night skyline; a COLO mountainside and a HWAY cliff turned into sky). The marks
@@ -70,7 +85,9 @@ General method: `ps1-recomp` `references/pgxp-geometry.md`.
   from 74,383 sky pixels to 0; all 21 scenes on vs off showed no new sky, HUD, text, fade or muzzle-flash occlusion;
   Classic and depth-off pictures matched the previous build exactly; RAM matched at 99 of 99 checkpoints. Known:
   character feet can sink a few pixels into the floor. For SF1, try the type-byte guard first: its sites match in SF2
-  and SF3 (SF1 not checked).
+  and SF3. In SF1 (observed) `backdrop_type_save` matches; `backdrop_model_test`, `backdrop_far_bucket` and
+  `world_quad_half` do not, but the logic is the same (type byte, far bucket, quads clamped back one slot), and SF1
+  has no quad-half relink to mark again.
 
 ## 60 fps in-between frames
 
@@ -94,6 +111,12 @@ the other frame, or an in-between that draws differently from the game frame.
   (`ps1-recomp` `references/smooth-motion-60fps.md`, "VRAM copies after the draws"). Back-steps 9-10 per window
   went to 0; 19 of 21 levels drew pixel-identical in-betweens (only the two scrolling ones changed).
 - **Layers** (night-vision trail, reticle): pair whole layers by age/shape, not single lines.
+- **SF1 sniper scope** (observed, fixed): the zoomed view is a second draw area inside the dark frame
+  ([renderer.md](renderer.md#effects-and-2d)); keep it as a window of that frame. On CHURCH2 the scope went from 20 of
+  60 right pictures to 90 of 90, and all 20 levels' start pictures stayed the same. SF2's recorder still picks the
+  frame by triangle count, and its scope was not checked.
+- **SF1 PARK fog** (observed, fixed): the green haze is a list sent after the scene, whose triangles carry projected
+  corners. It was left out of the in-betweens, so the park flickered from dim to bright.
 - **Particles**: key each sprite by its record address and life counter, so it moves, grows and fades. An ending
   sprite fades out anchored to the next triangle both frames share: compare that triangle's list counted from each
   frame's scene list ([renderer.md](renderer.md#frame-structure)). Compared by list number, the anchor fell after the
