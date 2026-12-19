@@ -225,6 +225,10 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
     ignored and saves go to the open-BIOS folder. A playtest zip without the staged `overlay_toolchain/` folder
     did the same. Make retail-BIOS savestates, and run retail-BIOS save checks, on a development build folder or a
     kit build.
+- **Boot the open BIOS up to the first menu early.** Players without a BIOS dump get it by default. One port tested only
+  with the retail BIOS and found a black screen at release time: the game keys on a voice and polls its envelope until it
+  moves, which works only if the SPU takes the key-on at its next sample, not at the write (fixed on the fork
+  thypirate/psxrecomp). Such a loop depends on timing, so one BIOS passes and another hangs.
 - Multi-player games: set the player count in `game.toml` and the build if the game has a two-player mode.
 
 ## 5. Toolchain traps

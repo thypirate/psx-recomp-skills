@@ -63,7 +63,13 @@ widening one cull constant filled the empty widescreen margins immediately, whic
   kept it; read the header of a fresh save before you remake a library (playtest-loop.md, "Savestates").
 - Plugin hooks fire only at the sites the config lists (`mod_instruction_sites` under `[recompiler]`), even with
   `PSX_FORCE_INTERP` running everything in the interpreter. A probe hook at a new place needs the site added and a
-  `generate`; until then it silently never runs.
+  `generate`; until then it silently never runs. The same silence follows a hook registered under the package name
+  instead of the plugin id, and a hook moved to a new address without the config. Count the calls of every new hook.
+- Two plugins on one instruction run in the order their packages activate. A hook that adds primitives to a list must
+  run before one that walks the list: put it on an earlier instruction. A package that needs another (8 MB RAM) may
+  activate before it: check the mode per frame, not at activation.
+- A game may draw with its stack in the scratchpad, next to live matrices. Adding a level to a recursive splitter
+  there overwrites them: switch to the main stack for the extra level.
 - The 16-bit offset of a load or store is sign-extended (made-up example: `lui a0,0x8016` + `lw a0,0x9000(a0)` as
   raw bits reads `0x80159000`, not `0x80169000`). Reading the offset as unsigned once sent one port to a word inside
   overlay code; always add the signed offset to the `lui` value.

@@ -31,7 +31,8 @@ Framework docs: `docs/CONTROLLER_MODE.md`, `docs/NATIVE_PERIPHERALS.md`, `docs/P
   title pad transform (`psx_mod_set_pad_transform`), only while a host gamepad drives the pad. The game's own
   handling, including its smaller steering angle at speed, stays; buttons keep full throttle and brake. Small dead
   zones (about 10% on the triggers) keep the rest position at zero. Keep "original" (plain digital pad) as an
-  option.
+  option. The default controller map also sends the triggers as L2 and R2: drop those bits while a trigger is a pedal,
+  or every brake press also changes the camera or the gear.
 
 - **Mouse aim** (opt-in mod on one port, later ported to its sibling game; the framework side is on the fork
   thypirate/psxrecomp, branch `feat/input-schedule`): add the mouse's motion to the game's own aim angles at the

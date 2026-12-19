@@ -4,7 +4,7 @@ description: Engine knowledge for recompiling the PlayStation 1 racing game Pors
 license: MIT
 compatibility: Builds on the ps1-recomp skill (same repository). Needs the user's own Porsche Challenge disc, Python 3 for the scripts, and a PSXRecomp game project. Decoding the packed code into the build needs a framework with a per-sector LZ overlay source (the fork thypirate/psxrecomp, branch feat/input-schedule, has one).
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   status: draft
 ---
 
@@ -60,7 +60,8 @@ addresses in the game project's own notes.
 4. **Every 3D face owns a fixed packet per display buffer.** Identity across frames is the packet address, not
    a per-frame tag. Only the near-plane clipper and the weather build packets that move.
 5. **It assumes a 512-wide 4:3 screen** in several screen-x keep tests, the sky quad and the hill line.
-6. **It never clears the framebuffer.** Holes in the scene show the previous picture.
+6. **It never clears the framebuffer.** Holes in the scene show the previous picture, a different one per buffer.
+7. **Near ground is split from small pools.** Pieces are dropped without notice once a pool is full.
 
 ## Bundled files
 
@@ -72,6 +73,7 @@ addresses in the game project's own notes.
 
 ## Not covered yet
 
-Other regions; replays, results screens and championship progress beyond the first race; two-player 60 fps and
-the split line in widescreen (open); neGcon tested live; how the intro movie reaches VRAM (the movie filter does
+Other regions; replays, results screens and championship progress beyond the first race; signatures for the sites
+found after the first version (described by role in the references: road splitter, tyre marks, close-up test, race
+start wipe, 2D packet pool); neGcon tested live; how the intro movie reaches VRAM (the movie filter does
 not see it); fast loading (the track load is not silent, and the user kept the original).

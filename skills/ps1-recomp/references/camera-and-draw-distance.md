@@ -137,4 +137,9 @@ handle those polygons, or collision trades one bug for another.
   time from RAM (copy pointer at or above 0x80200000), not from a host flag, so savestates stay consistent.
 - **Full models at a distance expose culling errors.** The simple model hid integer NCLIP mistakes: far full-model
   cars showed black bars (inner faces through the body). Precise culling (PGXP NCLIP on exact positions) fixed it.
+- **Forcing the full model can skip a branch.** The low-model branch may hold more than the model choice, for example
+  the close-up setup for cars near the camera (pgxp-geometry.md, "Models torn open beside the camera"). Read the
+  whole branch before you jump over it.
+- **Other cameras may have their own lists.** An attract demo or replay camera can build its own list of visible
+  segments: check that each draw-distance hook fires there too.
 - Not every distant flicker is LOD: check whether the model actually has a far version before blaming the swap.

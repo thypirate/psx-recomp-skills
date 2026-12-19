@@ -20,6 +20,13 @@ already saved settings.
 - No mipmaps on the PS1: far textures shimmer in every mode. That is original behaviour, not a filter bug.
 - Any 60 fps in-between must use the same filter and the same "which primitives get filtered" rule as game frames.
 
+- **A fade can be the screen drawn over itself.** One game fades its logos by drawing the screen as a 15-bit texture
+  onto its own place, a little darker, every frame. Any filter mixes neighbours in on each pass, and an interpolated
+  coordinate a rounding error below its integer does the same without a filter: the picture smears. Recognise a
+  triangle that copies one texel per pixel with integers, and give it exactly that texel, in every renderer.
+- A regression test for such a fault must fail on the old code. The first test here passed without the fix: its
+  background was black, and the filter skips texel 0. A grey background showed the fault.
+
 ## Dithering and shaders
 
 - At high internal resolution, use scaled (fine) dithering; native-scale dithering becomes a checkerboard.

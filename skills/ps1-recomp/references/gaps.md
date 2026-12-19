@@ -30,7 +30,7 @@ intr" and similar), the startup stub, BIOS call stubs (`A0`/`B0`/`C0` table call
 
 Partly covered: widescreen for a vertical split (widescreen.md, "Split screen and native-wide targets") and
 in-betweens that keep both halves (smooth-motion-60fps.md, "Split screen has one draw area per half"), from one
-port. A top/bottom split on another port works in widescreen except the line between the views
+port. A top/bottom split on another port works in widescreen and at 60 fps, with the line between the views fixed
 (widescreen.md, "Top/bottom split line"). Not covered: other split layouts, second pad mapping, netplay (`docs/NETPLAY.md`). Set the player count in the
 config if the game has a two-player mode.
 
