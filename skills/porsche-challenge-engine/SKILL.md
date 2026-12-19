@@ -4,7 +4,7 @@ description: Engine knowledge for recompiling the PlayStation 1 racing game Pors
 license: MIT
 compatibility: Builds on the ps1-recomp skill (same repository). Needs the user's own Porsche Challenge disc, Python 3 for the scripts, and a PSXRecomp game project. Decoding the packed code into the build needs a framework with a per-sector LZ overlay source (the fork thypirate/psxrecomp, branch feat/input-schedule, has one).
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
   status: draft
 ---
 
@@ -38,6 +38,9 @@ addresses in the game project's own notes.
    smoke tests, save scripts and every enhancement gate key off them.
 5. Build the save library: all tracks and versions per track, the main menu, a championship race, a two-player
    race (ps1-recomp `references/playtest-loop.md`). Unlock the hidden track sets first (engine-map, "Menus").
+6. Before a release: the boot smoke test passes when the overlay id says the front end is loaded (no input needed, with
+   the retail BIOS and with OpenBIOS), and the executable audit must compare with the three unpacked images too, as
+   the disc holds that code only compressed (ps1-recomp `references/packaging-release.md`, "Executable audit").
 
 ## Where to read
 
