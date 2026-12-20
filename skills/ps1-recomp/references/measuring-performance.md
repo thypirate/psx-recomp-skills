@@ -35,6 +35,10 @@ wrong conclusion on a real port before it was found. Framework docs: `docs/HOST_
   profiler or a special build.
 - **The library's VSync loop costs host time.** Declare it in `NATIVE_IDLE_WAIT_SITES` early in the project: it changes the
   savestate header, so a library made before it has to be converted or remade.
+- **An optimisation flag: build the same source twice**, with only the flag different. Then compare game-state
+  traces (every logic pass of the game) and the CPU time per second of game at the slowest spots, one copy at a time,
+  A and B alternating. On one port link-time optimisation lowered the mean by 7-15%, but the worst seconds by only
+  0-9 points. Report both: the worst second decides whether the margin holds.
 - **Check that the state loaded** before you read a figure. A refused savestate measures the boot screens.
 - **Measure a race or level start on a warm process.** The first seconds after a launch add the runtime's own start-up
   work (about 20 ms per vblank on one port). Reload the savestate in the running game and measure from there.
@@ -103,6 +107,11 @@ Harness shortcuts hide bugs. Before you hand over a performance fix, test what t
 - **Split the window.** Report each half (or one read in the middle) and the count of holds by length (how many
   frames were shown for 3, 4, 5... vblanks). A stall shows as one bad half and a few long holds; a steady cost moves
   both halves.
+- **Rerun a known result first.** Before you blame a build for a speed change, rerun a test whose result you got
+  earlier the same day. On one evening every hidden-window run on a host was held at about 34 pictures a second, the
+  old builds too, where the same test had read 60 in the morning. Print the rate of every second, not only the
+  lowest: a rate that is the same in every second points at the host, a dip in a few seconds at the game.
+  Comparisons made in that same host state still hold when the measure is per second of game.
 - **Compare against an older build** on the same route, window and machine state before blaming a commit. Build the
   older commits in detached worktrees (`git worktree add --detach <dir> <commit>`, then initialize the framework's
   submodules there) and bisect. In the case above the build from before the feature read the same over
