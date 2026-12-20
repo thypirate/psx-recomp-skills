@@ -6,8 +6,8 @@ as inferred until observed, and add what you learn back to the skill.
 ## Audio
 
 Covered: when an XA voice line starts against Beetle (drive seek time, a game that counts sectors to end a line;
-differential-testing.md, "CD timing differences worth knowing"). Not covered: XA/CD-DA streaming and SPU timing at
-60 fps presentation, under host turbo (fast loading) and with in-between frames. Unknowns: whether audio drifts when
+differential-testing.md, "CD timing differences worth knowing"), and music from CD audio tracks (cd-audio.md).
+Not covered: XA streaming and SPU timing at 60 fps presentation, under host turbo (fast loading) and with in-between frames. Unknowns: whether audio drifts when
 the host runs faster than real time during loads, and how streaming audio interacts with a faster emulated drive.
 Approach: measure with the framework's SPU event hooks and run reports; compare against Beetle with the same route;
 never "fix" audio timing in the game layer.
@@ -31,8 +31,9 @@ intr" and similar), the startup stub, BIOS call stubs (`A0`/`B0`/`C0` table call
 Partly covered: widescreen for a vertical split (widescreen.md, "Split screen and native-wide targets") and
 in-betweens that keep both halves (smooth-motion-60fps.md, "Split screen has one draw area per half"), from one
 port. A top/bottom split on another port works in widescreen and at 60 fps, with the line between the views fixed
-(widescreen.md, "Top/bottom split line"). Not covered: other split layouts, second pad mapping, netplay (`docs/NETPLAY.md`). Set the player count in the
-config if the game has a two-player mode.
+(widescreen.md, "Top/bottom split line"). Up to four players on a multitap, with one shared camera:
+input-latency-loading.md, "Multitap". Not covered: other split layouts, second pad mapping, netplay
+(`docs/NETPLAY.md`). Set the player count in the config if the game has a two-player mode.
 
 ## Replay determinism
 

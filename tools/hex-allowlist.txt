@@ -13,6 +13,7 @@
 0x3FFFFFF  skills/*/scripts/*  # MIPS J-type 26-bit target field mask
 0x1FFFFFF  skills/ps1-recomp/scripts/*  # MIPS COP instruction 25-bit field mask
 0x03E00008  skills/ps1-recomp/scripts/*  # MIPS encoding of `jr ra`, an ISA fact
+0x1FFFFFFF  skills/ps1-recomp/scripts/mips_xref.py  # MIPS segment mask: physical address from KUSEG/KSEG0/KSEG1
 0xFFFFFFFF  *  # 32-bit mask
 0x7FFFFFFF  *  # largest signed 32-bit value
 0x00000000  skills/ps1-recomp/scripts/psxexe_to_elf.py  # ELF e_flags value for MIPS I

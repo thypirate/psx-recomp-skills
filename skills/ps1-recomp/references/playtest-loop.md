@@ -137,6 +137,12 @@ current:
 - Replays: native replay files may desync on a build whose code changed. Block connected pads when playing them
   (a pad press can stop playback).
 
+- **One save folder per run.** `--memcard-dir` gives each run its own savestate folder: parallel runs and sets of slots
+  past the limit do not clash.
+- **In 3D menus write the position, do not time presses.** A menu that is driven like a level (steer to a door or a disc)
+  gives another result each run with timed buttons; setting the position or the index is repeatable.
+- **Everything on, everywhere.** After each new feature run all levels with all options at their heaviest together, for a
+  minute each. One hang needed 60 fps, the widest view and a nearly full draw buffer at once.
 - **Hidden entries.** Before driving menus for a save library, look for unlock bytes that gate list entries (one
   racer had a "track sets" count). Poking the unlock at the main menu reaches all content without playing through;
   the saves then carry the unlock, so say so in the library README.

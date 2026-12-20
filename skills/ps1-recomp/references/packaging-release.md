@@ -160,7 +160,11 @@ a tested local kit in one session. What the rename does not do:
 - **Search the result for what belongs to the other game**: its short name, characters, "mission" or "level" wording,
   temporary-folder prefixes, debug port range, the sibling's repository name in `VERSION.txt`. Comments count.
 - **Write the player texts again from this game's option manifests and launcher**, not from the sibling's text. Check
-  every label you quote against the launcher source.
+  every label you quote against the launcher source. Wrong after a rename on one port: the hotkeys, the look presets,
+  "asks for the disc" (this kit copies the dump) and a renderer requirement that only the sibling had.
+- **Where the game facts are:** the version script, the asset check and the setup launcher needed only new names. The boot
+  test and the executable audit hold facts of the game (which word proves the menu, which packed files to compare).
+  A disc with audio tracks also needs every track in the kit's copy and check step (cd-audio.md).
 - **Read the option descriptions against the code.** One mod description still said two-player stays at 30 fps after
   that feature had gone to 60. Descriptions go stale when a feature grows, and players read them.
 - **Give the smoke test this game's own signal.** The sibling's state address means nothing here. A good one is the
@@ -332,6 +336,7 @@ in the README) and all three had to replace their art and release again.
   `scripts/make_icon.py` draws one from plain shapes and reads no image: a seven-segment glyph (the port's numeral)
   in a targeting reticle on a dark rounded square with a glow and a thin rim. Commit its outputs and record the
   command line in `assets/ICON_SOURCE.md`. If a port has a bespoke icon script, check that it reads no image.
+  A motif other than a numeral needs its own drawing code; the script's export part (sizes, `.ico`, preview) can be reused.
 - Check the preview of every size on a dark and a light strip: at 16-24 px the script drops the reticle and draws a
   bigger, bolder glyph.
 - **Replacing old art**: change the files, say why in `ICON_SOURCE.md` and the changelog, release again, and remove

@@ -105,6 +105,27 @@ handle those polygons, or collision trades one bug for another.
   average-Z scale factors (ZSF3/ZSF4) doubles the depth that fits, at the cost of coarser near sorting. On one racer
   the depth cut was the real limit; with it halved, 18 segments ahead and 5 behind (was 10 and 10) about doubled what
   was drawn with no slowdown, and the user chose it as the default after a playtest.
+- **On another racer five limits moved together:** the depth limit with its fade, the draw buffer, the ordering table, the
+  cell list of the visibility walk, and the fog (the result of the fog setup is cut to 16 bits, so near and far have a
+  largest usable pair). Cars, objects, lamps, shadows and parts had their own fixed limits, and the modelled CPU and GPU
+  time had to grow too. Larger buffers went into the 8 MB mode's added memory.
+  - **Allocate the added memory with the option off too,** or savestates load only with the setting they were made with.
+  - **Find every link into the ordering table by its pattern:** load the table entry, store it in the packet, store the
+    packet's address in the entry, with **any** offset and not only 0. Then prove it with `wtrace` on the words behind
+    the table. One missed link wrote past the enlarged range into the sound library's counters, and the symptom was a slow
+    game far from the cause.
+  - **A guard that stops queueing is not enough:** cells already queued still draw. The guard must end the list and leave a
+    reserve for what is drawn after it (cars, effects, HUD).
+  - **Measure the gain with moments from the middle of a lap.** At the start line the camera often looks down and nothing
+    changes. Try a larger step too: there twice and four times the added distance showed nothing more.
+  - `psx_mod_write_gpu_draw_memory` writes a block of packet words into the added memory in one call, much cheaper than
+    word by word.
+- **Walks that start at the camera's cell.** A flood fill over a level grid often checks each neighbour against the grid's
+  edges but not the first cell. A mod that moves the camera, or a car above the track, can start the walk outside the
+  grid. One game then drew from wild table values and overwrote its own code. Check the first cell, and treat lookups
+  outside the grid as empty.
+- **Watch for writes into game code.** While a script drives whole laps, keep a write trace over the code range
+  (`wtrace_range`). It finds such faults long before the game stops.
 - Removing a shipped option: keep the package, feature and option ids so the player's saved settings still load,
   and change only the names shown in the menu. Keep the old test-run override (environment variable) in RAM gates
   or A/B scripts that still run base builds which have the option, pinned to the original value.
@@ -140,6 +161,12 @@ handle those polygons, or collision trades one bug for another.
 - **Forcing the full model can skip a branch.** The low-model branch may hold more than the model choice, for example
   the close-up setup for cars near the camera (pgxp-geometry.md, "Models torn open beside the camera"). Read the
   whole branch before you jump over it.
+- **The simple model may drop parts.** On one racer the simple car had no separate wheels, and a flag set in that branch
+  skipped them. Forcing only the model pointer gives cars without wheels.
+- **Look at every reader of the simple model's pointer.** Menus and car-select rooms can have their own, so a full-detail
+  option that works in races still shows simple cars there. A hook can draw the full model with the game's own routine
+  (hook-sites.md, "Calling the game's own code from a hook").
+- Full models cost draw buffer, modelled GPU time and CPU time. Measure all three on every level, with every car in view.
 - **Other cameras may have their own lists.** An attract demo or replay camera can build its own list of visible
   segments: check that each draw-distance hook fires there too.
 - Not every distant flicker is LOD: check whether the model actually has a far version before blaming the swap.

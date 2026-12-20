@@ -3,12 +3,14 @@ call targets, and score candidate load bases of a headerless overlay.
 
 Usage (python3, or python where python3 is a store stub; run with -I, the input is disc data):
   python3 -I mips_xref.py dis   FILE [--load ADDR] START COUNT        disassemble COUNT words from START
-  python3 -I mips_xref.py xref  FILE [--load ADDR] VALUE              lui+addiu/ori/load/store pairs and jal/j to VALUE
+  python3 -I mips_xref.py xref  FILE [--load ADDR] [--gp GP] VALUE    lui+addiu/ori/load/store pairs and jal/j to VALUE
+        with --gp (the value the startup stub puts in $gp) also the accesses relative to $gp
   python3 -I mips_xref.py jals  FILE [--load ADDR] [--into LO HI]     jal targets (optionally only those in [LO, HI))
   python3 -I mips_xref.py bases OVERLAY [--top 5] [--lo ADDR --hi ADDR]
         score load bases for a headerless overlay by its own internal calls
 
-FILE is a PS-X EXE (load address from its header) or a raw image with --load ADDR. Addresses are hex (0x80...).
+FILE is a PS-X EXE (load address from its header) or a raw image with --load ADDR. Addresses are hex. An
+EXE can be linked without the 0x80 prefix (KUSEG); dis, xref and jals accept either form of an address.
 
 "bases" works because an overlay's own jal targets are absolute addresses: at the right base nearly every internal
 jal lands on a function start (an "addiu sp,sp,-N" prologue, or the word after "jr ra" + delay slot). It votes for
@@ -35,6 +37,11 @@ IMM = {8: "addi", 9: "addiu", 10: "slti", 11: "sltiu", 12: "andi", 13: "ori", 14
 MEM = {32: "lb", 33: "lh", 34: "lwl", 35: "lw", 36: "lbu", 37: "lhu", 38: "lwr", 40: "sb", 41: "sh", 42: "swl",
        43: "sw", 46: "swr", 50: "lwc2", 58: "swc2"}
 BR = {4: "beq", 5: "bne", 6: "blez", 7: "bgtz"}
+
+
+def phys(a):
+    """The same RAM byte has a KUSEG, a KSEG0 and a KSEG1 address; compare without the segment bits."""
+    return a & 0x1FFFFFFF
 
 
 def s16(v):
@@ -123,26 +130,29 @@ def function_starts(base, data):
 def cmd_dis(a):
     base, data = load(a.file, a.load)
     for pc, w in words(base, data):
-        if a.start <= pc < a.start + 4 * a.count:
+        if phys(a.start) <= phys(pc) < phys(a.start) + 4 * a.count:
             print(f"{pc:#010x}: {w:08x}  {dis(pc, w)}")
 
 
 def cmd_xref(a):
     base, data = load(a.file, a.load)
     ws = list(words(base, data))
-    hi, lo = (a.value + 0x8000) >> 16 & 0xFFFF, a.value & 0xFFFF
+    want = phys(a.value)
+    his = {(want + 0x8000) >> 16 & 0x1FFF, want >> 16}
     for i, (pc, w) in enumerate(ws):
         op = w >> 26
-        if op in (2, 3) and ((pc & 0xF0000000) | ((w & 0x3FFFFFF) << 2)) == a.value:
+        if op in (2, 3) and phys((pc & 0xF0000000) | ((w & 0x3FFFFFF) << 2)) == want:
             print(f"{pc:#010x}: {dis(pc, w)}")
-        if op == 15 and w & 0xFFFF in (hi, a.value >> 16):
+        if a.gp is not None and (w >> 21) & 31 == 28 and (op == 9 or op in MEM) and phys(a.gp + s16(w & 0xFFFF)) == want:
+            print(f"{pc:#010x}: {dis(pc, w)}  ($gp-relative)")
+        if op == 15 and w & 0x1FFF in his:
             reg = (w >> 16) & 31
             for pc2, w2 in ws[i + 1:i + 16]:  # a short window; the pair is usually close
                 op2 = w2 >> 26
                 if (w2 >> 21) & 31 != reg:
                     continue
                 full = ((w & 0xFFFF) << 16) + (s16(w2 & 0xFFFF) if op2 != 13 else w2 & 0xFFFF)
-                if (op2 in (9, 13) or op2 in MEM) and full & 0xFFFFFFFF == a.value:
+                if (op2 in (9, 13) or op2 in MEM) and phys(full) == want:
                     print(f"{pc:#010x}: {dis(pc, w)}  ...  {pc2:#010x}: {dis(pc2, w2)}")
                     break
 
@@ -153,7 +163,7 @@ def cmd_jals(a):
     for pc, w in words(base, data):
         if w >> 26 == 3:
             t = (pc & 0xF0000000) | ((w & 0x3FFFFFF) << 2)
-            if a.into is None or a.into[0] <= t < a.into[1]:
+            if a.into is None or phys(a.into[0]) <= phys(t) < phys(a.into[1]):
                 hits[t] += 1
     for t, n in sorted(hits.items()):
         print(f"{t:#010x}  {n} call(s)")
@@ -190,6 +200,7 @@ def main():
     p.set_defaults(fn=cmd_dis)
     p = sub.add_parser("xref")
     p.add_argument("file"), p.add_argument("--load", type=num), p.add_argument("value", type=num)
+    p.add_argument("--gp", type=num, help="value of $gp, to find $gp-relative accesses too")
     p.set_defaults(fn=cmd_xref)
     p = sub.add_parser("jals")
     p.add_argument("file"), p.add_argument("--load", type=num)

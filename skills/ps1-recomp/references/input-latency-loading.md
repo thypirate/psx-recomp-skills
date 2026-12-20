@@ -34,6 +34,26 @@ Framework docs: `docs/CONTROLLER_MODE.md`, `docs/NATIVE_PERIPHERALS.md`, `docs/P
   option. The default controller map also sends the triggers as L2 and R2: drop those bits while a trigger is a pedal,
   or every brake press also changes the camera or the gear.
 
+- **Read the game's analog path before you change it:** dead zone, number of steps, and what its ghost or replay format can
+  hold. One racer stores one byte per step (steering and one pedal). A transform that produces combinations outside that
+  format makes ghosts drift. Test the transform, the recorder and the player together over all inputs.
+- **The D-pad may be dead in analog mode.** For a step in which only the D-pad steers, set that pad back to digital in the
+  game's own flag, after the game's pad reader has run.
+- **Multitap.** More than two players needs three settings: the player count, `MAX_PLAYERS` of 5 or more in the CMake (below
+  that the multitap is compiled out, without a message), and `multitap_port`. The tap is plugged in whenever the
+  player count asks for it, even with one pad, and made its pads plain digital. Choose the port so that player 1 stays off
+  the tap and keeps analog and vibration. `multitap_analog` is off at run time unless the config or a plugin sets it, although
+  its documented default says otherwise. Decide all this before you make a savestate library: the pad layout is part of a
+  state. Then test with as many pads as the game allows, and with one.
+- **Vibration behind a multitap** is not carried by the framework in the version used. Let the game compute its motor values
+  and send them with `psx_mod_set_host_rumble`.
+- **Test input for several pads.** `set_input` on the host layer is a virtual gamepad with triggers for player 1 only. For
+  the others use controller sources in a test build. In port 2 a pad made by a debug press unplugs when the press ends, and
+  many games pause on a missing pad: a rate measured then reads 0. Keep one long empty press running.
+- **After any change to pad handling,** load the whole savestate library once as a keyboard-only player and check that each
+  scene runs on. On one port 27 of 64 states loaded with a dead pad, because the state was saved while the pad was in its
+  config mode (fixed on the fork thypirate/psxrecomp).
+
 - **Mouse aim** (opt-in mod on one port, later ported to its sibling game; the framework side is on the fork
   thypirate/psxrecomp, branch `feat/input-schedule`): add the mouse's motion to the game's own aim angles at the
   places the game updates them (one for aiming, one for walking), once per game update. Carry the leftover fraction

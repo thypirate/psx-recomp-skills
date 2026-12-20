@@ -8,6 +8,8 @@ scripts, and never commit it.
 Form 1 sectors contribute their 2048-byte user data. Files containing any
 Form 2 sector (XA audio, STR video) are written as raw 2352-byte sectors with a
 `.raw2352` suffix, because their payload is 2324 bytes and interleaved.
+Files whose extent lies past the end of the image are skipped and reported: a
+disc can list its CD audio tracks as files, and those are in other .bin files.
 Writes <out_dir>/manifest.tsv (path, lba, size, form, sha1) and prints the
 PS-X EXE header of the boot executable named in SYSTEM.CNF.
 """
@@ -80,6 +82,9 @@ def main():
         for path, lba, size in walk(f, root_lba, root_size):
             n = max(1, (size + USER - 1) // USER)
             raw = read_raw(f, lba, n)
+            if len(raw) < n * RAW:
+                print(f"skipped {path}: LBA {lba}, {size} bytes, past the end of this image (CD audio track?)")
+                continue
             form2 = any(is_form2(raw[i * RAW : (i + 1) * RAW]) for i in range(n))
             if form2:
                 blob, dest = raw, out / (path + ".raw2352")

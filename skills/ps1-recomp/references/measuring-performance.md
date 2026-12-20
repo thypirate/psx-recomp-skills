@@ -22,6 +22,20 @@ wrong conclusion on a real port before it was found. Framework docs: `docs/HOST_
 - **Compare cost as CPU time per vblank**, with the in-between governor off and old and new runs interleaved or side by
   side. The number of drawn in-betweens is no measure of cost: the same build drew between 5 and 274 of about 280
   under changing load.
+- **CPU time per second of game** shows how much margin is left. Vblanks a second read 60 until the margin is gone, then drop
+  with any other load on the machine. One spot used 84-92% of a thread: one run
+  showed dips to 53-58 that did not come back in later runs.
+- **Use the real renderer, per level.** A headless run with a full guest pace hid 36 vblanks a second in the player's window.
+  Measure moments from the middle of a level or whole laps, not only the start.
+- **Is the guest slow or the host?** Guest: more vblanks per logic step, in headless runs too. Read the guest profile
+  (`gcp_ring`, always on in the version used) first: it names the guest code that uses the emulated time. On one port host
+  samples pointed at the drawing code, while the guest profile showed an interrupt handler looping on corrupted data.
+- **Find the hot guest function.** For host cost, sample the runtime's `g_psx_last_fn_entry` from another process
+  (`ReadProcessMemory` on Windows, address from the symbol table): it names the recompiled function that runs, without a
+  profiler or a special build.
+- **The library's VSync loop costs host time.** Declare it in `NATIVE_IDLE_WAIT_SITES` early in the project: it changes the
+  savestate header, so a library made before it has to be converted or remade.
+- **Check that the state loaded** before you read a figure. A refused savestate measures the boot screens.
 - **Measure a race or level start on a warm process.** The first seconds after a launch add the runtime's own start-up
   work (about 20 ms per vblank on one port). Reload the savestate in the running game and measure from there.
 

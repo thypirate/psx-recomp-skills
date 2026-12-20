@@ -94,6 +94,17 @@ Questions to settle before any enhancement, with recipes that worked on a port w
 - **Debug strings name globals.** Shipped games often keep their debug `printf` calls and format strings. Decompile
   the callers of the printf-like function first: on one game the format strings named the whole settings block
   (players, mode, track, demo flag).
+- **From the text on screen to its variable.** Find the label in the string table, then the drawing code that uses the string
+  or its number: the value printed beside it is the variable. This took minutes where a RAM search for a lap count
+  failed twice.
+- **Test a RAM search hit by writing to it** and looking at the screen. Two plausible hits on one port were wrong.
+- **The main loop from the stack.** Dump RAM in each screen and list the return addresses on the stack. The top of the chain
+  that all screens share is the loop. Starting from the callers of VSync led to a boot sequencer instead.
+- **Include `$gp`-relative access in every reference search.** Read `$gp` from the startup stub; small globals are often
+  reached only as an offset from it, and a search for `lui` pairs finds nothing.
+- **Rate in one run.** Sample a loop counter and the vblank count in the same read, twice, and divide the differences.
+- **Reading the level table first** saves time later: where the index is, where each entry holds its file id. Setting the index
+  and checking the loaded file id made a library of 64 level states a job of minutes.
 - **Game state.** When the top level loops over overlay phases (a menu overlay, a race overlay), the resident
   overlay is the top state: read it from an overlay id byte the loader sets, or compare a word of the slot with each
   decoded overlay. Screen ids then live in that overlay's BSS and mean something only while it is resident.
@@ -115,6 +126,7 @@ Questions to settle before any enhancement, with recipes that worked on a port w
   counter and list words that advanced by dv (60 Hz) or dv/2 (30 Hz); each VSync copy's last-vblank word shows which
   wait is in use. Also check whether the logic advances one fixed step per drawn frame: such a game cannot simply
   wait fewer vblanks for 60 fps, it would run twice as fast (smooth-motion-60fps.md instead).
+  A logic step counted from elapsed vblanks is the good case: smooth-motion-replay.md.
 - **Renderer capture.** `gpu_frame_dump` and `gpu_frame_capture` need a build with debug tools: a release build
   compiles the GPU packet ring out and every capture is empty (0 packets, ring capacity 0). Keep a second build folder
   (`rebuild --build-dir <dir> --cmake-extra=-DPSX_DEBUG_TOOLS=ON`, about 2 minutes, no regenerate). At 30 fps every
