@@ -1,12 +1,15 @@
 # 60 fps from in-between frames
 
-Many PS1 3D games run their logic at 20 or 30 fps and hold each picture for 2-3 vblanks. Two ways to get 60:
+Many PS1 3D games run their logic at 20 or 30 fps and hold each picture for 2-3 vblanks. Three ways to get 60:
 
 - **Change the frame wait.** Find the end-of-frame wait (`while VSync(-1) < last + N`). If the game logic is fixed-step
   per game frame (check: walk for 2 s at N=3 and N=2 and compare the distance), lowering N speeds up the whole game.
   It is not a frame-rate unlock. Only engines with delta-time logic survive this; measure before trying.
-- **Draw in-between frames** (the method that worked): keep the game at its rate and render extra pictures between
-  two game frames it has already made, with every vertex moved partway. On the source port this added no game
+- **Let the game draw the in-betweens itself.** If the logic counts elapsed vblanks, the main loop can run once more with a
+  halfway state and a logic count of zero, and the state is put back afterwards. No triangle tags, no pairing, and it
+  works with every renderer. Check this first: [smooth-motion-replay.md](smooth-motion-replay.md).
+- **Draw in-between frames from recorded geometry** (the rest of this file, used on several ports): keep the game at its rate
+  and render extra pictures between two game frames it has already made, with every vertex moved partway. On the source port this added no game
   latency: the game already shows each frame a few vblanks after building it, and the in-betweens fill that gap.
   Verify the timing for your game (when the OT is submitted, when the buffer flips). Framework docs: `docs/FRAME_RATE.md`, `docs/FRAME_GENERATION.md`,
   `docs/RENDER_PASSES.md` (older crossfade/render-pass interpolation was retired upstream; check what your version

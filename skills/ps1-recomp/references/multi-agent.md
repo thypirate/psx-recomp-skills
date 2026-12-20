@@ -130,6 +130,8 @@ merges each into its *base feature branch*, not into main. The site shows them m
   an unrelated GraphQL error (Projects classic); the REST API worked:
   `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -f base=main`.
 - Or merge bottom-up and retarget the next one to main after each merge.
+  Retarget **before** anyone merges the bottom one: on one project the second was merged 7 seconds after the first, into the
+  feature branch, and main needed a third pull request.
 - Afterwards, check that each feature's last commit is on main: `git fetch` then
   `git merge-base --is-ancestor <commit> origin/main` (exit code 0 = it is). If not, open one more pull request
   from the top branch, or ask the user how to recover.

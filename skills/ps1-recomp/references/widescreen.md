@@ -28,12 +28,28 @@ widened margin shows geometry the 4:3 game never had to draw correctly, so every
    - small-triangle keep tests (`|SX| < 195`-style) in character renderers: characters vanish at the edge;
    - the size test that decides whether a near polygon gets subdivided: if its x bounds stay 4:3, near walls in the
      margin stay unsplit and show black wedges.
+   - one test for both edges: a bias is added first, then one `sltiu` against the biased width. A search for `slt` with
+     the screen width misses it;
+   - fixed-size work lists in the visibility code. A wider view queues more cells or objects: log the list's fill level
+     and the draw buffer's on every level at the widest view.
+   Before you widen an object's "on screen" flag, find its readers. On one racer the computer cars' logic read the
+   flag that the drawing code set. The cars in the margin were drawn with the flag left as in 4:3.
 3. Check full-screen effects: fades, flashes, glare and letterbox bars are often quads drawn in draw-offset
    coordinates (for example -192..192 around an offset of 192,120). A test on raw words misses them; test in screen
    space. Opaque full-width bars (cutscene letterbox, a photo-mode frame) need extending across the wide screen.
+   When the game builds these quads itself, moving the corners in the finished packet is simpler than tagging them for
+   the framework's wide edges, and it also works for textured quads, which the tags refused in the version used.
 4. Decide on the HUD: centred 4:3 HUD is safe. Moving HUD elements to the wide corners by heuristics tends to move
    world shapes too (rejected on two ports). Do it only with the HUD's own draw calls identified.
 5. Test on every level type, both edges, turning and backing into walls, at 16:9 first.
+6. **Measure the pace at the widest view,** in vblanks per logic step, with the 60 fps option off too. More pixels and
+   objects cost modelled GPU time, and a game with fixed steps then runs slower. On one racer 21:9 took 3 vblanks
+   instead of 2 in most steps on two courses; pictures showed nothing. Half the modelled GPU time fixed it.
+
+**Rain and snow.** Screen-space drops that leave the 4:3 window are often put back at a random place at once. Do not widen
+that window: the same number of drops thins out the middle, and the random number sequence changes. Take over a drop
+that leaves through a side into a list of your own, let it fall on until it leaves the wide picture, and draw it with the
+game's own packet. The game's drops and its random numbers then stay as they are.
 
 ## Near-camera geometry revealed by the margin
 

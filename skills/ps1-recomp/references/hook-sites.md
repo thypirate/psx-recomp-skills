@@ -73,6 +73,25 @@ widening one cull constant filled the empty widescreen margins immediately, whic
 - The 16-bit offset of a load or store is sign-extended (made-up example: `lui a0,0x8016` + `lw a0,0x9000(a0)` as
   raw bits reads `0x80159000`, not `0x80169000`). Reading the offset as unsigned once sent one port to a word inside
   overlay code; always add the signed offset to the `lui` value.
+- A hook inside a main loop that never returns did not fire after a savestate load on one port (cause unknown). Hook a
+  function the loop calls instead, and test every hook right after a load.
+
+## Calling the game's own code from a hook
+
+`psx_mod_call_guest` runs a game function from a hook, for example to draw a model with the game's own renderer. Lower
+`$sp` first so that its stack arguments do not land on the caller's, save and restore the GTE registers, and pass
+parameters in a record the game does not use at that moment.
+
+## Replacing a hot routine with native code
+
+When one drawing routine takes most of the host's time (measuring-performance.md, "Find the hot guest function"), a C
+version can write the same packets. Prove that it is the same:
+
+- A check build keeps the native routine's writes apart, lets the game draw, and compares every word at the next call.
+- For the finished build, hash each completed draw buffer by the game's own clock in the old and the new build, on every
+  level. Start a fresh process for each state: several loads in one run vary. Some scenes have two start variants; compare
+  the same variant.
+- Keep a switch that runs the game's own routine.
 - A hook on a branch the game can patch at run time (a self-patch table that flips `bltz` to `bgez`, for example)
   matches only the variant you registered; the other runs the stock code. Decide whether that is what you want, and
   count both.

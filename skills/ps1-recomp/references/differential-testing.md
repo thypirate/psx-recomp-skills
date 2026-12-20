@@ -154,6 +154,8 @@ Beetle there yourself:
 
 - It cannot play the native runtime's replay files. To compare a late scene, make a route from a memory-card save
   (copy the card to both sides) plus an input schedule, or compare against a real-hardware video.
+- Its debug server had no `write_ram` in the version used, so a level that is locked on a new game cannot be reached by
+  setting a variable. Build a private copy of the server source with that command, outside the submodule.
 - Visual enhancement bugs (PGXP, widescreen, 60 fps) have no Beetle counterpart; compare against the native
   build's own Classic mode instead, then Beetle for the base behaviour. Beetle has no widescreen: judge the wide
   margins at 60 fps against the port at the same width with in-betweens off.

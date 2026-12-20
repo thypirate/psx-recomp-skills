@@ -95,6 +95,10 @@ the authority for commands; `docs/config_schema.md` for `game.toml`; `docs/BUILD
   `psxrecomp/tools/new_project_layout/probe_disc.py <cue> --write-game-toml game.toml --write-catalog ...
   --write-seeds seeds/...` fills the identity (serial, disc hashes, boot EXE), a catalog entry and first-pass seeds
   (the boot EXE's direct-JAL targets plus the entry). See its `--help`.
+- `disc_probe.json` can hold the absolute path of the `.cue`, and the scaffold's own commit then carries it. Make the path
+  relative before the first push. `tools/sync_symbols.py` writes the checkout folder's name into its header, so a rerun in
+  another folder changes the file. `record_pins.sh` only prints: redirect it into `framework_pins.txt`.
+- Audio tracks in the `.cue`? Read [cd-audio.md](cd-audio.md) now: the default identity accepts a dump without its music.
 - Record the baseline in the log as a table: disc file(s), size, track mode, SHA-1/MD5/CRC, serial, `SYSTEM.CNF`
   contents (BOOT path, stack, TCB/EVENT), boot EXE size and hash, EXE header (pc, gp, text address and size, stack),
   BIOS file and hash, framework pin. Write next to each value how you verified it.
@@ -108,6 +112,10 @@ the authority for commands; `docs/config_schema.md` for `game.toml`; `docs/BUILD
 - Identify the SDK startup stub at the EXE entry (zeroes BSS, sets `$gp` and the stack, calls the BIOS heap init,
   jumps to `main`). Its BSS end and heap base usually tell you where the overlay arena starts. If that arena lies
   inside the EXE's text range, read overlays.md "Arena inside the boot EXE text" before the first smoke test.
+  The same numbers give a quick test for "no overlays": when BSS ends just below the stack, there is no room for any.
+  Confirm it with a run from boot into gameplay without interpreted game code.
+- **The EXE can be linked at KUSEG addresses** (no `0x80` prefix in the header's load address). Configs, seeds and tools then
+  expect that form, and a search with the other form finds nothing, without an error. `scripts/mips_xref.py` accepts both.
 - If the game exists in other editions (a later re-release, an emulator package for a newer console), it is rarely
   a better base: those packages are usually encrypted (DRM; out of scope) and contain the same PS1 disc image.
 
@@ -170,6 +178,12 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
   frame, not seconds. In a later framework version `--headless-opengl` ran unpaced (vblanks per second there is
   throughput), while `--headless` used the software rasterizer at about a third of real time; neither rate is a
   slowdown. Long intro movies (several minutes on some games) need a press or a long run.
+  Set `internal_resolution` to 1x in the test copy's config: about 5 times faster than 4x on one port.
+- **Watch a counter through the whole boot before you wait for it.** The main loop's step counter already ran during the intro
+  on one port, so "20 steps" passed before the menu. The test now also needs the boot sequence's last step.
+- **Interpreted and text-guard counts from a full LLE boot are mostly BIOS.** The BIOS kernel runs interpreted, and its shell runs
+  in RAM where a low-linked game keeps its code, so the guard counts millions of blocked calls. Take the game's numbers from a
+  default fast boot that goes into gameplay.
 - **Find the button that skips the movie, and check it worked.** Games differ: on one port a 12-frame Start press
   was accepted over TCP but did nothing, while Cross held for 30 frames ended the movie at once
   (`--press FRAME:0xBFFF:30`; masks are the PS1 pad's, active low). A press the debug server accepted is not a press
@@ -215,6 +229,8 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
     "display disabled" while the game had the display off, also during movies and screen transitions: retry a
     few frames later instead of failing the run.
   - `write_ram` wrote one byte in the version used here; write words with the bulk write command.
+  - `--hidden-window` skips the launcher. To test the launcher itself unseen:
+    `PSX_HIDDEN_WINDOW=1 LNG_TEST_HIDDEN=1 LNG_SCRIPT="wait:60;shot:<absolute path>;quit"` saves a picture of it.
   - In a release build (debug tools compiled out) the runtime menu's host loop did not poll the debug server, and
     opening that menu over TCP stalled the emulation thread. Test the in-game menu paths (for example a disc change
     from the menu) by hand or in a development build.
@@ -229,7 +245,8 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
   with the retail BIOS and found a black screen at release time: the game keys on a voice and polls its envelope until it
   moves, which works only if the SPU takes the key-on at its next sample, not at the write (fixed on the fork
   thypirate/psxrecomp). Such a loop depends on timing, so one BIOS passes and another hangs.
-- Multi-player games: set the player count in `game.toml` and the build if the game has a two-player mode.
+- Multi-player games: set the player count in `game.toml` and the build if the game has a two-player mode. Three or more
+  players need more than that: input-latency-loading.md, "Multitap".
 
 ## 5. Toolchain traps
 

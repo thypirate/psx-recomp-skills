@@ -4,7 +4,7 @@ description: Recompile a PlayStation 1 (PS1/PSX) game into a native PC port with
 license: MIT
 compatibility: Needs a PSXRecomp checkout (https://github.com/mstan/psxrecomp), git, Python 3, a C/C++ toolchain, and the user's own disc dump and BIOS. Bundled scripts are Python 3 (some need numpy and Pillow) and bash. Optionally a MIPS-capable decompiler such as Ghidra, directly or through the REA MCP server.
 metadata:
-  version: "0.29.0"
+  version: "0.30.0"
   status: draft
 ---
 
@@ -76,7 +76,8 @@ Follow the phases in order; each has a reference with commands, checks and traps
 
 1. **Probe and identity.** Scaffold the project with the framework's New Project Layout, probe the disc (identity,
    boot EXE, first-pass seeds), extract the filesystem for analysis, wrap the boot EXE as an ELF for your
-   disassembler. Read [references/pipeline.md](references/pipeline.md).
+   disassembler. Read [references/pipeline.md](references/pipeline.md). Music on CD audio tracks? Also
+   [references/cd-audio.md](references/cd-audio.md).
 2. **Understand the loader before generating.** Find how and where code overlays load (most 3D games have them;
    many are headerless). Load addresses come from the loader's code, never from guessing. If the overlay arena is
    a zero hole inside the boot EXE's text, set the overlay-region floor now, not later: otherwise all overlay code
@@ -118,10 +119,11 @@ then the topic reference:
 | Find where the game transforms, culls, packs and draws (any enhancement) | [references/hook-sites.md](references/hook-sites.md) |
 | Widescreen (Hor+), black wedges or missing objects at the wide edges | [references/widescreen.md](references/widescreen.md) |
 | Sub-pixel geometry (PGXP), wobble, face slivers, holes, depth buffer | [references/pgxp-geometry.md](references/pgxp-geometry.md) |
-| 60 fps in-between frames and their flicker/stretch bugs | [references/smooth-motion-60fps.md](references/smooth-motion-60fps.md) |
+| 60 fps when the logic counts elapsed vblanks: let the game draw the in-betweens (try first) | [references/smooth-motion-replay.md](references/smooth-motion-replay.md) |
+| 60 fps in-between frames from recorded geometry and their flicker/stretch bugs | [references/smooth-motion-60fps.md](references/smooth-motion-60fps.md) |
 | Camera collision, draw distance, fog, level-of-detail swaps | [references/camera-and-draw-distance.md](references/camera-and-draw-distance.md) |
 | Texture filtering, dithering, post shaders, movie (MDEC) filters | [references/image-quality.md](references/image-quality.md) |
-| Fast loading, analog input, deadzone, late input read, VSync, latency | [references/input-latency-loading.md](references/input-latency-loading.md) |
+| Fast loading, analog input, deadzone, multitap (3+ players), late input read, VSync, latency | [references/input-latency-loading.md](references/input-latency-loading.md) |
 
 Two habits hold for every enhancement:
 
@@ -171,7 +173,7 @@ Run each with `--help` first. All take paths and addresses as parameters; none c
 | `scripts/extract_disc.py` | Extract the ISO9660 filesystem of a MODE2/2352 image; manifest with LBA, size, form, SHA-1; prints the boot EXE header. Run with `python -I`; output goes to a gitignored folder. |
 | `scripts/psxexe_to_elf.py` | Wrap a PS-X EXE or a headerless overlay (`--raw --load ADDR`) as ELF32 MIPS for a disassembler; `--overlay FILE@ADDR` builds a per-phase RAM image and refuses to overwrite non-zero bytes. |
 | `scripts/smoke_boot.py` | Headless, muted boot test over the debug server: `--watch` addresses, `--expect` values that must hold, `--press FRAME:BUTTONS`, sampling by frame. |
-| `scripts/mips_xref.py` | No disassembler installed? Disassemble a range, find who builds an address (`lui`/`addiu`, `jal`), list call targets, score a headerless overlay's load base by its internal calls. |
+| `scripts/mips_xref.py` | No disassembler installed? Disassemble a range, find who builds an address (`lui`/`addiu`, `jal`, `$gp`-relative with `--gp`; KUSEG and KSEG0 forms), list call targets, score a headerless overlay's load base by its internal calls. |
 | `scripts/ram_checkpoints.py` | Hash guest RAM and the scratchpad at fixed frames from a savestate with scheduled input, then compare two builds' runs (frame offsets reported apart from real differences). |
 | `scripts/live_poll.py` | Record a playtester's own session: poll cheap debug commands once a second while they play, JSON lines out, stops after the game closes. |
 | `scripts/flash_detect.py` | Find one-frame flashes in a folder of consecutive frames (burst captures or frames pulled from a video). |
@@ -182,6 +184,5 @@ Run each with `--help` first. All take paths and addresses as parameters; none c
 ## What this skill does not cover yet
 
 Audio (XA/SPU sync at 60 fps and under fast-forward), STR/MDEC decoding internals, identifying PsyQ library
-functions by signature, most of two-player split screen (only widescreen and in-betweens for a vertical split are
-covered), and player replays across builds. See
+functions by signature, some split-screen layouts, and player replays across builds. See
 [references/gaps.md](references/gaps.md) for what is known and how to approach them carefully.
