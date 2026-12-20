@@ -50,6 +50,11 @@ then `compare`. With the savestate library (playtest-loop.md) this covers every 
 - **Anchor frames to the guest, never to the wall clock.** Count frames from process start, game entry or the load,
   as the debug server's counter gives them. A frame number taken when a poll happened to see a state change varies
   from run to run (by a few frames on one test), and every checkpoint then differs.
+- **Line up traces by the game's own clock.** A trace that a debug command starts begins at a frame that depends on
+  host timing. Compare two builds' traces only on the passes whose game clock both have. Check the length too: a
+  wait in the test script with a wall-time limit cut every trace on one port to 120-180 passes, where 900 were
+  expected. The headless software renderer at 4x was slower than real time. A hidden window with the real renderer,
+  and waits in chunks, gave the full count.
 - **Input**: a frame-anchored schedule (`frame pad [hold [lx ly rx ry]]`; active-low pad word; axes 0-255 with 128 at
   centre), sent while the host is paused at that frame. Both builds need the same schedule parser. Block physical
   pads (playtest-loop.md, "Automated runs").

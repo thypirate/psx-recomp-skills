@@ -34,7 +34,10 @@ executable; keep them local and private.
   (`CCACHE_DIR` pointing at an empty folder; a warm personal cache made one baseline look 3x faster), then once
   with the CUE only and once with CUE + BIOS. A published kit failed without a BIOS because the static overlay pass
   required the retail BIOS for its BIOS-resident recipes; CI with a stand-in disc did not catch it. Get the user's
-  OK on a locally built kit before publishing.
+  OK on a locally built kit before publishing. When the owner tests only once, build that kit from the complete
+  working copy, release docs included, so the commit afterwards is exactly what was tested. A setup wizard that picks
+  the disc through the system's file dialog cannot be driven by a script: say so, and have the owner's test go
+  through it.
 - **Give the test build a player's PATH too**: the system folders only, so a compiler, CMake or Python that only a dev
   PC has cannot hide a missing one. A kit script that opens the file manager at the end can be kept quiet by putting
   a harmless program with that name (`explorer.exe`) first on that test PATH. Run the CUE-only and the CUE + BIOS
@@ -46,7 +49,9 @@ executable; keep them local and private.
   keeps its kits as artifacts, and CI only ever has a stand-in disc. Download the Windows one
   (`gh run download <run> -n <artifact>`), build it from the real disc, boot it and audit it before the publishing
   run. On one port this took about 2 minutes to build, and it checks the parts only CI makes (the setup host and the
-  compiler-cache seed from its runner).
+  compiler-cache seed from its runner). The Windows check in that workflow built only the emitters, never the game
+  code. After any change to the kit's build flags, this local build from the disc is the only proof that the game
+  code still compiles with them.
 - The packaging script archives `HEAD`. To test uncommitted work, use a throwaway clone with local submodule URLs
   and temporary commits, or archive a tree made from a temporary index, which leaves the real index and history
   alone:
@@ -95,6 +100,13 @@ executable; keep them local and private.
   absolute paths out of compile flags, leave out sources that use `__DATE__`/`__TIME__`, verify with a rebuild from
   a second folder (zero misses), and refuse a seed made for another version. What remains is the retail BIOS C (one
   file of about 70 s) and configure time.
+- **Link-time optimisation in a kit** (the framework's opt-in runtime IPO option at the time of writing): add it only
+  where the kit brings its own compiler. One port turned it on for the Windows kit only. The Linux kit builds with the
+  player's system compiler, and its disc-less CI check never compiles the game code. Put the flag in every place
+  that lists the kit's flags, the compiler-cache seed included: a seed built without it misses on every object. The
+  seed grows (12 to 21 MB on that port: the objects hold compiler bitcode). Measured on that port: the player's
+  first build took 8 s longer (128 s against 120 s), the compiler and linker peaked at about 1 GiB, and the
+  executable grew by 0.6 MB. How to measure the gain: measuring-performance.md, "Measure the right thing".
 
 ### The shared toolchain pack on Windows
 

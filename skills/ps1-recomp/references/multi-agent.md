@@ -156,3 +156,8 @@ If the user runs several agent tools (for example one for input/camera work and 
 its own worktree, branch, build dir and port, one owner per hot file, a written brief per feature, and have each side
 review the other's diff before the user playtests. The project's `AGENTS.md` (read by most tools) should state these
 rules; tool-specific files can point to it.
+
+**Copies of the skills.** Projects keep copies of these skills in each tool's skills folder. Before refreshing a copy,
+compare it with the release it came from, ignoring line endings, so local edits are not lost. Name every skill an
+agent should load in the project's agent notes, an engine skill beside this one included: on one port a copied
+engine skill went unused because the notes named only this skill.
