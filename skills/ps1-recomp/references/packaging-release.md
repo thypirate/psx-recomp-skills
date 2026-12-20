@@ -175,6 +175,10 @@ a tested local kit in one session. What the rename does not do:
 - **Scaffold defaults hide in the setup host's config**: the executable name it forwards to, the environment prefix and
   the missing rebuild flags were all wrong there. After a kit build, start the kit's root launcher and check that the
   process that answers is the built game.
+- **Before a first release, read the README as a player will.** Write it for the released state (it points at the
+  Releases page, which stays empty until the release), and claim only what was tested. "All courses work" was tested;
+  a whole championship and memory card saves were not, so the README said nothing about them. A launcher label can
+  be built from a format string ("Browse %s" with the noun "Disc"): search for the format, not only the label.
 - Changelog "Fixed" entries in a first release are faults of the original game that the port corrects. Faults the
   port itself had during development were never released: leave them out.
 

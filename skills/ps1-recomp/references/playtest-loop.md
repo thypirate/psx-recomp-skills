@@ -182,6 +182,8 @@ test options.
 
 **A kit with every level** (the player picks any level, in any order):
 
+- Before a first release, make it from the release workflow's dry-run kit (packaging-release.md, "Test the kit the CI
+  made, too"), built from the real disc the way a player builds it. The player's last test then covers what ships.
 - Two launchers are enough: "new game", and "pick a level", which asks for a number (or takes it as its first
   argument) and sets the save folder, `PSX_LOAD_SLOT` and the disc from it. The player never counts slots.
 - Print the level list with the mission names the game shows. Check each name against that level's briefing
@@ -189,10 +191,18 @@ test options.
 - Let the launcher pass extra arguments on to the game. A script can then test every number the way the player
   starts it, with `--headless-opengl --debug-port <port>` added: read the state, level and disc words, wait about 90
   frames, read them again, quit. 41 levels of two games took 45 s in four lanes.
+- Also check the number list without starting anything: parse the launcher and compare each number's folder, slot
+  and printed name with the library's index, for every number at once.
+- Judge "it runs on" by the game's logic steps per guest frame, not by what happened inside a wall-time limit. A
+  headless run at the default 4x internal resolution rendered in software so slowly that 3 of 76 starts failed for
+  the test's time limit alone; at 1x all 76 passed (pipeline.md, "4. Boot smoke test").
 - Run that test on a copy of the kit, above all once the player has used it: each start writes memory cards into the
   save folder.
 - The graphical launcher writes its settings and disc choice into the game folder the first time it opens. After
-  testing it, put the folder back as it was.
+  testing it, put the folder back as it was: list the folder before and after the test starts, and remove only what
+  they added (settings, input and key files, the run report, memory cards and save markers in the save folders).
+- Check every claim in the kit's README against the game itself. One kit said a battle pauses without enough
+  controllers, copied from older notes; the game kept running and the other cars stood still.
 - To put a newly merged fix into a kit the player already uses, replace only the executable and keep their saves,
   recordings and settings. A fix in the port's own source may leave the savestate stamp unchanged: try the old saves
   on the new build, in a copy, before you remake them (20 of 20 loaded on one port).
@@ -363,6 +373,8 @@ re-read the camera heading after loading it and steer to the sweep's heading (di
   SDL3: `SDL_XINPUT_ENABLED=0 SDL_JOYSTICK_RAWINPUT=0 SDL_JOYSTICK_HIDAPI=0 SDL_JOYSTICK_WGI=0
   SDL_DIRECTINPUT_ENABLED=0 SDL_JOYSTICK_DIRECTINPUT=0 SDL_JOYSTICK_GAMEINPUT=0`). Runs made while a pad was in use may
   be contaminated; re-run them.
+- Send `quit` once, without the retry loop the other commands use. A client that retries every failed call kept
+  calling a game that had already closed, and each try waited for its timeout: minutes per test start.
 - Before trusting a run, check that the debug port you talk to belongs to the process you started (a stale headless
   run on the same port answers with a huge frame count or unknown commands). A run whose runtime was slow to start
   can leave a process bound to its port after the script gives up: give parallel runs distinct ports and look for
