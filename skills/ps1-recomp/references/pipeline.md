@@ -178,7 +178,8 @@ report. PASS = stayed up, frames advanced, clean quit, the expected value held f
   frame, not seconds. In a later framework version `--headless-opengl` ran unpaced (vblanks per second there is
   throughput), while `--headless` used the software rasterizer at about a third of real time; neither rate is a
   slowdown. Long intro movies (several minutes on some games) need a press or a long run.
-  Set `internal_resolution` to 1x in the test copy's config: about 5 times faster than 4x on one port.
+  Set `internal_resolution` to 1x in the test copy's config: about 5 times faster than 4x on one port. The key may not
+  be in a scaffolded config at all: add it under `[video]`, and check that the run took it.
 - **Watch a counter through the whole boot before you wait for it.** The main loop's step counter already ran during the intro
   on one port, so "20 steps" passed before the menu. The test now also needs the boot sequence's last step.
 - **Interpreted and text-guard counts from a full LLE boot are mostly BIOS.** The BIOS kernel runs interpreted, and its shell runs
