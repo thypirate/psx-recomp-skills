@@ -174,6 +174,21 @@ class SmokeBootTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertFalse(r["liveness"]["checks"]["frames_advanced"])
 
+    def test_stalled_run_ends_early(self):
+        # The counter stops at 0: the run ends after --stall-seconds, not at --seconds.
+        code, r, out = self.run_smoke(["--until-frame", "100", "--seconds", "300", "--stall-seconds", "5"], step=0)
+        self.assertEqual(code, 1)
+        self.assertEqual(r["completion"], "stalled")
+        self.assertFalse(r["liveness"]["checks"]["frames_kept_advancing"])
+        self.assertTrue(r["liveness"]["checks"]["stayed_up"])
+        self.assertFalse(r["goal"]["checks"]["reached_frame_100"])
+        self.assertIn("frame counter stuck", out)
+
+    def test_stall_check_can_be_turned_off(self):
+        code, r, _ = self.run_smoke(["--seconds", "30", "--stall-seconds", "0", "--interval", "1"], step=0)
+        self.assertEqual(r["completion"], "deadline")
+        self.assertNotIn("frames_kept_advancing", r["liveness"]["checks"])
+
     def test_stale_report_fails(self):
         stale = self.dir / "psx_last_run_report.json"
         stale.write_text(json.dumps({"frame": 5000, "exit_origin": "tcp_quit"}))
