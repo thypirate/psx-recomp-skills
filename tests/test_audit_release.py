@@ -157,6 +157,7 @@ class AuditReleaseTest(unittest.TestCase):
 # Content cases. The user path is put together at run time so this file passes the public-content lint.
 PACKAGER = "testpackager"
 OWN_PATH = ("C:" + "/" + "Users/" + PACKAGER + "/AppData/Local/Temp/setup-host").encode()
+OTHER_PATH = ("C:" + "/" + "Users/" + "teammate.one" + "/Documents/kits").encode()
 CONTENT_REFUSE = {
     "kit/tools/GAME_123.45": b"PS-X EXE" + bytes(64),
     "kit/tools/publish.cmd": b"set GH_TOKEN=ghp_" + b"a1B2" * 9 + b"\r\n",
@@ -200,6 +201,39 @@ class AuditContentTest(unittest.TestCase):
         files = {**CONTENT_FINE, "kit/tools/GAME_123.45": CONTENT_REFUSE["kit/tools/GAME_123.45"]}
         self.assertEqual(self.run_audit(files, "--allow", r"(^|/)tools/GAME_")[0], 0)
         self.assertEqual(self.run_audit(files, "--no-content")[0], 0)
+
+    def test_look_alikes_give_no_warning(self):
+        self.assertNotIn("WARN", self.run_audit(CONTENT_FINE)[1])
+
+    def test_other_users_path_near_the_root_warns(self):
+        other = b'disc = "' + OTHER_PATH + b'/game.cue"\n'
+        for kind in ("dir", "zip", "tar"):
+            with self.subTest(kind=kind):
+                code, out = self.run_audit({**CONTENT_FINE, "kit/launcher/last_paths.toml": other}, kind=kind)
+                self.assertEqual(code, 0, out)
+                self.assertIn("WARN: kit/launcher/last_paths.toml", out)
+                self.assertIn("teammate", out)
+                self.assertIn("1 warning(s)", out)
+        # Deeper files (vendored sources, framework docs) are not reported; --allow and --no-content silence it.
+        self.assertNotIn("WARN", self.run_audit({**CONTENT_FINE, "kit/psxrecomp/docs/perf.json": other})[1])
+        self.assertNotIn("WARN", self.run_audit({**CONTENT_FINE, "kit/launcher/last_paths.toml": other},
+                                                "--allow", r"last_paths")[1])
+        self.assertNotIn("WARN", self.run_audit({**CONTENT_FINE, "kit/launcher/last_paths.toml": other},
+                                                "--no-content")[1])
+
+    def test_warning_depth_without_a_top_folder(self):
+        other = OTHER_PATH + b"/x"
+        out = self.run_audit({"launcher/a.toml": other, "psxrecomp/docs/b.md": other, "README.md": b"x"})[1]
+        self.assertIn("WARN: launcher/a.toml", out)
+        self.assertNotIn("psxrecomp/docs/b.md", out)
+
+    def test_warning_does_not_hide_refusals(self):
+        files = {**CONTENT_FINE, "kit/launcher/last_paths.toml": OTHER_PATH,
+                 "kit/tools/GAME_123.45": CONTENT_REFUSE["kit/tools/GAME_123.45"]}
+        code, out = self.run_audit(files)
+        self.assertEqual(code, 1, out)
+        self.assertIn("WARN: kit/launcher/last_paths.toml", out)
+        self.assertIn("REFUSED", out)
 
     def test_other_names_and_generic_names_are_not_refused(self):
         self.assertEqual(audit_release.content_hits(OWN_PATH, {"someoneelse"}), [])
