@@ -294,7 +294,26 @@ merge, give `git commit-tree` two `-p` parents. Nothing in the branch, index or 
 
 Refuse a package that contains: disc images (`.bin/.cue/.iso/.img/.chd/.ccd/.sub`), memory cards and savestates
 (`.mcr/.mcd/.pst`), replays, any BIOS other than an allowed open one, generated source, disc-extracted files, evidence
-bundles, scratch notes. `scripts/audit_release.py` does this with an allowlist.
+bundles, private project notes (scratchpad, plan, why, handoff) and account files (auth or token files, keys,
+`.env`, a local agent settings file).
+
+The protection is packaging from an allowlist: the kit script takes only committed files (`git archive` of the
+repository and its submodules) plus named extras such as the launcher and licences. `scripts/audit_release.py`
+checks the result independently, on a folder, zip or tar.gz:
+
+- `--manifest FILE` is the allowlist check: glob patterns, one per line, and every file in the package must match
+  one. Write it from what the kit script means to ship, not from one package's listing.
+- The built-in deny list applies even to manifest matches. It catches generated game C by name wherever a copy step
+  put it (`*_full_NN.c` shards, `*_dispatch.c`, `overlays_static*.c`, sources named after the PS-EXE), the project's
+  own `generated/`, `disc/`, `analysis/`, `saves/` folders at the kit root, and the notes and account files above.
+  Deeper folders with those names are third-party sources and pass.
+- The framework's own OpenBIOS files need explicit `--allow` patterns: `--allow '(^|/)bios/openbios\.bin$'
+  --allow '(^|/)generated/openbios_'`. With these two, the release kits of five ports (Windows for all five, Linux
+  and macOS for one) passed unchanged. Before the deny list was narrowed, one port's Windows kit drew 49 false
+  refusals (BIOS config files, a disassembler's `analysis/` sources, a test ROM's `disc/` folder).
+
+A clean audit says the package matched the rules, not that the packaging script is right: test the script itself
+with a planted file (a `plan.md` at the root, a `*_full_01.c` in `src/`) and check that it refuses to package.
 
 ## CI pitfalls seen
 

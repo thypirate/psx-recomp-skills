@@ -4,7 +4,7 @@ Usage (python3, or python where python3 is a store stub):
   python3 smoke_boot.py --exe <runtime> --disc <game.cue> --bios <bios.bin> \
       [--watch state=0x80xxxxxx:4 ...] [--expect state=4 ...] [--expect-final state=4 ...] \
       [--press 1200:0xFFF7 ...] [--every-frames 600 | --interval 10] [--until-frame 24000] [--seconds 90] \
-      [--port 0] [--out analysis/smoke] [--env PSX_BIOS_HLE=0 ...] [--arg EXTRA_RUNTIME_ARG ...]
+      [--port 0] [--out analysis/smoke] [--env PSX_BIOS_HLE=0 ...] [--arg EXTRA_RUNTIME_ARG ...] [--strict]
 
 Starts the runtime with --headless --no-launcher --bios --disc --debug-port (flags of the PSXRecomp runtime at the
 time of writing; check yours), with SDL's dummy audio driver, external controllers blocked and PSX_DEBUG_SERVER=1
@@ -15,10 +15,22 @@ runs are not paced to real time, so seconds mean a different game time on every 
 0 = pressed: Start 0xFFF7, Cross 0xBFFF, Circle 0xDFFF; HOLD frames, default 2). At the end it sends "quit" and reads
 the runtime's psx_last_run_report.json from the executable's folder (the runtime's working directory).
 
-PASS (exit 0) when: the runtime stayed up for the whole window, the sampled frame counter increased, it quit cleanly
-over TCP (when the run report says so), every --expect NAME=VALUE held for --consecutive samples in a row (default
-2; one sighting is not enough, a double-buffer pointer passes that), and every --expect-final NAME=VALUE held in the
-last --consecutive samples. The output says at which sample each expect was first met.
+The verdict has two parts, both printed and written to <out>/result.json:
+- Liveness: the runtime stayed up until the run ended, the sampled frame counter increased, the runtime exited with
+  code 0 after "quit" without being terminated, it quit cleanly over TCP (when the run report says so), and the run
+  report is not a stale one left by an earlier run (a missing report is allowed; it is named in the result).
+- Goal: --until-frame was reached (reaching --seconds first is a FAIL: the frame is a goal, --seconds the safety
+  limit; leave --until-frame out for a time-only run), every --press was sent and accepted (a reply without
+  "ok": true is a rejected press), every --expect NAME=VALUE held for --consecutive samples in a row (default 2;
+  one sighting is not enough, a double-buffer pointer passes that), and every --expect-final NAME=VALUE held in the
+  last --consecutive samples. The output says at which sample each expect was first met.
+PASS (exit 0) needs every check of both parts. A run with no goal checks passes on liveness alone and says so: that
+proves the runtime runs, not that it reached gameplay. --strict (release smoke tests) also requires at least one
+--expect-final, a fresh run report and a clean TCP quit.
+
+result.json names the completion reason (until_frame, deadline, runtime_exited, no_debug_server, no_frame_number),
+the last sampled frame, the exit code, whether the runtime had to be terminated, the rejected presses and the run
+report's freshness (fresh, stale, missing).
 
 The frame number comes from the "frame" command ("ping" may be answered by an I/O thread without one). A "quit" reply
 of "emu busy or frozen" is normal on some versions; the run report's exit_origin decides whether the quit was clean.
@@ -171,7 +183,26 @@ def port_in_use(port):
         return False
 
 
-def main():
+class EarlyStop(Exception):
+    """The run cannot go on; the message is the completion reason."""
+
+
+def stop(proc):
+    """Wait for the runtime to exit after "quit"; terminate it only if it does not. True when it had to be stopped."""
+    try:
+        proc.wait(timeout=15)
+        return False
+    except subprocess.TimeoutExpired:
+        proc.terminate()  # only the process this script started
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+        return True
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--exe", type=Path, required=True, help="the recompiled runtime executable")
     ap.add_argument("--disc", type=Path, required=True, help="the user's disc (.cue)")
@@ -179,7 +210,8 @@ def main():
     ap.add_argument("--seconds", type=float, default=90, help="wall-clock limit for the run")
     ap.add_argument("--interval", type=float, default=10, help="seconds between samples")
     ap.add_argument("--every-frames", type=int, default=0, help="sample every N game frames instead of by time")
-    ap.add_argument("--until-frame", type=int, default=0, help="end the run (as a success) at this game frame")
+    ap.add_argument("--until-frame", type=int, default=0,
+                    help="end the run at this game frame; it must be reached before --seconds runs out")
     ap.add_argument("--press", type=parse_press, action="append", default=[], metavar="FRAME:BUTTONS[:HOLD]")
     ap.add_argument("--port", type=int, default=0,
                     help="debug port; 0 (default) picks a free one, so a game already on a fixed port is never involved")
@@ -192,12 +224,17 @@ def main():
                     help="extra runtime environment, e.g. PSX_BIOS_HLE=0 for the full LLE BIOS boot")
     ap.add_argument("--arg", action="append", default=[], metavar="ARG", help="extra runtime argument")
     ap.add_argument("--no-screenshots", action="store_true")
-    a = ap.parse_args()
+    ap.add_argument("--strict", action="store_true",
+                    help="release smoke test: also require an --expect-final, a fresh run report and a clean TCP quit")
+    a = ap.parse_args(argv)
 
     watch = dict(a.watch)
     for name, _ in a.expect + a.expect_final:
         if name not in watch:
             ap.error(f"--expect {name}=... needs a matching --watch {name}=ADDR[:SIZE]")
+    if a.strict and not a.expect_final:
+        ap.error("--strict needs at least one --expect-final NAME=VALUE: a release smoke test must prove the state "
+                 "it ends in")
     for p in (a.exe, a.disc, a.bios):
         if not p.exists():
             ap.error(f"{p} does not exist")
@@ -220,37 +257,49 @@ def main():
     log = (out / "runtime.log").open("w")
     t0 = time.time()
     proc = subprocess.Popen(cmd, cwd=exe.parent, stdout=log, stderr=subprocess.STDOUT, env=env)
-    samples, stayed_up = [], False
+    samples, presses, rejected = [], sorted(a.press), []
+    completion, last_frame, forced, client = None, None, False, None
     try:
         client = connect(a.port, proc, time.time() + 30)
         if client is None:
             print("FAIL: debug server never answered (Release build without PSX_DEBUG_SERVER=1? wrong flags?)",
                   file=sys.stderr)
-            return 1
+            raise EarlyStop("no_debug_server")
         try:
             print("bios_info:", json.dumps(client.call("bios_info"))[:300])
         except (OSError, ConnectionError) as e:
             print("bios_info unavailable:", e)
-        presses = sorted(a.press)
         if (presses or a.every_frames or a.until_frame) and current_frame(client) is None:
             print("FAIL: this runtime reports no frame number; --press/--every-frames/--until-frame need one",
                   file=sys.stderr)
-            return 1
+            raise EarlyStop("no_frame_number")
         start = time.time()
         next_t, next_f = start, 0
         while True:
             now = time.time()
             if now - start >= a.seconds:
-                stayed_up = True
+                completion = "deadline"
                 break
             if proc.poll() is not None:
+                completion = "runtime_exited"
                 print(f"FAIL: runtime exited with {proc.returncode} at {now - start:.0f}s")
                 break
             frame = current_frame(client)
+            if frame is not None:
+                last_frame = frame
             while presses and frame is not None and frame >= presses[0][0]:
                 at, buttons, hold = presses.pop(0)
-                r = client.call("press", buttons=buttons, frames=hold)
-                print(json.dumps({"press": f"{buttons:#06x}", "asked": at, "frame": frame, "ok": r.get("ok")}))
+                entry = {"press": f"{buttons:#06x}", "asked": at, "frame": frame}
+                try:
+                    r = client.call("press", buttons=buttons, frames=hold)
+                    entry["ok"] = r.get("ok")
+                    if r.get("error"):
+                        entry["error"] = r.get("error")
+                except (OSError, ConnectionError, ValueError) as e:
+                    entry["ok"], entry["error"] = None, str(e)
+                if entry["ok"] is not True:
+                    rejected.append(entry)
+                print(json.dumps(entry))
             due = frame >= next_f if a.every_frames and frame is not None else (not a.every_frames and now >= next_t)
             done = bool(a.until_frame) and frame is not None and frame >= a.until_frame
             if due or done:
@@ -265,53 +314,88 @@ def main():
                 if a.every_frames and frame is not None:
                     next_f = frame + a.every_frames
             if done:
-                stayed_up = True
+                completion = "until_frame"
                 break
             time.sleep(0.05 if (presses or a.every_frames or a.until_frame) else 0.25)
         try:
             client.call("quit", timeout=5)
         except (OSError, ConnectionError):
             pass
-    finally:
-        try:
-            proc.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            proc.terminate()  # only the process this script started
+    except EarlyStop as e:  # still judged below, so result.json always exists
+        completion = str(e)
+        if client is not None:
             try:
-                proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                proc.kill()
+                client.call("quit", timeout=5)
+            except (OSError, ConnectionError):
+                pass
+    finally:
+        forced = stop(proc)
         log.close()
         (out / "samples.json").write_text(json.dumps(samples, indent=1))
 
     report = exe.parent / "psx_last_run_report.json"
-    rep = {}
-    if report.exists() and report.stat().st_mtime >= t0 - 1:  # not a report left by an earlier run
-        shutil.copy(report, out / "psx_last_run_report.json")
-        rep = json.loads(report.read_text(errors="replace"))
+    rep, freshness = {}, "missing"
+    if report.exists():
+        freshness = "stale"
+        if report.stat().st_mtime >= t0 - 1:  # not a report left by an earlier run
+            freshness = "fresh"
+            shutil.copy(report, out / "psx_last_run_report.json")
+            rep = json.loads(report.read_text(errors="replace"))
     frames = [s["frame"] for s in samples if isinstance(s.get("frame"), int)]
-    checks = {"stayed_up": stayed_up}
+
+    live = {"stayed_up": completion in ("deadline", "until_frame")}
     if len(frames) >= 2:
-        checks["frames_advanced"] = frames[-1] > frames[0]
+        live["frames_advanced"] = frames[-1] > frames[0]
     else:  # no sampled frame numbers: weaker evidence, named as such
-        checks["frames_advanced(report only)"] = (rep.get("frame") or 0) > 0
-    if rep:
-        checks["clean_quit"] = rep.get("exit_origin") in (None, "tcp_quit")
-    if presses:
-        checks["all_presses_sent"] = False
+        live["frames_advanced(report only)"] = (rep.get("frame") or 0) > 0
+    live["exit_code_0"] = proc.returncode == 0
+    live["exited_without_terminate"] = not forced
+    live["report_not_stale"] = freshness != "stale"  # a stale report: this runtime writes one, but not this time
+    if rep or a.strict:
+        allowed = ("tcp_quit",) if a.strict else (None, "tcp_quit")
+        live["clean_quit"] = bool(rep) and rep.get("exit_origin") in allowed
+    if a.strict:
+        live["report_fresh"] = freshness == "fresh"
+
+    goal = {}
+    if a.until_frame:
+        goal[f"reached_frame_{a.until_frame}"] = completion == "until_frame"
+    if a.press:
+        goal["all_presses_sent"] = not presses
+        goal["presses_accepted"] = not rejected
     n = max(1, a.consecutive)
     first = {}
     for name, value in a.expect:
         i = first_run(samples, name, value, n)
         first[f"{name}=={value:#x}"] = i
-        checks[f"{name}=={value:#x} x{n}"] = i is not None
+        goal[f"{name}=={value:#x} x{n}"] = i is not None
     for name, value in a.expect_final:
         tail = samples[-n:]
-        checks[f"final {name}=={value:#x}"] = len(tail) == n and all(s.get(name) == value for s in tail)
-    ok = all(checks.values())
-    print(json.dumps({"checks": checks, "first_met_at_sample": first, "report_frame": rep.get("frame"),
-                      "seen": {k: sorted({s.get(k) for s in samples}, key=str) for k in watch}}))
-    print("PASS" if ok else "FAIL", f"({len(samples)} samples, output in {out})")
+        goal[f"final {name}=={value:#x}"] = len(tail) == n and all(s.get(name) == value for s in tail)
+
+    live_ok, goal_ok = all(live.values()), all(goal.values())
+    ok = live_ok and goal_ok
+    result = {
+        "verdict": "PASS" if ok else "FAIL",
+        "liveness": {"ok": live_ok, "checks": live},
+        "goal": {"ok": goal_ok if goal else None, "checks": goal},
+        "completion": completion, "last_frame": last_frame, "returncode": proc.returncode, "forced_stop": forced,
+        "rejected_presses": rejected, "unsent_presses": [{"asked": p[0], "press": f"{p[1]:#06x}"} for p in presses],
+        "report": freshness, "report_frame": rep.get("frame"), "report_exit_origin": rep.get("exit_origin"),
+        "first_met_at_sample": first, "samples": len(samples), "strict": a.strict,
+        "seen": {k: sorted({s.get(k) for s in samples}, key=str) for k in watch},
+    }
+    (out / "result.json").write_text(json.dumps(result, indent=1))
+    print(json.dumps(result))
+    if not ok:
+        failed = [k for k, v in {**live, **goal}.items() if not v]
+        print("FAIL", f"(failed: {', '.join(failed)}; completion {completion}, last frame {last_frame}, "
+              f"exit code {proc.returncode}; output in {out})")
+    elif not goal:
+        print("PASS (liveness only: no --until-frame, --press or --expect; this does not prove gameplay was reached)",
+              f"({len(samples)} samples, output in {out})")
+    else:
+        print("PASS", f"({len(samples)} samples, output in {out})")
     return 0 if ok else 1
 
 

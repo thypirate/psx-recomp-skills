@@ -53,6 +53,7 @@ python -m venv .venv
 .venv/bin/skills-ref validate skills/ps1-recomp
 .venv/bin/skills-ref validate skills/syphon-filter-engine
 .venv/bin/skills-ref validate skills/porsche-challenge-engine
+python -m unittest discover -s tests   # script regression tests (Linux and Windows)
 ```
 
 ## Contributing

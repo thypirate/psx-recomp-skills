@@ -1,0 +1,157 @@
+"""Regression tests for skills/ps1-recomp/scripts/audit_release.py on synthetic packages.
+
+Every case runs on a folder, a zip and a tar.gz with the same paths. File contents are a few placeholder bytes:
+no game data is used. Run: python -m unittest discover -s tests -v
+"""
+
+import contextlib
+import importlib.util
+import io
+import tarfile
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("audit_release", ROOT / "skills/ps1-recomp/scripts/audit_release.py")
+audit_release = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(audit_release)
+
+OPENBIOS = ["--allow", r"(^|/)bios/openbios\.bin$", "--allow", r"(^|/)generated/openbios_"]
+
+# A clean kit: what a build kit holds, third-party folders with risky-looking names included.
+CLEAN = [
+    "kit/README.md", "kit/notes.txt", "kit/game.toml", "kit/src/hooks.c",
+    "kit/bios/openbios.bin", "kit/psxrecomp/generated/OpenBIOS_full.c", "kit/psxrecomp/bios/SCPH1001.toml",
+    "kit/psxrecomp/docs/internal/PLAN.md", "kit/recomp-ui/docs/HANDOFF.md",
+    "kit/psxrecomp/lib/disasm/include/analysis/Tracker.h", "kit/psxrecomp/lib/disasm/include/generated/Enum.h",
+    "kit/psxrecomp/tools/testrom/disc/SYSTEM.CNF", "kit/psxrecomp/core/tests/oracle_dispatch.c",
+    "kit/shaders/crisp.pfx",
+]
+
+# Each must be refused on its own, added to the clean kit.
+MUST_REFUSE = [
+    "kit/lib/game_full_01.c", "kit/lib/GAME_FULL_01.C", "kit/src/game_full.c", "kit/src/game_dispatch.c",
+    "kit/src/game_full.ranges", "kit/src/overlays_static_03.c", "kit/src/ABCD_123.45_decls.h",
+    "kit/generated/foo.c", "kit/Generated/foo.c", "kit/disc/test.txt", "kit/analysis/log.txt",
+    "kit/plan.md", "kit/why.md", "kit/Why.MD", "kit/scratchpad.md", "kit/handoff.md", "plan.md",
+    "kit/auth.json", "kit/config/token.json", "kit/.env", "kit/.netrc", "kit/.git-credentials",
+    "kit/.ssh/id_ed25519", "kit/certs/server.pem", "kit/.claude/settings.local.json", "kit/credentials.txt",
+    "kit/game.cue", "kit/game.BIN", "kit/SCPH1001.BIN", "kit/saves/card1.mcd", "kit/state.STATE",
+    "kit/replay.psxrpl", "kit/psxrecomp/generated/SCPH1001_full.c",
+]
+
+
+def build(base, kind, paths):
+    """A package of `kind` (dir, zip, tar) holding `paths` with placeholder content."""
+    if kind == "dir":
+        root = base / "pkg"
+        for p in paths:
+            f = root / p
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(b"x")
+        return root
+    if kind == "zip":
+        root = base / "pkg.zip"
+        with zipfile.ZipFile(root, "w") as z:
+            for p in paths:
+                z.writestr(p, b"x")
+        return root
+    root = base / "pkg.tar.gz"
+    with tarfile.open(root, "w:gz") as t:
+        for p in paths:
+            info = tarfile.TarInfo(p)
+            info.size = 1
+            t.addfile(info, io.BytesIO(b"x"))
+    return root
+
+
+class AuditReleaseTest(unittest.TestCase):
+    def run_audit(self, paths, *args, kind="dir"):
+        with tempfile.TemporaryDirectory() as d:
+            target = build(Path(d), kind, paths)
+            extra = []
+            for a in args:  # a manifest is given as its lines; write it next to the package
+                if isinstance(a, list):
+                    m = Path(d) / "manifest.txt"
+                    m.write_text("\n".join(a) + "\n")
+                    extra += ["--manifest", str(m)]
+                else:
+                    extra.append(a)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+                code = audit_release.main([str(target), *extra])
+            return code, buf.getvalue()
+
+    def test_clean_kit_passes_with_openbios_allowed(self):
+        for kind in ("dir", "zip", "tar"):
+            with self.subTest(kind=kind):
+                code, out = self.run_audit(CLEAN, *OPENBIOS, kind=kind)
+                self.assertEqual(code, 0, out)
+
+    def test_openbios_needs_allow(self):
+        code, out = self.run_audit(CLEAN)
+        self.assertEqual(code, 1)
+        self.assertIn("kit/bios/openbios.bin", out)
+        self.assertIn("kit/psxrecomp/generated/OpenBIOS_full.c", out)
+
+    def test_each_forbidden_file_is_refused(self):
+        for kind in ("dir", "zip", "tar"):
+            for bad in MUST_REFUSE:  # one at a time, so case-only twins never share a case-insensitive disk
+                with self.subTest(kind=kind, path=bad):
+                    code, out = self.run_audit(CLEAN + [bad], *OPENBIOS, kind=kind)
+                    self.assertEqual(code, 1, out)
+                    self.assertIn(bad, out)
+                    self.assertIn("REFUSED: 1 of", out)
+
+    def test_backslash_zip_names_are_normalised(self):
+        with tempfile.TemporaryDirectory() as d:
+            z = Path(d) / "pkg.zip"
+            with zipfile.ZipFile(z, "w") as zf:
+                zf.writestr("kit\\lib\\game_full_01.c", b"x")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(audit_release.main([str(z)]), 1)
+            self.assertIn("kit/lib/game_full_01.c", buf.getvalue())
+
+    def test_manifest_refuses_unlisted_files(self):
+        manifest = ["kit/README.md", "kit/game.toml", "kit/src/*", "kit/psxrecomp/*", "kit/recomp-ui/*",
+                     "kit/bios/openbios.bin", "kit/shaders/*.pfx"]
+        for kind in ("dir", "zip", "tar"):
+            with self.subTest(kind=kind):
+                code, out = self.run_audit(CLEAN, manifest, *OPENBIOS, kind=kind)
+                self.assertEqual(code, 1)
+                self.assertIn("kit/notes.txt    (not in manifest)", out)
+                code, out = self.run_audit(CLEAN, manifest + ["kit/notes.txt"], *OPENBIOS, kind=kind)
+                self.assertEqual(code, 0, out)
+                self.assertIn("all in the manifest", out)
+
+    def test_manifest_cannot_override_deny_list(self):
+        code, out = self.run_audit(["kit/README.md", "kit/plan.md"], ["kit/*"])
+        self.assertEqual(code, 1)
+        self.assertIn("kit/plan.md", out)
+
+    def test_empty_package_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "pkg").mkdir()
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(audit_release.main([str(Path(d) / "pkg")]), 1)
+
+    def test_usage_errors(self):
+        with tempfile.TemporaryDirectory() as d:
+            junk = Path(d) / "junk.txt"
+            junk.write_text("not an archive")
+            empty_manifest = Path(d) / "m.txt"
+            empty_manifest.write_text("# nothing\n")
+            (Path(d) / "pkg").mkdir()
+            (Path(d) / "pkg" / "a.txt").write_text("x")
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(audit_release.main([str(Path(d) / "missing.zip")]), 2)
+                self.assertEqual(audit_release.main([str(junk)]), 2)
+                self.assertEqual(audit_release.main([str(Path(d) / "pkg"), "--manifest", str(empty_manifest)]), 2)
+                self.assertEqual(audit_release.main([str(Path(d) / "pkg"), "--deny", "("]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
