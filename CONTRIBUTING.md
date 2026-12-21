@@ -27,7 +27,7 @@ example, add it to `tools/hex-allowlist.txt` with the narrowest path and a reaso
 ## What makes a good contribution
 
 - **A lesson from a real port.** Say what you saw, why it happened and what fixed it, in a general form that
-  applies to other games. Put game-specific facts in an engine skill such as `syphon-filter-engine`, not in
+  applies to other games. Put game-specific facts in an engine skill such as `eidetic-engine`, not in
   `ps1-recomp`.
 - **A correction.** If the skill sent you the wrong way, say which file and section, what you did and what
   happened. Skill-test reports (see below) are the most useful kind.
@@ -54,8 +54,8 @@ python tools/lint_public.py
 python -m venv .venv
 .venv/bin/pip install "git+https://github.com/agentskills/agentskills#subdirectory=skills-ref"   # Windows: .venv\Scripts\pip
 .venv/bin/skills-ref validate skills/ps1-recomp
-.venv/bin/skills-ref validate skills/syphon-filter-engine
-.venv/bin/skills-ref validate skills/porsche-challenge-engine
+.venv/bin/skills-ref validate skills/eidetic-engine
+.venv/bin/skills-ref validate skills/team-soho-engine
 python -m py_compile skills/*/scripts/*.py
 python -m unittest discover -s tests   # script regression tests, synthetic inputs only
 ```

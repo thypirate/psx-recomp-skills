@@ -7,8 +7,8 @@ fresh agents that had only the skill. Each skill's version is in its `SKILL.md` 
 | Skill | What it covers |
 |---|---|
 | [`ps1-recomp`](skills/ps1-recomp/SKILL.md) | Disc to playable build (probe, overlays, generate/rebuild, smoke test, coverage, multi-disc swaps, differential testing against Beetle PSX, packaging), finding hook sites for enhancements (widescreen, PGXP, 60 fps in-between frames, camera collision, draw distance, filters, loading, input/latency), a bug-triage loop with a human playtester, and working with several agents. |
-| [`syphon-filter-engine`](skills/syphon-filter-engine/SKILL.md) | The engine shared by Syphon Filter 1, 2 and 3: boot flow, game-state word, overlay slots and FOG level packs, DLF object handler archives, the lazy object linker, the two-disc swap, self-modifying renderer code, the renderers and their packed vertex format, the hook sites for each enhancement, and the game's own quirks that look like port bugs. Instruction-template signatures (no game bytes) and `find_sites.py` locate the sites in any of the three games; `sf_archives.py` lists FOG and DLF archives. Use it on top of `ps1-recomp`. |
-| [`porsche-challenge-engine`](skills/porsche-challenge-engine/SKILL.md) | Porsche Challenge (1997): the boot loader and sector-chunked LZ packed game code (with a decoder), the menu and race overlays in one slot, game state, 30 fps fixed-step race pacing, the renderer's static double-buffered packets, the hook sites for 60 fps, widescreen, PGXP and close-up sorting, view distance, full car models and analog pedals, and the game's own quirks. Signatures (no game bytes) and `find_sites.py` locate the sites in the decoded images. Use it on top of `ps1-recomp`. |
+| [`eidetic-engine`](skills/eidetic-engine/SKILL.md) | The engine shared by Syphon Filter 1, 2 and 3: boot flow, game-state word, overlay slots and FOG level packs, DLF object handler archives, the lazy object linker, the two-disc swap, self-modifying renderer code, the renderers and their packed vertex format, the hook sites for each enhancement, and the game's own quirks that look like port bugs. Instruction-template signatures (no game bytes) and `find_sites.py` locate the sites in any of the three games; `sf_archives.py` lists FOG and DLF archives. Use it on top of `ps1-recomp`. |
+| [`team-soho-engine`](skills/team-soho-engine/SKILL.md) | Porsche Challenge (1997): the boot loader and sector-chunked LZ packed game code (with a decoder), the menu and race overlays in one slot, game state, 30 fps fixed-step race pacing, the renderer's static double-buffered packets, the hook sites for 60 fps, widescreen, PGXP and close-up sorting, view distance, full car models and analog pedals, and the game's own quirks. Signatures (no game bytes) and `find_sites.py` locate the sites in the decoded images. Use it on top of `ps1-recomp`. |
 
 The skills follow the open [Agent Skills](https://agentskills.io/specification) format: a folder with a `SKILL.md`
 (YAML frontmatter + instructions), `references/` loaded on demand and `scripts/`. They contain no game data: you need
@@ -22,7 +22,11 @@ Get the files:
 git clone https://github.com/thypirate/psx-recomp-skills
 ```
 
-Then copy or symlink `skills/ps1-recomp` (and `skills/syphon-filter-engine` for a Syphon Filter port, `skills/porsche-challenge-engine` for Porsche Challenge) into the folder your agent reads skills from. Locations checked against
+Engine skills are named after the engine, not the game: `syphon-filter-engine` is now `eidetic-engine`
+(0.19.0) and `porsche-challenge-engine` is now `team-soho-engine` (0.3.0). If you copied an old folder,
+replace it.
+
+Then copy or symlink `skills/ps1-recomp` (and `skills/eidetic-engine` for a Syphon Filter port, `skills/team-soho-engine` for Porsche Challenge) into the folder your agent reads skills from. Locations checked against
 each tool's documentation in December 2026:
 
 | Agent | Personal (all projects) | Per project | Notes |
@@ -51,8 +55,8 @@ python tools/lint_public.py   # no game data, no personal data
 python -m venv .venv
 .venv/bin/pip install "git+https://github.com/agentskills/agentskills#subdirectory=skills-ref"   # Windows: .venv\Scripts\pip
 .venv/bin/skills-ref validate skills/ps1-recomp
-.venv/bin/skills-ref validate skills/syphon-filter-engine
-.venv/bin/skills-ref validate skills/porsche-challenge-engine
+.venv/bin/skills-ref validate skills/eidetic-engine
+.venv/bin/skills-ref validate skills/team-soho-engine
 python -m unittest discover -s tests   # script regression tests (Linux and Windows)
 ```
 
