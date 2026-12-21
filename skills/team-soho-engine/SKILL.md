@@ -1,14 +1,14 @@
 ---
-name: porsche-challenge-engine
+name: team-soho-engine
 description: Engine knowledge for recompiling the PlayStation 1 racing game Porsche Challenge (SCEE Team Soho, 1997) with PSXRecomp - the boot loader and sector-chunked LZ packed game code (with a decoder script), the menu and race overlays in one slot, game state, 30 fps fixed-step race pacing, self-modifying FntPrint stub, controllers (digital, DualShock analog, neGcon), the renderer's static double-buffered packets (track meshes, cars, driver, sky, hills, props, weather, near-plane clipper), and the hook sites for 60 fps in-between frames, widescreen, PGXP and close-up sorting, view distance, full car models, analog pedals and look settings. Includes instruction-template signatures (no game bytes) and a script that finds those sites in a decoded image. Use together with the ps1-recomp skill whenever the user works on a Porsche Challenge port or asks about that game's engine, packed code, renderers or enhancement hooks.
 license: MIT
 compatibility: Builds on the ps1-recomp skill (same repository). Needs the user's own Porsche Challenge disc, Python 3 for the scripts, and a PSXRecomp game project. Decoding the packed code into the build needs a framework with a per-sector LZ overlay source (the fork thypirate/psxrecomp, branch feat/input-schedule, has one).
 metadata:
-  version: "0.2.1"
+  version: "0.3.0"
   status: draft
 ---
 
-# Porsche Challenge engine
+# Team Soho engine (Porsche Challenge)
 
 This skill is what a port of Porsche Challenge (USA, SCUS-94187) learned about the game's engine. It sits on top of
 the general `ps1-recomp` skill: read that skill's `SKILL.md` first for the pipeline, ground rules and testing loop.

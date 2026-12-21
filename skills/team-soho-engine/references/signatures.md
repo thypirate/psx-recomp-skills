@@ -3,7 +3,7 @@
 `assets/signatures.json` holds instruction templates for 61 engine sites, written from the USA disc
 (SCUS-94187). The file holds no game bytes and no addresses: only instruction descriptions with wildcards.
 `scripts/find_sites.py` searches a file for them; run it with `--help` for the template syntax (the same as the
-`syphon-filter-engine` scanner's, plus `--image`).
+`eidetic-engine` scanner's, plus `--image`).
 
 ## Getting the images
 

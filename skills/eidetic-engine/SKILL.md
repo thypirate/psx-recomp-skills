@@ -1,14 +1,14 @@
 ---
-name: syphon-filter-engine
+name: eidetic-engine
 description: Engine knowledge for recompiling the PlayStation 1 Syphon Filter games (Syphon Filter 1, 2 and 3, Eidetic/Bend Studio engine) with PSXRecomp - boot flow and game-state word, overlay slots and FOG level packs, DLF.RFF object handler archives, the lazy object linker, the two-disc swap, self-modifying renderer code, the world/character/object renderers and their packed vertex format, and the hook sites for widescreen, PGXP, 60 fps in-between frames, screen fades, camera collision, draw distance, frame pacing, analog input and fast loading. Includes instruction-template signatures (no game bytes) a script that finds those sites in any of the three games, and a FOG/DLF archive lister. Use together with the ps1-recomp skill whenever the user works on a Syphon Filter port or asks about SF1/SF2/SF3 engine internals, overlays, renderers or enhancement hooks.
 license: MIT
 compatibility: Builds on the ps1-recomp skill (same repository). Needs the user's own Syphon Filter disc, Python 3 for scripts/find_sites.py, and a PSXRecomp game project.
 metadata:
-  version: "0.18.0"
+  version: "0.19.0"
   status: draft
 ---
 
-# Syphon Filter engine (SF1, SF2, SF3)
+# Eidetic engine (Syphon Filter 1, 2 and 3)
 
 The three PS1 Syphon Filter games share one engine. This skill is what a complete port of Syphon Filter 3 (USA,
 SCUS-94640) learned about that engine, written so the same places can be found in SF1 and SF2. It sits on top of
