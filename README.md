@@ -60,6 +60,11 @@ python -m venv .venv
 python -m unittest discover -s tests   # script regression tests (Linux and Windows)
 ```
 
+## Evaluations
+
+[EVALS.md](EVALS.md) reports how Codex and Claude Code did on eight boot-test and release-check tasks with
+no skill, `ps1-recomp` 0.32.0 and 0.33.0 (December 2026), and the changes it suggests for the skills.
+
 ## Contributing
 
 Lessons from new games, corrections and scripts are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: no game
