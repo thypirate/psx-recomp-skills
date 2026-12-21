@@ -4,7 +4,7 @@ Usage (python3, or python where python3 is a store stub):
   python3 smoke_boot.py --exe <runtime> --disc <game.cue> --bios <bios.bin> \
       [--watch state=0x80xxxxxx:4 ...] [--expect state=4 ...] [--expect-final state=4 ...] \
       [--press 1200:0xFFF7 ...] [--every-frames 600 | --interval 10] [--until-frame 24000] [--seconds 90] \
-      [--port 0] [--out analysis/smoke] [--env PSX_BIOS_HLE=0 ...] [--arg EXTRA_RUNTIME_ARG ...] [--strict]
+      [--stall-seconds 20] [--port 0] [--out analysis/smoke] [--env PSX_BIOS_HLE=0 ...] [--arg EXTRA_RUNTIME_ARG ...] [--strict]
 
 Starts the runtime with --headless --no-launcher --bios --disc --debug-port (flags of the PSXRecomp runtime at the
 time of writing; check yours), with SDL's dummy audio driver, external controllers blocked and PSX_DEBUG_SERVER=1
@@ -20,7 +20,8 @@ The verdict has two parts, both printed and written to <out>/result.json:
   code 0 after "quit" without being terminated, it quit cleanly over TCP (when the run report says so), and the run
   report is not a stale one left by an earlier run (a missing report is allowed; it is named in the result).
 - Goal: --until-frame was reached (reaching --seconds first is a FAIL: the frame is a goal, --seconds the safety
-  limit; leave --until-frame out for a time-only run), every --press was sent and accepted (a reply without
+  limit; leave --until-frame out for a time-only run; a frame counter that stops moving for --stall-seconds, default
+  20, ends the run early as "stalled" instead of waiting out --seconds), every --press was sent and accepted (a reply without
   "ok": true is a rejected press), every --expect NAME=VALUE held for --consecutive samples in a row (default 2;
   one sighting is not enough, a double-buffer pointer passes that), and every --expect-final NAME=VALUE held in the
   last --consecutive samples. The output says at which sample each expect was first met.
@@ -28,7 +29,8 @@ PASS (exit 0) needs every check of both parts. A run with no goal checks passes 
 proves the runtime runs, not that it reached gameplay. --strict (release smoke tests) also requires at least one
 --expect-final, a fresh run report and a clean TCP quit.
 
-result.json names the completion reason (until_frame, deadline, runtime_exited, no_debug_server, no_frame_number),
+result.json names the completion reason (until_frame, deadline, stalled, runtime_exited, no_debug_server,
+no_frame_number),
 the last sampled frame, the exit code, whether the runtime had to be terminated, the rejected presses and the run
 report's freshness (fresh, stale, missing).
 
@@ -208,6 +210,9 @@ def main(argv=None):
     ap.add_argument("--disc", type=Path, required=True, help="the user's disc (.cue)")
     ap.add_argument("--bios", type=Path, required=True, help="the user's BIOS file")
     ap.add_argument("--seconds", type=float, default=90, help="wall-clock limit for the run")
+    ap.add_argument("--stall-seconds", type=float, default=20,
+                    help="end the run as 'stalled' (a FAIL) when the frame counter has not moved for this long; "
+                         "0 = wait out --seconds")
     ap.add_argument("--interval", type=float, default=10, help="seconds between samples")
     ap.add_argument("--every-frames", type=int, default=0, help="sample every N game frames instead of by time")
     ap.add_argument("--until-frame", type=int, default=0,
@@ -275,6 +280,7 @@ def main(argv=None):
             raise EarlyStop("no_frame_number")
         start = time.time()
         next_t, next_f = start, 0
+        moved_at, moved_frame = start, None
         while True:
             now = time.time()
             if now - start >= a.seconds:
@@ -287,6 +293,12 @@ def main(argv=None):
             frame = current_frame(client)
             if frame is not None:
                 last_frame = frame
+                if frame != moved_frame:
+                    moved_at, moved_frame = now, frame
+                elif a.stall_seconds and now - moved_at >= a.stall_seconds:
+                    completion = "stalled"
+                    print(f"FAIL: frame counter stuck at {frame} for {now - moved_at:.0f}s; ending the run")
+                    break
             while presses and frame is not None and frame >= presses[0][0]:
                 at, buttons, hold = presses.pop(0)
                 entry = {"press": f"{buttons:#06x}", "asked": at, "frame": frame}
@@ -343,7 +355,9 @@ def main(argv=None):
             rep = json.loads(report.read_text(errors="replace"))
     frames = [s["frame"] for s in samples if isinstance(s.get("frame"), int)]
 
-    live = {"stayed_up": completion in ("deadline", "until_frame")}
+    live = {"stayed_up": completion in ("deadline", "until_frame", "stalled")}
+    if completion == "stalled":
+        live["frames_kept_advancing"] = False
     if len(frames) >= 2:
         live["frames_advanced"] = frames[-1] > frames[0]
     else:  # no sampled frame numbers: weaker evidence, named as such
