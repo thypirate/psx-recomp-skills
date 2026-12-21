@@ -164,8 +164,20 @@ the authority for commands; `docs/config_schema.md` for `game.toml`; `docs/BUILD
 `scripts/smoke_boot.py --exe <runtime> --disc <cue> --bios <bios> --watch state=0xADDR:4 --expect state=VALUE
 --every-frames 600 --until-frame N [--press FRAME:BUTTONS ...]`. It runs headless and muted with the debug server
 on, samples the frame counter and the watched words, takes screenshots, quits over TCP and reads the runtime's run
-report. PASS = stayed up, frames advanced, clean quit, the expected value held for consecutive samples, and every
-`--expect-final NAME=VALUE` held in the last samples.
+report. The verdict has two parts, printed and written to `result.json` in the output folder:
+
+- **Liveness**: stayed up, frames advanced, exit code 0 after the quit with no forced stop, clean TCP quit when the
+  run report says so, and no stale run report from an earlier run.
+- **Goal**: `--until-frame` reached before `--seconds` ran out (the frame is the goal, the seconds the safety
+  limit), every press sent and answered `"ok": true`, each `--expect` held for consecutive samples, and each
+  `--expect-final NAME=VALUE` held in the last samples.
+
+A run with no goal checks passes on liveness alone and says so: that proves the build runs, not that it reached the
+title or gameplay. For a release smoke test add `--strict`: it needs an `--expect-final`, a fresh run report and a
+clean TCP quit. On a FAIL, read `result.json` before rerunning: it names the completion reason (`until_frame`,
+`deadline`, `runtime_exited`), the last frame, the exit code, the rejected presses and the report's freshness.
+Before this split, a run that hit `--seconds` short of `--until-frame`, a rejected press and a non-zero exit code
+all printed PASS.
 
 - **Look at the screenshots; a green PASS is not enough.** On one port the main state word already read "title"
   during the intro movie: the run passed while the screen still showed the movie. Accept the title only when the

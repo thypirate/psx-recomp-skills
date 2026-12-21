@@ -33,6 +33,8 @@ example, add it to `tools/hex-allowlist.txt` with the narrowest path and a reaso
   happened. Skill-test reports (see below) are the most useful kind.
 - **A script.** Game-independent, every game-specific value a parameter, Python 3 standard library where
   possible, `--help` that explains the inputs. It must pass `python -m py_compile` (or `bash -n`).
+  A script that gives a verdict (PASS/FAIL, OK/REFUSED) needs tests in `tests/` with a fake runtime or synthetic
+  input: one case that passes and one per way it must fail. Check that the failing cases fail on the old script.
 - **A new engine skill.** A new folder under `skills/`, layered on `ps1-recomp`, following the same rules.
 
 ## Writing style
@@ -55,6 +57,7 @@ python -m venv .venv
 .venv/bin/skills-ref validate skills/syphon-filter-engine
 .venv/bin/skills-ref validate skills/porsche-challenge-engine
 python -m py_compile skills/*/scripts/*.py
+python -m unittest discover -s tests   # script regression tests, synthetic inputs only
 ```
 
 ## Pull requests
