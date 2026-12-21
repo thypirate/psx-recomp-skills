@@ -118,7 +118,7 @@ class SmokeBootTest(unittest.TestCase):
     # A run that does everything right: the control for every negative case below.
     def test_control_passes(self):
         code, r, _ = self.run_smoke(["--until-frame", "100", "--every-frames", "20", "--press", "50:0xFFF7",
-                                     "--watch", "state=0x80010000:4", "--expect-final", "state=4", "--strict"])
+                                     "--watch", "state=0x100:4", "--expect-final", "state=4", "--strict"])
         self.assertEqual(code, 0, r)
         self.assertEqual(r["completion"], "until_frame")
         self.assertEqual(r["returncode"], 0)
@@ -195,14 +195,14 @@ class SmokeBootTest(unittest.TestCase):
         code, r, _ = self.run_smoke(["--until-frame", "100"], report=False)
         self.assertEqual(code, 0, r)
         self.assertEqual(r["report"], "missing")
-        code, r, _ = self.run_smoke(["--until-frame", "100", "--watch", "state=0x80010000:4",
+        code, r, _ = self.run_smoke(["--until-frame", "100", "--watch", "state=0x100:4",
                                      "--expect-final", "state=4", "--strict"], report=False)
         self.assertEqual(code, 1)
         self.assertFalse(r["liveness"]["checks"]["report_fresh"])
 
     def test_wrong_final_state_fails(self):
         code, r, _ = self.run_smoke(["--until-frame", "100", "--every-frames", "20",
-                                     "--watch", "state=0x80010000:4", "--expect-final", "state=4"], state=3)
+                                     "--watch", "state=0x100:4", "--expect-final", "state=4"], state=3)
         self.assertEqual(code, 1)
         self.assertFalse(r["goal"]["checks"]["final state==0x4"])
 
