@@ -311,6 +311,18 @@ checks the result independently, on a folder, zip or tar.gz:
   --allow '(^|/)generated/openbios_'`. With these two, the release kits of five ports (Windows for all five, Linux
   and macOS for one) passed unchanged. Before the deny list was narrowed, one port's Windows kit drew 49 false
   refusals (BIOS config files, a disassembler's `analysis/` sources, a test ROM's `disc/` folder).
+- In Git Bash, run the audit with `MSYS_NO_PATHCONV=1` (or from PowerShell or `cmd`). Otherwise MSYS rewrites an
+  argument such as `'(^|/)bios/openbios\.bin$'` as a path, the allow does nothing, and the audit refuses OpenBIOS.
+- The contents check reads every file, binaries too (`--no-content` turns it off). It refuses a file that starts
+  with a `PS-X EXE` header whatever its name, a GitHub token (`ghp_`, `github_pat_` and the like) anywhere, and a
+  local path with the packager's own user name (taken from the environment and the home folder; add others with
+  `--user-name`). Name rules missed all three in an eval: an extension-less game executable, a token inside a
+  helper script, a config file with the packager's disc path. An open-source test executable needs an `--allow`.
+  Other people's names in vendored files (test binaries, upstream docs) are not refused.
+- **Build release kits in CI.** A kit built on a developer machine carries the user name: the setup launcher
+  holds its local temp path, and a copied compiler cache holds preprocessed files with full source paths. Local
+  test kits of five ports all had it in the launcher; the published, CI-built kits of four ports had none. The
+  contents check refuses such a kit.
 
 A clean audit says the package matched the rules, not that the packaging script is right: test the script itself
 with a planted file (a `plan.md` at the root, a `*_full_01.c` in `src/`) and check that it refuses to package.

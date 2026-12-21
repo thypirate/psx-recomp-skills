@@ -44,26 +44,27 @@ MUST_REFUSE = [
 
 
 def build(base, kind, paths):
-    """A package of `kind` (dir, zip, tar) holding `paths` with placeholder content."""
+    """A package of `kind` (dir, zip, tar) holding `paths` with placeholder content, or {path: bytes}."""
+    files = paths if isinstance(paths, dict) else {p: b"x" for p in paths}
     if kind == "dir":
         root = base / "pkg"
         for p in paths:
             f = root / p
             f.parent.mkdir(parents=True, exist_ok=True)
-            f.write_bytes(b"x")
+            f.write_bytes(files[p])
         return root
     if kind == "zip":
         root = base / "pkg.zip"
         with zipfile.ZipFile(root, "w") as z:
             for p in paths:
-                z.writestr(p, b"x")
+                z.writestr(p, files[p])
         return root
     root = base / "pkg.tar.gz"
     with tarfile.open(root, "w:gz") as t:
         for p in paths:
             info = tarfile.TarInfo(p)
-            info.size = 1
-            t.addfile(info, io.BytesIO(b"x"))
+            info.size = len(files[p])
+            t.addfile(info, io.BytesIO(files[p]))
     return root
 
 
@@ -151,6 +152,60 @@ class AuditReleaseTest(unittest.TestCase):
                 self.assertEqual(audit_release.main([str(junk)]), 2)
                 self.assertEqual(audit_release.main([str(Path(d) / "pkg"), "--manifest", str(empty_manifest)]), 2)
                 self.assertEqual(audit_release.main([str(Path(d) / "pkg"), "--deny", "("]), 2)
+
+
+# Content cases. The user path is put together at run time so this file passes the public-content lint.
+PACKAGER = "testpackager"
+OWN_PATH = ("C:" + "/" + "Users/" + PACKAGER + "/AppData/Local/Temp/setup-host").encode()
+CONTENT_REFUSE = {
+    "kit/tools/GAME_123.45": b"PS-X EXE" + bytes(64),
+    "kit/tools/publish.cmd": b"set GH_TOKEN=ghp_" + b"a1B2" * 9 + b"\r\n",
+    "kit/launcher/paths.toml": b'disc = "' + OWN_PATH + b'/game.cue"\n',
+    "kit/Setup.exe": b"MZ" + bytes(32) + OWN_PATH.decode().encode("utf-16-le") + bytes(8),
+}
+CONTENT_FINE = {
+    "kit/README.md": b"Set GH_TOKEN in your own shell, never in a file. Paths look like C:/" + b"Users/<name>/.\n",
+    "kit/psxrecomp/tests/fixture.elf": b"\x7fELF" + ("/" + "home/" + "upstreamdev/src/x.c").encode(),
+    "kit/ci.log": ("C:" + "/" + "Users/runneradmin/AppData/Local/Temp/build").encode(),
+    "kit/docs/disc.md": b"A game executable starts with PS-X EXE; this text does not.",
+}
+
+
+class AuditContentTest(unittest.TestCase):
+    def run_audit(self, files, *args, kind="dir"):
+        with tempfile.TemporaryDirectory() as d:
+            target = build(Path(d), kind, files)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+                code = audit_release.main([str(target), "--user-name", PACKAGER, *args])
+            return code, buf.getvalue()
+
+    def test_look_alikes_pass(self):
+        for kind in ("dir", "zip", "tar"):
+            with self.subTest(kind=kind):
+                code, out = self.run_audit(CONTENT_FINE, kind=kind)
+                self.assertEqual(code, 0, out)
+                self.assertIn("contents clean", out)
+
+    def test_each_content_problem_is_refused(self):
+        for kind in ("dir", "zip", "tar"):
+            for path, data in CONTENT_REFUSE.items():
+                with self.subTest(kind=kind, path=path):
+                    code, out = self.run_audit({**CONTENT_FINE, path: data}, kind=kind)
+                    self.assertEqual(code, 1, out)
+                    self.assertIn(path, out)
+                    self.assertIn("content:", out)
+
+    def test_allow_and_no_content(self):
+        files = {**CONTENT_FINE, "kit/tools/GAME_123.45": CONTENT_REFUSE["kit/tools/GAME_123.45"]}
+        self.assertEqual(self.run_audit(files, "--allow", r"(^|/)tools/GAME_")[0], 0)
+        self.assertEqual(self.run_audit(files, "--no-content")[0], 0)
+
+    def test_other_names_and_generic_names_are_not_refused(self):
+        self.assertEqual(audit_release.content_hits(OWN_PATH, {"someoneelse"}), [])
+        self.assertEqual(audit_release.content_hits(OWN_PATH, {PACKAGER}),
+                         ["content: local user path with your user name (testpackager)"])
+        self.assertNotIn("runneradmin", audit_release.own_names(["RunnerAdmin"]))
 
 
 if __name__ == "__main__":
