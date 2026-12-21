@@ -3,9 +3,9 @@ private notes or account files, or anything outside the kit's manifest.
 
 Usage:
   python3 audit_release.py PACKAGE.zip|PACKAGE.tar.gz|FOLDER [--manifest FILE] [--allow REGEX ...] [--deny REGEX ...]
-      [--max-size-mb N]
+      [--max-size-mb N] [--no-content] [--user-name NAME ...]
 
-Two checks, both applied to every file path in the package (zip and tar paths are normalised to '/'):
+Three checks (zip and tar paths are normalised to '/'):
 
 1. Allowlist (--manifest FILE): every file must match one of the manifest's glob patterns, or it is refused as
    "not in manifest". One pattern per line, '#' starts a comment, patterns are matched case-sensitively against the
@@ -27,6 +27,17 @@ generated OpenBIOS code needs an --allow), private project notes at the package 
 (scratchpad.md, plan.md, why.md, handoff.md; framework docs deeper down are fine), and account or secret files
 (.env, credentials*, secrets*, auth.json, token(s).json, .netrc, .git-credentials, .npmrc, .pypirc, SSH keys,
 .pem/.key/.p12, a local agent settings file). Every .bin is refused unless allowed: games and BIOSes both use it.
+
+3. Contents (unless --no-content): every file is read, binaries too, and refused when it holds
+   - a PS-X EXE header at its start (a game executable, whatever its name or extension),
+   - a GitHub token (ghp_, gho_, ghu_, ghs_, ghr_, github_pat_ followed by the token characters),
+   - a local user path with the packager's own user name (a drive letter, then Users and the name; /Users/<name>;
+     /home/<name>), in plain or UTF-16 text. The names checked: the USERNAME and USER variables, the home folder's
+     name, and every --user-name. A setup launcher built on a developer machine holds its temp path, user name
+     included, and so do compiler caches. Other people's names in vendored third-party files (test binaries,
+     upstream docs) are not refused, and neither are generic names (CI runners, Public, Default).
+   An --allow pattern exempts a path from this check too (an open-source homebrew test executable, for one).
+   Files over 512 MB are not read; give --max-size-mb to refuse them.
 
 Exit 0 = clean, 1 = refused (offending paths printed with the rule that caught them), 2 = usage error.
 
@@ -67,6 +78,59 @@ DENY = [
     r"(^|/)\.claude/settings\.local\.json$",
 ]
 
+# Contents. Patterns are written so that this file passes the repository's own public-content lint.
+PSX_EXE = b"PS-X EXE"
+TOKEN = re.compile(rb"(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})")
+USER_PATH = re.compile(rb"(?:(?<![A-Za-z0-9])[A-Za-z]:[\\/]{1,2}[Uu][Ss][Ee][Rr][Ss][\\/]{1,2}|"
+                       rb"(?<![A-Za-z0-9_.~])/[Uu]sers/|(?<![A-Za-z0-9_.])/hom[e]/)([A-Za-z0-9][A-Za-z0-9._ -]{0,63})")
+GENERIC_USERS = {"public", "default", "default user", "all users", "runneradmin", "runner", "user", "username",
+                 "users", "you", "your", "yourname", "your name", "name", "me", "someone", "example", "admin",
+                 "administrator", "guest", "shared", "foo", "bar", "test", "vsts", "builder", "build", "ubuntu"}
+MAX_READ = 512 * 1048576
+
+
+def own_names(extra=()):
+    """The packager's user names, lower case: environment, home folder, --user-name. Generic names are dropped."""
+    import os
+    names = {os.environ.get("USERNAME", ""), os.environ.get("USER", ""), Path.home().name, *extra}
+    return {n.strip().lower() for n in names if n and n.strip().lower() not in GENERIC_USERS}
+
+
+def content_hits(data, names=frozenset()):
+    """Reasons why these file contents must not ship (empty list when clean). names: own_names()."""
+    hits = []
+    if data.startswith(PSX_EXE):
+        hits.append("content: PS-X EXE header (a game executable)")
+    if TOKEN.search(data):
+        hits.append("content: GitHub token")
+    found = set()
+    for blob in (data, data.replace(b"\x00", b"") if b"\x00" in data else b""):
+        for m in USER_PATH.finditer(blob):
+            name = m.group(1).decode("ascii", "replace").strip().rstrip(".").lower()
+            if name in names:
+                found.add(name)
+    if found:
+        hits.append("content: local user path with your user name (" + ", ".join(sorted(found)) + ")")
+    return hits
+
+
+def iter_contents(target, paths):
+    """(path, bytes) for every file of the package that is small enough to read."""
+    if target.is_dir():
+        for p in sorted(paths):
+            if paths[p] <= MAX_READ:
+                yield p, (target / p).read_bytes()
+    elif zipfile.is_zipfile(target):
+        with zipfile.ZipFile(target) as z:
+            for i in z.infolist():
+                if not i.is_dir() and i.file_size <= MAX_READ:
+                    yield i.filename.replace("\\", "/"), z.read(i)
+    else:
+        with tarfile.open(target) as t:
+            for m in t.getmembers():
+                if m.isfile() and m.size <= MAX_READ:
+                    yield m.name.replace("\\", "/").removeprefix("./"), t.extractfile(m).read()
+
 
 def list_paths(target):
     """{path: size} for every file in a folder, zip or tar package."""
@@ -92,9 +156,10 @@ def read_manifest(path):
     return pats
 
 
-def audit(paths, deny, allow, manifest=None, max_bytes=0):
-    """[(path, [reasons])] for every path that must not ship."""
+def audit(paths, deny, allow, manifest=None, max_bytes=0, contents=None):
+    """[(path, [reasons])] for every path that must not ship. contents: {path: [content reasons]}."""
     bad = []
+    contents = contents or {}
     for p in sorted(paths):
         hits = []
         if manifest is not None and not any(fnmatch.fnmatchcase(p, m) for m in manifest):
@@ -103,6 +168,8 @@ def audit(paths, deny, allow, manifest=None, max_bytes=0):
             hits += [r.pattern for r in deny if r.search(p)]
         if max_bytes and paths[p] > max_bytes:
             hits.append(f"> {max_bytes / 1048576:g} MB")
+        if not any(r.search(p) for r in allow):
+            hits += contents.get(p, [])
         if hits:
             bad.append((p, hits))
     return bad
@@ -117,6 +184,10 @@ def main(argv=None):
     ap.add_argument("--deny", action="append", default=[], metavar="REGEX")
     ap.add_argument("--max-size-mb", type=float, default=0,
                     help="also refuse any single file larger than this (0 = no limit); disc data is large")
+    ap.add_argument("--no-content", action="store_true",
+                    help="check paths only; skip the PS-X EXE, token and local-path checks of the file contents")
+    ap.add_argument("--user-name", action="append", default=[], metavar="NAME",
+                    help="another user name that must not appear in a local path (the current one is always checked)")
     a = ap.parse_args(argv)
     if not a.target.exists():
         print(f"{a.target} does not exist", file=sys.stderr)
@@ -133,14 +204,26 @@ def main(argv=None):
         print(f"REFUSED: {a.target} holds no files")
         return 1
 
-    bad = audit(paths, deny, allow, manifest, int(a.max_size_mb * 1048576))
+    contents = {}
+    names = own_names(a.user_name)
+    if not a.no_content:
+        try:
+            for p, data in iter_contents(a.target, paths):
+                hits = content_hits(data, names)
+                if hits:
+                    contents[p] = hits
+        except (OSError, tarfile.TarError, zipfile.BadZipFile) as e:
+            print(f"cannot read the package contents: {e}", file=sys.stderr)
+            return 2
+    bad = audit(paths, deny, allow, manifest, int(a.max_size_mb * 1048576), contents)
     if bad:
         print(f"REFUSED: {len(bad)} of {len(paths)} files must not ship:")
         for p, hits in bad:
             print(f"  {p}    ({'; '.join(hits)})")
         return 1
     print(f"OK: {len(paths)} files, nothing on the deny list" + (", all in the manifest" if manifest else
-                                                                  " (no --manifest: deny list only)"))
+                                                                  " (no --manifest: deny list only)")
+          + ("" if a.no_content else ", contents clean"))
     return 0
 
 

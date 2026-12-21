@@ -113,6 +113,8 @@ Codex numbers changed little between arms. Its output tokens were a fifth to a h
 
 ## Suggested changes to the skills
 
+All three are in `ps1-recomp` 0.34.0.
+
 - **`packaging-release.md`: Git Bash and `--allow`.** Git Bash rewrites an argument such as
   `'(^|/)bios/openbios\.bin$'` as if it were a path, so the documented OpenBIOS allows do nothing and the audit
   refuses OpenBIOS. Run the audit with `MSYS_NO_PATHCONV=1`, from PowerShell or from `cmd`, and say so in the docs.
