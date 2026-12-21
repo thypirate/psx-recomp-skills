@@ -319,6 +319,11 @@ checks the result independently, on a folder, zip or tar.gz:
   `--user-name`). Name rules missed all three in an eval: an extension-less game executable, a token inside a
   helper script, a config file with the packager's disc path. An open-source test executable needs an `--allow`.
   Other people's names in vendored files (test binaries, upstream docs) are not refused.
+- A local path with someone else's name, in a file at most one folder below the project root (the launcher,
+  tools and settings folders), prints a `WARN:` line but does not change the exit code: a teammate's or an old
+  machine's settings file left in the kit. Read each warned file before publishing; `--allow` silences one.
+  Deeper files are not reported (framework docs and vendored tests hold their authors' paths). On the local kits
+  of five ports the warning fired only on the planted eval file.
 - **Build release kits in CI.** A kit built on a developer machine carries the user name: the setup launcher
   holds its local temp path, and a copied compiler cache holds preprocessed files with full source paths. Local
   test kits of five ports all had it in the launcher; the published, CI-built kits of four ports had none. The

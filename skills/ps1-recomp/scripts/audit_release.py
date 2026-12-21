@@ -39,7 +39,14 @@ generated OpenBIOS code needs an --allow), private project notes at the package 
    An --allow pattern exempts a path from this check too (an open-source homebrew test executable, for one).
    Files over 512 MB are not read; give --max-size-mb to refuse them.
 
-Exit 0 = clean, 1 = refused (offending paths printed with the rule that caught them), 2 = usage error.
+Warnings (not refusals): a local user path with someone else's name, in a file at most one folder below the
+project root (the package root, or its single top folder when it has one): the project's own launcher, tools and
+settings, where such a path is most likely a teammate's or an old machine's. Deeper files are mostly vendored
+sources and framework docs whose upstream authors' paths are harmless, so they are not reported. Read each warned
+file before publishing. An --allow pattern silences a warning.
+
+Exit 0 = clean (warnings may be printed), 1 = refused (offending paths printed with the rule that caught them),
+2 = usage error.
 
 In Git Bash on Windows, run with MSYS_NO_PATHCONV=1 when a pattern contains '/', or MSYS rewrites it as a path.
 """
@@ -112,6 +119,29 @@ def content_hits(data, names=frozenset()):
     if found:
         hits.append("content: local user path with your user name (" + ", ".join(sorted(found)) + ")")
     return hits
+
+
+def other_user_names(data, names=frozenset()):
+    """Non-generic user names in local paths of these contents that are not the packager's own (lower case)."""
+    found = set()
+    for blob in (data, data.replace(b"\x00", b"") if b"\x00" in data else b""):
+        for m in USER_PATH.finditer(blob):
+            name = m.group(1).decode("ascii", "replace").strip().rstrip(".").lower()
+            if name and name not in names and name not in GENERIC_USERS:
+                found.add(name)
+    return found
+
+
+def project_depth(path, top):
+    """Folders between the project root and this file; the root is the package's single top folder, if any."""
+    rel = path[len(top):] if top and path.startswith(top) else path
+    return rel.count("/")
+
+
+def single_top(paths):
+    """'Top/' when every path sits in one top folder, else ''."""
+    tops = {p.split("/", 1)[0] for p in paths}
+    return next(iter(tops)) + "/" if len(tops) == 1 and all("/" in p for p in paths) else ""
 
 
 def iter_contents(target, paths):
@@ -205,17 +235,26 @@ def main(argv=None):
         return 1
 
     contents = {}
+    warnings = []
     names = own_names(a.user_name)
+    top = single_top(paths)
     if not a.no_content:
         try:
             for p, data in iter_contents(a.target, paths):
                 hits = content_hits(data, names)
                 if hits:
                     contents[p] = hits
+                if project_depth(p, top) <= 1 and not any(r.search(p) for r in allow):
+                    others = other_user_names(data, names)
+                    if others:
+                        warnings.append((p, others))
         except (OSError, tarfile.TarError, zipfile.BadZipFile) as e:
             print(f"cannot read the package contents: {e}", file=sys.stderr)
             return 2
     bad = audit(paths, deny, allow, manifest, int(a.max_size_mb * 1048576), contents)
+    for p, others in sorted(warnings):
+        print(f"WARN: {p}    (content: local user path with another user name ({', '.join(sorted(others))}); "
+              "read it before publishing)")
     if bad:
         print(f"REFUSED: {len(bad)} of {len(paths)} files must not ship:")
         for p, hits in bad:
@@ -223,7 +262,8 @@ def main(argv=None):
         return 1
     print(f"OK: {len(paths)} files, nothing on the deny list" + (", all in the manifest" if manifest else
                                                                   " (no --manifest: deny list only)")
-          + ("" if a.no_content else ", contents clean"))
+          + ("" if a.no_content else ", contents clean")
+          + (f"; {len(warnings)} warning(s) above" if warnings else ""))
     return 0
 
 
