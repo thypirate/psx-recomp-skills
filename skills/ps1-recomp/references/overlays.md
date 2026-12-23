@@ -41,7 +41,7 @@ still passes (the loader works, the interpreter runs the unpacked code), so chec
 - **Get the images to the recompiler from the player's disc.** Never commit decoded images. Options, best first:
   1. A declarative decoder in the AOT overlay pipeline: each packed file, its load address and the SHA-256 of the
      decoded image, so a wrong decode stops the build. The fork thypirate/psxrecomp, branch
-     `feat/input-schedule`, has one for per-sector LZ files (the `sector_lz_files` source method, listed in
+     `main`, has one for per-sector LZ files (the `sector_lz_files` source method, listed in
      `docs/AOT_SHARDING.md`); another format needs a small decoder of its own there, with unit tests.
   2. Headless materialization (run the game's own loader at build time): the framework's long-term plan, most
      general, several days of framework work.

@@ -243,7 +243,7 @@ Interpolation needs the same vertex in both frames. Screen positions alone are a
   texture to every sampler it has, used or not. One port left an unused HD-texture slot empty: Windows and Linux
   drivers said nothing, a macOS driver warned and substituted a zero texture. A per-draw sampler audit found about
   119,000 such draws in under a minute (the audit is on the fork thypirate/psxrecomp, branch
-  `feat/input-schedule`, as `gl_sampler_audit`).
+  `main`, as `gl_sampler_audit`).
 
 ## Latency and pacing
 
@@ -305,7 +305,7 @@ Keep a safety net for slow PCs: skip in-betweens while the game cannot keep its 
 - **Stepped captures and lateness.** Advancing the game one vblank at a time can mark every other vblank as late,
   so the provider holds the game frame instead of drawing in-betweens, and the capture shows a cadence the player
   never sees. Turn the late-present rule off for stepped runs (on the fork thypirate/psxrecomp, branch
-  `feat/input-schedule`: `PSX_LATE_PRESENT=0`) and check the cadence trace reads game frame, in-between 1,
+  `main`: `PSX_LATE_PRESENT=0`) and check the cadence trace reads game frame, in-between 1,
   in-between 2. The game's own in-between governor reads the same stepping as a slow host: on one port, paused-step
   `present_shot` captures showed in-betweens only with the provider's governor switched off (its environment
   variable). Give the governor an off switch for that reason too. Real-time captures meet it as well: after a
