@@ -4,7 +4,8 @@ Usage (python3, or python where python3 is a store stub):
   python3 smoke_boot.py --exe <runtime> --disc <game.cue> --bios <bios.bin> \
       [--watch state=0x80xxxxxx:4 ...] [--expect state=4 ...] [--expect-final state=4 ...] \
       [--press 1200:0xFFF7 ...] [--every-frames 600 | --interval 10] [--until-frame 24000] [--seconds 90] \
-      [--stall-seconds 20] [--port 0] [--out analysis/smoke] [--env PSX_BIOS_HLE=0 ...] [--arg EXTRA_RUNTIME_ARG ...] [--strict]
+      [--max-seconds 600] [--stall-seconds 20] [--quit-wait 15] [--port 0] [--out analysis/smoke] \
+      [--env PSX_BIOS_HLE=0 ...] [--arg EXTRA_RUNTIME_ARG ...] [--log-grep TEXT ...] [--clean-quit] [--strict]
 
 Starts the runtime with --headless --no-launcher --bios --disc --debug-port (flags of the PSXRecomp runtime at the
 time of writing; check yours), with SDL's dummy audio driver, external controllers blocked and PSX_DEBUG_SERVER=1
@@ -25,14 +26,22 @@ The verdict has two parts, both printed and written to <out>/result.json:
   "ok": true is a rejected press), every --expect NAME=VALUE held for --consecutive samples in a row (default 2;
   one sighting is not enough, a double-buffer pointer passes that), and every --expect-final NAME=VALUE held in the
   last --consecutive samples. The output says at which sample each expect was first met.
+  An expect may compare (NAME>=VALUE, NAME<=VALUE, NAME!=VALUE) and may join conditions with commas that must all
+  hold in the same sample: --expect "step=22,count>=20" (a start-up sequence that is over and a loop that has run).
+  With --max-seconds, --seconds is the shortest run: if an --expect is not met by then (a slow, loaded PC runs fewer
+  game frames per second), the run goes on until every --expect is met, up to --max-seconds.
 PASS (exit 0) needs every check of both parts. A run with no goal checks passes on liveness alone and says so: that
-proves the runtime runs, not that it reached gameplay. --strict (release smoke tests) also requires at least one
---expect-final, a fresh run report and a clean TCP quit.
+proves the runtime runs, not that it reached gameplay. --clean-quit also requires a fresh run report and a clean TCP
+quit. --strict (release smoke tests) requires those and at least one --expect-final.
 
 result.json names the completion reason (until_frame, deadline, stalled, runtime_exited, no_debug_server,
 no_frame_number),
 the last sampled frame, the exit code, whether the runtime had to be terminated, the rejected presses and the run
-report's freshness (fresh, stale, missing).
+report's freshness (fresh, stale, missing). --log-grep TEXT copies the runtime.log lines that hold TEXT into it (the
+BIOS path a run took, say).
+
+After "quit" the runtime gets --quit-wait seconds (default 15) to exit before it is terminated. On a loaded PC (a test
+build at low priority beside other builds) a healthy runtime can take well over 15 s to exit: raise it there.
 
 The frame number comes from the "frame" command ("ping" may be answered by an I/O thread without one). A "quit" reply
 of "emu busy or frozen" is normal on some versions; the run report's exit_origin decides whether the quit was clean.
@@ -114,12 +123,31 @@ def parse_watch(spec):
         raise argparse.ArgumentTypeError(f"--watch {spec!r}: expected NAME=ADDR[:SIZE] ({e})")
 
 
+OPS = {">=": lambda a, b: a >= b, "<=": lambda a, b: a <= b, "!=": lambda a, b: a != b,
+       "==": lambda a, b: a == b}
+
+
 def parse_expect(spec):
+    """NAME=VALUE, or NAME>=VALUE / <= / != ; several joined by commas must all hold in the same sample.
+
+    Returns (label, [(name, op, value), ...]); a single NAME=VALUE is labelled NAME==VALUE as before."""
+    conds = []
     try:
-        name, value = spec.split("=", 1)
-        return name, int(value, 0)
+        for part in spec.split(","):
+            for op in (">=", "<=", "!=", "==", "="):
+                if op in part:
+                    name, value = part.split(op, 1)
+                    conds.append((name.strip(), "==" if op == "=" else op, int(value.strip(), 0)))
+                    break
+            else:
+                raise ValueError
     except ValueError:
-        raise argparse.ArgumentTypeError(f"--expect {spec!r}: expected NAME=VALUE")
+        raise argparse.ArgumentTypeError(f"--expect {spec!r}: expected NAME=VALUE (or >=, <=, !=; join with commas)")
+    return "&".join(f"{n}{op}{v:#x}" for n, op, v in conds), conds
+
+
+def holds(sample, conds):
+    return all(isinstance(sample.get(n), int) and OPS[op](sample[n], v) for n, op, v in conds)
 
 
 def parse_press(spec):
@@ -144,11 +172,11 @@ def current_frame(client):
     return None
 
 
-def first_run(samples, name, value, n):
-    """Index of the first sample that starts n consecutive samples equal to value, or None."""
+def first_run(samples, conds, n):
+    """Index of the first sample that starts n consecutive samples where every condition holds, or None."""
     run = 0
     for i, s in enumerate(samples):
-        run = run + 1 if s.get(name) == value else 0
+        run = run + 1 if holds(s, conds) else 0
         if run >= n:
             return i - n + 1
     return None
@@ -189,10 +217,10 @@ class EarlyStop(Exception):
     """The run cannot go on; the message is the completion reason."""
 
 
-def stop(proc):
+def stop(proc, quit_wait=15):
     """Wait for the runtime to exit after "quit"; terminate it only if it does not. True when it had to be stopped."""
     try:
-        proc.wait(timeout=15)
+        proc.wait(timeout=quit_wait)
         return False
     except subprocess.TimeoutExpired:
         proc.terminate()  # only the process this script started
@@ -210,6 +238,10 @@ def main(argv=None):
     ap.add_argument("--disc", type=Path, required=True, help="the user's disc (.cue)")
     ap.add_argument("--bios", type=Path, required=True, help="the user's BIOS file")
     ap.add_argument("--seconds", type=float, default=90, help="wall-clock limit for the run")
+    ap.add_argument("--max-seconds", type=float, default=0,
+                    help="with --expect: if one is not met after --seconds, go on until all are, up to this many "
+                         "seconds (a loaded PC runs fewer game frames per second); 0, or less than --seconds, = end at "
+                         "--seconds")
     ap.add_argument("--stall-seconds", type=float, default=20,
                     help="end the run as 'stalled' (a FAIL) when the frame counter has not moved for this long; "
                          "0 = wait out --seconds")
@@ -229,14 +261,23 @@ def main(argv=None):
                     help="extra runtime environment, e.g. PSX_BIOS_HLE=0 for the full LLE BIOS boot")
     ap.add_argument("--arg", action="append", default=[], metavar="ARG", help="extra runtime argument")
     ap.add_argument("--no-screenshots", action="store_true")
+    ap.add_argument("--quit-wait", type=float, default=15,
+                    help="seconds the runtime gets to exit after quit before it is terminated (default %(default)s)")
+    ap.add_argument("--log-grep", action="append", default=[], metavar="TEXT",
+                    help="copy the runtime.log lines that hold TEXT into the result")
+    ap.add_argument("--clean-quit", action="store_true",
+                    help="also require a fresh run report and a clean TCP quit")
     ap.add_argument("--strict", action="store_true",
-                    help="release smoke test: also require an --expect-final, a fresh run report and a clean TCP quit")
+                    help="release smoke test: --clean-quit and at least one --expect-final")
     a = ap.parse_args(argv)
 
     watch = dict(a.watch)
-    for name, _ in a.expect + a.expect_final:
-        if name not in watch:
-            ap.error(f"--expect {name}=... needs a matching --watch {name}=ADDR[:SIZE]")
+    for _, conds in a.expect + a.expect_final:
+        for name, _, _ in conds:
+            if name not in watch:
+                ap.error(f"--expect {name}=... needs a matching --watch {name}=ADDR[:SIZE]")
+    if a.max_seconds and not a.expect:
+        ap.error("--max-seconds needs an --expect: it extends the run until the expects are met")
     if a.strict and not a.expect_final:
         ap.error("--strict needs at least one --expect-final NAME=VALUE: a release smoke test must prove the state "
                  "it ends in")
@@ -281,11 +322,18 @@ def main(argv=None):
         start = time.time()
         next_t, next_f = start, 0
         moved_at, moved_frame = start, None
+        extended = False
+        n_expect = max(1, a.consecutive)
         while True:
             now = time.time()
             if now - start >= a.seconds:
-                completion = "deadline"
-                break
+                unmet = [label for label, conds in a.expect if first_run(samples, conds, n_expect) is None]
+                if not a.max_seconds or not unmet or now - start >= a.max_seconds:
+                    completion = "deadline"
+                    break
+                if not extended:
+                    extended = True
+                    print(f"{', '.join(unmet)} not met after {a.seconds:.0f}s; watching up to {a.max_seconds:.0f}s")
             if proc.poll() is not None:
                 completion = "runtime_exited"
                 print(f"FAIL: runtime exited with {proc.returncode} at {now - start:.0f}s")
@@ -341,7 +389,7 @@ def main(argv=None):
             except (OSError, ConnectionError):
                 pass
     finally:
-        forced = stop(proc)
+        forced = stop(proc, a.quit_wait)
         log.close()
         (out / "samples.json").write_text(json.dumps(samples, indent=1))
 
@@ -365,10 +413,11 @@ def main(argv=None):
     live["exit_code_0"] = proc.returncode == 0
     live["exited_without_terminate"] = not forced
     live["report_not_stale"] = freshness != "stale"  # a stale report: this runtime writes one, but not this time
-    if rep or a.strict:
-        allowed = ("tcp_quit",) if a.strict else (None, "tcp_quit")
+    clean = a.strict or a.clean_quit
+    if rep or clean:
+        allowed = ("tcp_quit",) if clean else (None, "tcp_quit")
         live["clean_quit"] = bool(rep) and rep.get("exit_origin") in allowed
-    if a.strict:
+    if clean:
         live["report_fresh"] = freshness == "fresh"
 
     goal = {}
@@ -379,13 +428,17 @@ def main(argv=None):
         goal["presses_accepted"] = not rejected
     n = max(1, a.consecutive)
     first = {}
-    for name, value in a.expect:
-        i = first_run(samples, name, value, n)
-        first[f"{name}=={value:#x}"] = i
-        goal[f"{name}=={value:#x} x{n}"] = i is not None
-    for name, value in a.expect_final:
+    for label, conds in a.expect:
+        i = first_run(samples, conds, n)
+        first[label] = i
+        goal[f"{label} x{n}"] = i is not None
+    for label, conds in a.expect_final:
         tail = samples[-n:]
-        goal[f"final {name}=={value:#x}"] = len(tail) == n and all(s.get(name) == value for s in tail)
+        goal[f"final {label}"] = len(tail) == n and all(holds(s, conds) for s in tail)
+    log_lines = []
+    if a.log_grep:
+        log_lines = [ln.strip() for ln in (out / "runtime.log").read_text(errors="replace").splitlines()
+                     if any(t in ln for t in a.log_grep)]
 
     live_ok, goal_ok = all(live.values()), all(goal.values())
     ok = live_ok and goal_ok
@@ -398,6 +451,7 @@ def main(argv=None):
         "report": freshness, "report_frame": rep.get("frame"), "report_exit_origin": rep.get("exit_origin"),
         "first_met_at_sample": first, "samples": len(samples), "strict": a.strict,
         "seen": {k: sorted({s.get(k) for s in samples}, key=str) for k in watch},
+        "log": log_lines,
     }
     (out / "result.json").write_text(json.dumps(result, indent=1))
     print(json.dumps(result))

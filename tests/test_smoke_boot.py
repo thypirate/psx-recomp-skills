@@ -65,10 +65,11 @@ class FakeProc:
 class FakeClient:
     """The debug server. Each "frame" call advances the game by `step` frames."""
 
-    def __init__(self, proc, report_dir, step=10, press_reply=None, report=True, state=4):
+    def __init__(self, proc, report_dir, step=10, press_reply=None, report=True, state=4, state_fn=None, ram=None):
         self.proc, self.report_dir, self.step = proc, report_dir, step
         self.press_reply = press_reply if press_reply is not None else {"ok": True}
         self.report, self.state = report, state
+        self.state_fn, self.ram = state_fn, ram  # a changing value; or a value per address
         self.frame = 0
 
     def call(self, cmd, timeout=15, **args):
@@ -78,7 +79,11 @@ class FakeClient:
         if cmd == "press":
             return dict(self.press_reply)
         if cmd == "read_ram":
-            return {"ok": True, "hex": self.state.to_bytes(4, "little").hex()}
+            if self.ram is not None:
+                value = self.ram.get(int(args["addr"], 16), 0)
+            else:
+                value = self.state_fn() if self.state_fn else self.state
+            return {"ok": True, "hex": value.to_bytes(4, "little").hex()}
         if cmd == "quit":
             if self.report:
                 (self.report_dir / "psx_last_run_report.json").write_text(
@@ -99,15 +104,19 @@ class SmokeBootTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_smoke(self, args, proc=None, **client_kw):
+    def run_smoke(self, args, proc=None, log_text="", **client_kw):
         proc = proc or FakeProc()
+
+        def popen(cmd, cwd, stdout, stderr, env):
+            stdout.write(log_text)
+            return proc
         client = FakeClient(proc, self.dir, **client_kw)
         clock = FakeClock()
         argv = ["--exe", str(self.dir / "runtime.exe"), "--disc", str(self.dir / "game.cue"),
                 "--bios", str(self.dir / "bios.bin"), "--out", str(self.out), "--no-screenshots", *args]
         buf = io.StringIO()
         with mock.patch.object(smoke_boot, "time", clock), \
-                mock.patch.object(smoke_boot.subprocess, "Popen", return_value=proc), \
+                mock.patch.object(smoke_boot.subprocess, "Popen", side_effect=popen), \
                 mock.patch.object(smoke_boot, "connect", return_value=client), \
                 mock.patch.object(smoke_boot, "free_port", return_value=1), \
                 contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
@@ -253,6 +262,76 @@ class SmokeBootTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as e, contextlib.redirect_stderr(io.StringIO()):
             smoke_boot.main(["--exe", str(self.dir / "runtime.exe"), "--disc", str(self.dir / "game.cue"),
                              "--bios", str(self.dir / "bios.bin"), "--strict"])
+        self.assertEqual(e.exception.code, 2)
+
+
+    # Options the ports' own copies had (a slow PC, compound goals, a strict quit without a final state).
+    def test_max_seconds_extends_until_expect_met(self):
+        client_state = iter([1] * 40 + [4] * 1000)
+        code, r, out = self.run_smoke(["--seconds", "10", "--max-seconds", "600", "--interval", "1",
+                                       "--watch", "state=0x100:4", "--expect", "state=4"],
+                                      state_fn=lambda: next(client_state))
+        self.assertEqual(code, 0, r)
+        self.assertEqual(r["completion"], "deadline")
+        self.assertIn("not met after 10s", out)
+        self.assertGreater(r["samples"], 10)
+        self.assertLess(r["samples"], 100)
+
+    def test_max_seconds_gives_up_and_fails(self):
+        code, r, _ = self.run_smoke(["--seconds", "5", "--max-seconds", "20", "--interval", "1",
+                                     "--watch", "state=0x100:4", "--expect", "state=4"], state=3)
+        self.assertEqual(code, 1)
+        self.assertFalse(r["goal"]["checks"]["state==0x4 x2"])
+        self.assertLessEqual(r["samples"], 21)
+
+    def test_without_max_seconds_the_run_ends_at_seconds(self):
+        code, r, _ = self.run_smoke(["--seconds", "5", "--interval", "1",
+                                     "--watch", "state=0x100:4", "--expect", "state=4"], state=3)
+        self.assertEqual(code, 1)
+        self.assertLessEqual(r["samples"], 6)
+
+    def test_compound_expect_needs_every_condition_in_one_sample(self):
+        args = ["--seconds", "5", "--interval", "1", "--consecutive", "1",
+                "--watch", "step=0x100:4", "--watch", "count=0x104:4", "--expect", "step=22,count>=20"]
+        code, r, _ = self.run_smoke(args, ram={0x100: 22, 0x104: 25})
+        self.assertEqual(code, 0, r)
+        self.assertTrue(r["goal"]["checks"]["step==0x16&count>=0x14 x1"])
+        code, r, _ = self.run_smoke(args, ram={0x100: 21, 0x104: 25})
+        self.assertEqual(code, 1)
+        code, r, _ = self.run_smoke(args, ram={0x100: 22, 0x104: 19})
+        self.assertEqual(code, 1)
+
+    def test_clean_quit_needs_a_report_without_expect_final(self):
+        code, r, _ = self.run_smoke(["--seconds", "3", "--interval", "1", "--clean-quit"], report=False)
+        self.assertEqual(code, 1)
+        self.assertFalse(r["liveness"]["checks"]["clean_quit"])
+        self.assertFalse(r["liveness"]["checks"]["report_fresh"])
+        code, r, _ = self.run_smoke(["--seconds", "3", "--interval", "1", "--clean-quit"])
+        self.assertEqual(code, 0, r)
+
+    def test_quit_wait_is_passed_to_the_wait(self):
+        proc = FakeProc(hang=True)
+        waits = []
+        orig = proc.wait
+
+        def wait(timeout=None):
+            waits.append(timeout)
+            return orig(timeout)
+        proc.wait = wait
+        self.run_smoke(["--seconds", "3", "--interval", "1", "--quit-wait", "120"], proc=proc)
+        self.assertEqual(waits[0], 120)
+
+    def test_log_grep_copies_matching_lines(self):
+        code, r, _ = self.run_smoke(["--seconds", "3", "--interval", "1", "--log-grep", "bios_backend=",
+                                     "--log-grep", "bios phase:"],
+                                    log_text="noise\nbios_backend=hle\nbios phase: done\n")
+        self.assertEqual(code, 0, r)
+        self.assertEqual(r["log"], ["bios_backend=hle", "bios phase: done"])
+
+    def test_max_seconds_needs_expect(self):
+        with self.assertRaises(SystemExit) as e, contextlib.redirect_stderr(io.StringIO()):
+            smoke_boot.main(["--exe", str(self.dir / "runtime.exe"), "--disc", str(self.dir / "game.cue"),
+                             "--bios", str(self.dir / "bios.bin"), "--max-seconds", "60"])
         self.assertEqual(e.exception.code, 2)
 
 

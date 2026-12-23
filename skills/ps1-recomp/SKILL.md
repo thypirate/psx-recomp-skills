@@ -4,7 +4,7 @@ description: Recompile a PlayStation 1 (PS1/PSX) game into a native PC port with
 license: MIT
 compatibility: Needs a PSXRecomp checkout (https://github.com/mstan/psxrecomp), git, Python 3, a C/C++ toolchain, and the user's own disc dump and BIOS. Bundled scripts are Python 3 (some need numpy and Pillow) and bash. Optionally a MIPS-capable decompiler such as Ghidra, directly or through the REA MCP server.
 metadata:
-  version: "0.36.0"
+  version: "0.37.0"
   status: draft
 ---
 
@@ -177,7 +177,7 @@ Run each with `--help` first. All take paths and addresses as parameters; none c
 |---|---|
 | `scripts/extract_disc.py` | Extract the ISO9660 filesystem of a MODE2/2352 image; manifest with LBA, size, form, SHA-1; prints the boot EXE header. Run with `python -I`; output goes to a gitignored folder. |
 | `scripts/psxexe_to_elf.py` | Wrap a PS-X EXE or a headerless overlay (`--raw --load ADDR`) as ELF32 MIPS for a disassembler; `--overlay FILE@ADDR` builds a per-phase RAM image and refuses to overwrite non-zero bytes. |
-| `scripts/smoke_boot.py` | Headless, muted boot test over the debug server: `--watch` addresses, `--expect` values that must hold, `--press FRAME:BUTTONS`, sampling by frame; a stuck frame counter ends the run early. Separate liveness and goal verdicts in `result.json`; `--strict` for release tests. |
+| `scripts/smoke_boot.py` | Headless, muted boot test over the debug server: `--watch` addresses, `--expect` values that must hold, `--press FRAME:BUTTONS`, sampling by frame; a stuck frame counter ends the run early; compound expects (`step=VALUE,count>=VALUE`), `--max-seconds` to wait longer on a loaded PC, `--quit-wait`. Separate liveness and goal verdicts in `result.json`; `--clean-quit`, and `--strict` for release tests. A port keeps a pinned copy and passes its game's values from a small wrapper; it never edits the copy. |
 | `scripts/mips_xref.py` | No disassembler installed? Disassemble a range, find who builds an address (`lui`/`addiu`, `jal`, `$gp`-relative with `--gp`; KUSEG and KSEG0 forms), list call targets, score a headerless overlay's load base by its internal calls. |
 | `scripts/ram_checkpoints.py` | Hash guest RAM and the scratchpad at fixed frames from a savestate with scheduled input, then compare two builds' runs (frame offsets reported apart from real differences). |
 | `scripts/live_poll.py` | Record a playtester's own session: poll cheap debug commands once a second while they play, JSON lines out, stops after the game closes. |
