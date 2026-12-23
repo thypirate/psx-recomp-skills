@@ -55,7 +55,7 @@ Framework docs: `docs/CONTROLLER_MODE.md`, `docs/NATIVE_PERIPHERALS.md`, `docs/P
   config mode (fixed on the fork thypirate/psxrecomp).
 
 - **Mouse aim** (opt-in mod on one port, later ported to its sibling game; the framework side is on the fork
-  thypirate/psxrecomp, branch `feat/input-schedule`): add the mouse's motion to the game's own aim angles at the
+  thypirate/psxrecomp, branch `main`): add the mouse's motion to the game's own aim angles at the
   places the game updates them (one for aiming, one for walking), once per game update. Carry the leftover fraction
   so rounding loses no motion; drop motion older than a few game frames (8 on that port), so a stall never becomes a
   jump. A mode switch that takes the game a few frames (pressing the aim button: about 5 frames of walking code still
@@ -106,7 +106,7 @@ Framework docs: `docs/CONTROLLER_MODE.md`, `docs/NATIVE_PERIPHERALS.md`, `docs/P
 - **Present on the wall clock during host turbo.** A turbo that presented one in every N guest frames made a loading
   bar move in jumps (6-9 pictures in a 2.8 s load, gaps of 340-650 ms). Presenting once per wall-clock frame period
   instead, and letting presented turbo frames skip the wall pacer, showed every game frame of the bar with no longer
-  load (fork thypirate/psxrecomp, branch `feat/input-schedule`, at the time of writing). Headless runs may return
+  load (fork thypirate/psxrecomp, branch `main`, at the time of writing). Headless runs may return
   before the present path, so an equivalence gate cannot see this change; test it with a window.
 - **A title predicate does not bypass the silence rule.** One racer plays a faint loop through its whole track
   loading screen (peak about -18 dBFS once the menu music fades), so with a correct load predicate not one frame

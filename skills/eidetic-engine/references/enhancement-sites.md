@@ -368,7 +368,7 @@ plus reading the code around it) and registered on its exact SF2 instruction wor
   frame-build vblank already takes 19-21 ms of host time, so in-betweens on the emulation thread slowed heavy levels
   to 44-58 vblanks a second; the render thread plus a governor timed on the two-second vblank rate fixed it
   (`ps1-recomp` `references/smooth-motion-60fps.md`). The port moved the framework pin to SF3's (on the fork thypirate/psxrecomp,
-  branch `feat/input-schedule`), which refused all earlier savestates (new overlay ABI).
+  branch `main`), which refused all earlier savestates (new overlay ABI).
 - **Ported later, each playtested**: the enhanced look's rendering defaults and colour presets, the movie filter
   and button remapping (no game hooks: config, shaders and the framework pin); fast loading, camera collision, the
   whole-scene depth buffer and full models at distance (sections above, "SF2" bullets).

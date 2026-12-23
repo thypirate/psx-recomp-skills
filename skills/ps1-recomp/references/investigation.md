@@ -187,7 +187,7 @@ record it. Then:
   really compiled against; the fix put the build's include folder first (`BEFORE`) and made the tool delete the
   source-tree copy. If the boot log names a different BIOS backend than you built, suspect this.
 - **Startup stalls and false freeze reports** (one port, fixed on the fork thypirate/psxrecomp, branch
-  `feat/input-schedule`): every launch held frame 1 for about 3 s while the power-on replay recording hashed the
+  `main`): every launch held frame 1 for about 3 s while the power-on replay recording hashed the
   disc image on the main thread, and the freeze watchdog wrote a report pair for it each time.
   - Host work that only names the session (the replay's disc digest, the executable and BIOS hashes) goes on a
     worker thread at a low priority. Consumers wait only when they need the value: writing the recording, starting a
