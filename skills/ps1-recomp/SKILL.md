@@ -4,7 +4,7 @@ description: Recompile a PlayStation 1 (PS1/PSX) game into a native PC port with
 license: MIT
 compatibility: Needs a PSXRecomp checkout (https://github.com/mstan/psxrecomp), git, Python 3, a C/C++ toolchain, and the user's own disc dump and BIOS. Bundled scripts are Python 3 (some need numpy and Pillow) and bash. Optionally a MIPS-capable decompiler such as Ghidra, directly or through the REA MCP server.
 metadata:
-  version: "0.35.1"
+  version: "0.36.0"
   status: draft
 ---
 
@@ -101,6 +101,9 @@ Follow the phases in order; each has a reference with commands, checks and traps
 7. **Package and release.** Decide the model with the user (a build kit that builds from the player's disc, or a
    prebuilt executable), versions from commit subjects, a kit tested in a fresh folder the way a player builds it,
    audited archives with checksums. [references/packaging-release.md](references/packaging-release.md).
+   RecompLauncher profile (`recomplauncher.json`): deliver its store page with it (4 screenshots, summary,
+   description, feature checklist, every claim checked against the code).
+   [references/store-listing.md](references/store-listing.md).
 
 Before and after each fix, enhancement and framework move, a RAM equivalence check proves that the new build still
 plays the game like the old one: a write-order gate from power-on, or RAM checkpoints from savestates
