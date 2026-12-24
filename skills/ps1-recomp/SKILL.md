@@ -4,7 +4,7 @@ description: Recompile a PlayStation 1 (PS1/PSX) game into a native PC port with
 license: MIT
 compatibility: Needs a PSXRecomp checkout (https://github.com/mstan/psxrecomp), git, Python 3, a C/C++ toolchain, and the user's own disc dump and BIOS. Bundled scripts are Python 3 (some need numpy and Pillow) and bash. Optionally a MIPS-capable decompiler such as Ghidra, directly or through the REA MCP server.
 metadata:
-  version: "0.37.1"
+  version: "0.38.0"
   status: draft
 ---
 
@@ -99,7 +99,7 @@ Follow the phases in order; each has a reference with commands, checks and traps
    the player's position, before calling a missing polygon a port bug.
    [references/differential-testing.md](references/differential-testing.md).
 7. **Package and release.** Decide the model with the user (a build kit that builds from the player's disc, or a
-   prebuilt executable), versions from commit subjects, a kit tested in a fresh folder the way a player builds it,
+   prebuilt executable), one `VERSION` file as the version source, a kit tested in a fresh folder the way a player builds it,
    audited archives with checksums. [references/packaging-release.md](references/packaging-release.md).
    RecompLauncher profile (`recomplauncher.json`): deliver its store page with it (4 screenshots, summary,
    description, feature checklist, every claim checked against the code).
@@ -182,7 +182,6 @@ Run each with `--help` first. All take paths and addresses as parameters; none c
 | `scripts/ram_checkpoints.py` | Hash guest RAM and the scratchpad at fixed frames from a savestate with scheduled input, then compare two builds' runs (frame offsets reported apart from real differences). |
 | `scripts/live_poll.py` | Record a playtester's own session: poll cheap debug commands once a second while they play, JSON lines out, stops after the game closes. |
 | `scripts/flash_detect.py` | Find one-frame flashes in a folder of consecutive frames (burst captures or frames pulled from a video). |
-| `scripts/version.sh` | SemVer of a commit from `feat:` / `fix:` / `chore:` subjects since the newest `vX.Y.Z` tag. |
 | `scripts/audit_release.py` | Refuse a release zip, tar.gz or folder that holds disc images, BIOS files, saves, cards, generated code, private notes or account files; it also reads every file for a PS-X EXE header, a GitHub token or a local path with your user name, and warns on a path with another user's name near the kit root; `--manifest` checks it against the kit's allowlist. |
 | `scripts/make_icon.py` | App icon (`.ico`/`.png`/`.svg`) drawn from plain shapes (no logo or cover art goes in): a seven-segment glyph in a reticle on a dark rounded square with glow and rim; writes a preview of every size. See packaging-release.md, "README art and the app icon". |
 
