@@ -303,6 +303,9 @@ checks the result independently, on a folder, zip or tar.gz:
 
 - `--manifest FILE` is the allowlist check: glob patterns, one per line, and every file in the package must match
   one. Write it from what the kit script means to ship, not from one package's listing.
+- Package regular files and directories only. The audit refuses links, special entries, absolute paths, parent
+  components and repeated filenames after path normalization. These checks also apply with `--no-content`.
+  Otherwise a link or duplicate can change what a player extracts without appearing in the manifest check.
 - The built-in deny list applies even to manifest matches. It catches generated game C by name wherever a copy step
   put it (`*_full_NN.c` shards, `*_dispatch.c`, `overlays_static*.c`, sources named after the PS-EXE), the project's
   own `generated/`, `disc/`, `analysis/`, `saves/` folders at the kit root, and the notes and account files above.

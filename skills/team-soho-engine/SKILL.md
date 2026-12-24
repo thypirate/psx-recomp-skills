@@ -4,7 +4,7 @@ description: Engine knowledge for recompiling the PlayStation 1 racing game Pors
 license: MIT
 compatibility: Builds on the ps1-recomp skill (same repository). Needs the user's own Porsche Challenge disc, Python 3 for the scripts, and a PSXRecomp game project. Decoding the packed code into the build needs a framework with a per-sector LZ overlay source (the fork thypirate/psxrecomp, branch main, has one).
 metadata:
-  version: "0.3.1"
+  version: "0.3.2"
   status: draft
 ---
 
@@ -70,7 +70,7 @@ addresses in the game project's own notes.
 
 | File | Purpose |
 |---|---|
-| `scripts/pc_unpack.py` | Decode a packed file (the game EXE with `--exe`, or an overlay) into a RAM image for analysis; refuses input that breaks the format. Run with `--help`. |
+| `scripts/pc_unpack.py` | Decode a packed file (the game EXE with `--exe`, or an overlay) into a RAM image for analysis. Stops on a truncated header or a stream that exceeds the declared output size. Run with `--help`. |
 | `scripts/find_sites.py` | Search the boot loader or a decoded image for the engine's hook-site patterns; prints each site's address and instruction word, or MISSING/AMBIGUOUS. Run with `--help`. |
 | `assets/signatures.json` | The patterns: id, area, image, role, instruction templates (mnemonics with `*` wildcards, no game bytes), site offset, expected count. |
 

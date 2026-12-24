@@ -5,7 +5,8 @@ Usage:
   python3 audit_release.py PACKAGE.zip|PACKAGE.tar.gz|FOLDER [--manifest FILE] [--allow REGEX ...] [--deny REGEX ...]
       [--max-size-mb N] [--no-content] [--user-name NAME ...]
 
-Three checks (zip and tar paths are normalised to '/'):
+Three checks (zip and tar paths are normalised to '/'). Only regular files and directories are supported.
+Links, special entries, absolute paths, parent components and duplicate normalized filenames are refused.
 
 1. Allowlist (--manifest FILE): every file must match one of the manifest's glob patterns, or it is refused as
    "not in manifest". One pattern per line, '#' starts a comment, patterns are matched case-sensitively against the
@@ -53,7 +54,9 @@ In Git Bash on Windows, run with MSYS_NO_PATHCONV=1 when a pattern contains '/',
 
 import argparse
 import fnmatch
+import os
 import re
+import stat
 import sys
 import tarfile
 import zipfile
@@ -98,38 +101,33 @@ MAX_READ = 512 * 1048576
 
 def own_names(extra=()):
     """The packager's user names, lower case: environment, home folder, --user-name. Generic names are dropped."""
-    import os
     names = {os.environ.get("USERNAME", ""), os.environ.get("USER", ""), Path.home().name, *extra}
     return {n.strip().lower() for n in names if n and n.strip().lower() not in GENERIC_USERS}
 
 
-def content_hits(data, names=frozenset()):
-    """Reasons why these file contents must not ship (empty list when clean). names: own_names()."""
+def inspect_content(data, names=frozenset()):
+    """Classify both kinds of user paths in one scan of each encoding."""
     hits = []
     if data.startswith(PSX_EXE):
         hits.append("content: PS-X EXE header (a game executable)")
     if TOKEN.search(data):
         hits.append("content: GitHub token")
+    if b"/" not in data and b"\\" not in data:
+        return hits, set()
     found = set()
     for blob in (data, data.replace(b"\x00", b"") if b"\x00" in data else b""):
         for m in USER_PATH.finditer(blob):
             name = m.group(1).decode("ascii", "replace").strip().rstrip(".").lower()
-            if name in names:
+            if name:
                 found.add(name)
-    if found:
-        hits.append("content: local user path with your user name (" + ", ".join(sorted(found)) + ")")
-    return hits
+    own = found & names
+    if own:
+        hits.append("content: local user path with your user name (" + ", ".join(sorted(own)) + ")")
+    return hits, found - names - GENERIC_USERS
 
 
-def other_user_names(data, names=frozenset()):
-    """Non-generic user names in local paths of these contents that are not the packager's own (lower case)."""
-    found = set()
-    for blob in (data, data.replace(b"\x00", b"") if b"\x00" in data else b""):
-        for m in USER_PATH.finditer(blob):
-            name = m.group(1).decode("ascii", "replace").strip().rstrip(".").lower()
-            if name and name not in names and name not in GENERIC_USERS:
-                found.add(name)
-    return found
+def content_hits(data, names=frozenset()):
+    return inspect_content(data, names)[0]
 
 
 def project_depth(path, top):
@@ -154,24 +152,78 @@ def iter_contents(target, paths):
         with zipfile.ZipFile(target) as z:
             for i in z.infolist():
                 if not i.is_dir() and i.file_size <= MAX_READ:
-                    yield i.filename.replace("\\", "/"), z.read(i)
+                    yield member_name(i.filename), z.read(i)
     else:
         with tarfile.open(target) as t:
             for m in t.getmembers():
                 if m.isfile() and m.size <= MAX_READ:
-                    yield m.name.replace("\\", "/").removeprefix("./"), t.extractfile(m).read()
+                    yield member_name(m.name), t.extractfile(m).read()
+
+
+class InvalidPackage(ValueError):
+    """An entry cannot be checked as an ordinary file."""
+
+
+def member_name(raw):
+    name = raw.replace("\\", "/")
+    parts = [part for part in name.split("/") if part and part != "."]
+    if name.startswith("/") or ".." in parts or ":" in name or any(ord(c) < 32 for c in name):
+        raise InvalidPackage(f"invalid package path: {raw!r}")
+    return "/".join(parts)
+
+
+def checked_paths(entries):
+    paths = {}
+    for raw, size, is_dir, regular in entries:
+        name = member_name(raw)
+        if is_dir:
+            continue
+        if not regular or not name:
+            raise InvalidPackage(f"unsupported package entry: {raw!r}")
+        if name in paths:
+            raise InvalidPackage(f"duplicate package path: {name}")
+        paths[name] = size
+    return paths
+
+
+def zip_paths(archive):
+    def entries():
+        for i in archive.infolist():
+            kind = stat.S_IFMT(i.external_attr >> 16)
+            if kind not in (0, stat.S_IFDIR if i.is_dir() else stat.S_IFREG):
+                raise InvalidPackage(f"unsupported ZIP entry: {i.filename!r}")
+            yield i.filename, i.file_size, i.is_dir(), True
+    return checked_paths(entries())
+
+
+def tar_paths(archive):
+    return checked_paths((m.name, m.size, m.isdir(), m.isfile()) for m in archive)
+
+
+def folder_entries(target):
+    def fail(error):
+        raise error
+
+    for root, dirs, files in os.walk(target, onerror=fail):
+        for leaf in dirs + files:
+            path = Path(root) / leaf
+            info = path.lstat()
+            if "\\" in leaf or getattr(info, "st_reparse_tag", 0):
+                raise InvalidPackage(f"unsupported local path: {path}")
+            yield (path.relative_to(target).as_posix(), info.st_size,
+                   stat.S_ISDIR(info.st_mode), stat.S_ISREG(info.st_mode))
 
 
 def list_paths(target):
     """{path: size} for every file in a folder, zip or tar package."""
     if target.is_dir():
-        return {p.relative_to(target).as_posix(): p.stat().st_size for p in target.rglob("*") if p.is_file()}
+        return checked_paths(folder_entries(target))
     if zipfile.is_zipfile(target):
         with zipfile.ZipFile(target) as z:
-            return {i.filename.replace("\\", "/"): i.file_size for i in z.infolist() if not i.is_dir()}
+            return zip_paths(z)
     if tarfile.is_tarfile(target):
         with tarfile.open(target) as t:
-            return {m.name.replace("\\", "/").removeprefix("./"): m.size for m in t.getmembers() if m.isfile()}
+            return tar_paths(t)
     raise ValueError(f"{target} is neither a folder, a zip nor a tar file")
 
 
@@ -194,11 +246,12 @@ def audit(paths, deny, allow, manifest=None, max_bytes=0, contents=None):
         hits = []
         if manifest is not None and not any(fnmatch.fnmatchcase(p, m) for m in manifest):
             hits.append("not in manifest")
-        if not any(r.search(p) for r in allow):
+        exempt = any(r.search(p) for r in allow)
+        if not exempt:
             hits += [r.pattern for r in deny if r.search(p)]
         if max_bytes and paths[p] > max_bytes:
             hits.append(f"> {max_bytes / 1048576:g} MB")
-        if not any(r.search(p) for r in allow):
+        if not exempt:
             hits += contents.get(p, [])
         if hits:
             bad.append((p, hits))
@@ -227,6 +280,9 @@ def main(argv=None):
         deny = [re.compile(p, re.I) for p in DENY + a.deny]
         allow = [re.compile(p, re.I) for p in a.allow]
         manifest = read_manifest(a.manifest) if a.manifest else None
+    except InvalidPackage as e:
+        print(f"REFUSED: {e}")
+        return 1
     except (OSError, ValueError, re.error, tarfile.TarError, zipfile.BadZipFile) as e:
         print(e, file=sys.stderr)
         return 2
@@ -241,13 +297,11 @@ def main(argv=None):
     if not a.no_content:
         try:
             for p, data in iter_contents(a.target, paths):
-                hits = content_hits(data, names)
+                hits, others = inspect_content(data, names)
                 if hits:
                     contents[p] = hits
-                if project_depth(p, top) <= 1 and not any(r.search(p) for r in allow):
-                    others = other_user_names(data, names)
-                    if others:
-                        warnings.append((p, others))
+                if others and project_depth(p, top) <= 1 and not any(r.search(p) for r in allow):
+                    warnings.append((p, others))
         except (OSError, tarfile.TarError, zipfile.BadZipFile) as e:
             print(f"cannot read the package contents: {e}", file=sys.stderr)
             return 2

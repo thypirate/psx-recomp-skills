@@ -116,6 +116,37 @@ class AuditReleaseTest(unittest.TestCase):
                 self.assertEqual(audit_release.main([str(z)]), 1)
             self.assertIn("kit/lib/game_full_01.c", buf.getvalue())
 
+    def test_tar_links_refused_even_without_content_scan(self):
+        for kind in (tarfile.LNKTYPE, tarfile.SYMTYPE):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as d:
+                path = Path(d) / "kit.tar"
+                with tarfile.open(path, "w") as archive:
+                    archive.addfile(tarfile.TarInfo("kit/README"))
+                    link = tarfile.TarInfo("kit/save.mcr")
+                    link.type, link.linkname = kind, "kit/README"
+                    archive.addfile(link)
+                manifest = Path(d) / "manifest"
+                manifest.write_text("kit/README\n")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(audit_release.main([str(path), "--no-content", "--manifest", str(manifest)]), 1)
+
+    def test_duplicate_normalized_name_and_parent_components(self):
+        for bad in ["./kit/readme", "kit//readme", "kit/../readme", "/kit/readme"]:
+            with self.subTest(bad=bad):
+                self.assertEqual(self.run_audit(["kit/readme", bad], kind="zip")[0], 1)
+
+    def test_zip_symlink_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "links.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("kit/README", b"test")
+                link = zipfile.ZipInfo("kit/alias")
+                link.create_system = 3
+                link.external_attr = 0o120777 << 16
+                archive.writestr(link, b"README")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(audit_release.main([str(path)]), 1)
+
     def test_manifest_refuses_unlisted_files(self):
         manifest = ["kit/README.md", "kit/game.toml", "kit/src/*", "kit/psxrecomp/*", "kit/recomp-ui/*",
                      "kit/bios/openbios.bin", "kit/shaders/*.pfx"]
@@ -226,6 +257,13 @@ class AuditContentTest(unittest.TestCase):
         out = self.run_audit({"launcher/a.toml": other, "psxrecomp/docs/b.md": other, "README.md": b"x"})[1]
         self.assertIn("WARN: launcher/a.toml", out)
         self.assertNotIn("psxrecomp/docs/b.md", out)
+
+    def test_mixed_encodings_in_one_file(self):
+        files = {"kit/launcher": OWN_PATH + b"\n" + OTHER_PATH.decode().encode("utf-16-le")}
+        code, out = self.run_audit(files)
+        self.assertEqual(code, 1, out)
+        self.assertIn("teammate.one", out)
+        self.assertIn(PACKAGER, out)
 
     def test_warning_does_not_hide_refusals(self):
         files = {**CONTENT_FINE, "kit/launcher/last_paths.toml": OTHER_PATH,

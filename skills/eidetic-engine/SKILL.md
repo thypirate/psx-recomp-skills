@@ -4,7 +4,7 @@ description: Engine knowledge for recompiling the PlayStation 1 Syphon Filter ga
 license: MIT
 compatibility: Builds on the ps1-recomp skill (same repository). Needs the user's own Syphon Filter disc, Python 3 for scripts/find_sites.py, and a PSXRecomp game project.
 metadata:
-  version: "0.19.1"
+  version: "0.19.2"
   status: draft
 ---
 
@@ -87,7 +87,7 @@ that reads it.
 | File | Purpose |
 |---|---|
 | `scripts/find_sites.py` | Search a PS-X EXE or a raw overlay for the engine's hook-site patterns; prints each site's address and instruction word, or MISSING/AMBIGUOUS. Run with `--help`. |
-| `scripts/sf_archives.py` | List or extract FOG pack members, and list a DLF.RFF's handler directory; checks extents and refuses files that do not fit. Run with `--help`. |
+| `scripts/sf_archives.py` | List or extract FOG pack members and list a DLF.RFF's handler directory. Use a fresh extraction folder. The script checks extents and refuses duplicate output names and existing files before writing. Run with `--help`. |
 | `assets/signatures.json` | The patterns: id, area, role, instruction templates (mnemonics with `*` wildcards, no game bytes), site offset, expected count, whether it matched in SF2. |
 
 ## Not covered yet
