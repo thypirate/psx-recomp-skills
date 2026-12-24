@@ -174,7 +174,7 @@ a tested local kit in one session. What the rename does not do:
 - **Write the player texts again from this game's option manifests and launcher**, not from the sibling's text. Check
   every label you quote against the launcher source. Wrong after a rename on one port: the hotkeys, the look presets,
   "asks for the disc" (this kit copies the dump) and a renderer requirement that only the sibling had.
-- **Where the game facts are:** the version script, the asset check and the setup launcher needed only new names. The boot
+- **Where the game facts are:** the asset check and the setup launcher needed only new names. The boot
   test and the executable audit hold facts of the game (which word proves the menu, which packed files to compare).
   A disc with audio tracks also needs every track in the kit's copy and check step (cd-audio.md).
 - **Read the option descriptions against the code.** One mod description still said two-player stays at 30 fps after
@@ -182,8 +182,8 @@ a tested local kit in one session. What the rename does not do:
 - **Give the smoke test this game's own signal.** The sibling's state address means nothing here. A good one is the
   word that names the loaded code file or overlay: "the menu code is loaded" needs no input and is the same with
   every BIOS (pipeline.md, "4. Boot smoke test").
-- **Do not inherit its bugs.** Compare each copied script with this skill's version first: the sibling still had the
-  version script that skips commits under merge pull requests ("Versions from commit subjects" below).
+- **Do not inherit its bugs.** Compare each copied script with this skill's version first: the sibling still had a
+  version script that skipped commits under merge pull requests ("One VERSION file" below says what replaced it).
 - **Scaffold defaults hide in the setup host's config**: the executable name it forwards to, the environment prefix and
   the missing rebuild flags were all wrong there. After a kit build, start the kit's root launcher and check that the
   process that answers is the built game.
@@ -214,26 +214,24 @@ For anything that does ship an executable (test zips, the setup host):
   the unpacked code in a random file and check that it is reported with the right source and offset. Repeat after
   every change to the audit.
 
-## Versions from commit subjects
+## One VERSION file
 
-Use `scripts/version.sh` (SemVer from `feat:` / `fix:` / `chore:` subjects after the newest `vX.Y.Z` tag; `feat!:` or a
-`BREAKING CHANGE:` line bumps major, or minor while 0.x). Tag the commit where the scheme starts. Compile the version
-into the build and write it into a `VERSION.txt` in the zip, with the commit for test builds (`--full`).
+Keep the version in one place: a `VERSION` file at the repository root (one line, `X.Y.Z`, Semantic Versioning). The
+build, the kit scripts and the release workflow all read it, and the kit carries it in `VERSION.txt`, with the commit
+for test builds. A `fix:` release bumps the patch, `feat:` the minor; a breaking change bumps the major, or the minor
+while 0.x.
 
-The script counts every non-merge commit after the tag, parents before children (`git log --topo-order`). An older
-copy walked `--first-parent --no-merges`. That works where pull requests are rebase-merged, but where they land as
-merge commits the first-parent line holds only the merges, `--no-merges` drops them all, and nothing counts: one
-port's script still printed 0.1.0 after three `fix:` commits, which blocked a release until it was fixed. A
-version-pinning line in a merged release commit was skipped the same way. If a project carries its own copy, check it
-against a merge commit before the first release. Until it is fixed, pass the version to the release workflow by hand.
+A release sets it in one commit, `chore: release X.Y.Z`, which changes `VERSION` and gives the changelog section its
+number and date. Between releases the file holds the newest released version. Make the workflow refuse to publish a
+tag that already exists: that catches a release started without the bump.
+
+Do not work the version out from commit subjects. The ports did, with a script, and it had to be overridden by hand
+at release after release: it missed commits under merge pull requests, and every project's copy drifted. If a sibling
+port still has a `version.sh`, do not copy it.
 
 Before publishing, compare the tree of the merged release commit with the tree you built and tested
 (`git rev-parse <commit>^{tree}`). Equal trees: the local kit test still stands, whatever the merge style did to the
 commit ids. Different: rebuild the kit and test again.
-
-To see which version a change will get without committing it, make a commit object that no branch points to and
-ask the script about it: `c=$(git commit-tree HEAD^{tree} -p HEAD -m "fix: ...")`, then `version.sh $c`. For a
-merge, give `git commit-tree` two `-p` parents. Nothing in the branch, index or working tree changes.
 
 ## Test builds
 
@@ -271,10 +269,10 @@ merge, give `git commit-tree` two `-p` parents. Nothing in the branch, index or 
   (`git log --format=%s <last tag>..HEAD`) and look for each one in the section. Commits another session landed are
   the ones most often missing: on one port a player-visible fix from a second session had no entry until the final
   check before publishing.
-- **Keep the release commit last.** A fix that lands after the `chore: release X.Y.Z` commit counts on from it (one
-  port reached X.Y.3 that way). If the release commit is already pushed, never rewrite it: add a second
-  `chore: release X.Y.Z` at the tip with the changelog additions and a `Version-Set: X.Y.Z` line (or whatever
-  pins the version), then check the version script prints X.Y.Z at the commit the release workflow will run on.
+- **Keep the release commit last.** If a fix lands after the `chore: release X.Y.Z` commit and before publishing, its
+  changelog entry belongs in the X.Y.Z section. If the release commit is already pushed, never rewrite it: add a
+  second `chore: release X.Y.Z` at the tip with the changelog additions. Then check that `VERSION` says X.Y.Z at the
+  commit the release workflow will run on.
 - **Check the repository's visibility yourself** (`gh repo view --json visibility`) before you write or rely on "private
   until the first release". One repository was already public while the project notes said private. If it is public,
   check the tracked files and the whole history for disc, BIOS and generated files at once, not on release day.
