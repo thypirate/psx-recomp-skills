@@ -172,6 +172,11 @@ report. The verdict has two parts, printed and written to `result.json` in the o
   limit), every press sent and answered `"ok": true`, each `--expect` held for consecutive samples, and each
   `--expect-final NAME=VALUE` held in the last samples.
 
+Give each watch a unique name. The sample reserves `frame`, `t` and `shot`. A deadline can fall between samples.
+Check `last_sample_age_seconds` in the result to see how long before stopping the last sample began. A frame
+target triggers a sample at the target. For a strict run, the report must be new or changed since launch.
+An unchanged report from a previous run fails even if the two runs started within the same second.
+
 A run with no goal checks passes on liveness alone and says so: that proves the build runs, not that it reached the
 title or gameplay. For a release smoke test add `--strict`: it needs an `--expect-final`, a fresh run report and a
 clean TCP quit. On a FAIL, read `result.json` before rerunning: it names the completion reason (`until_frame`,

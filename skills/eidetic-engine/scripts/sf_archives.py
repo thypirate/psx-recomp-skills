@@ -12,7 +12,8 @@ two words that are zero on disc), then up to --slots records of 28 bytes from of
 {char name[20] NUL-terminated and padded; u32 start_sector; u32 sector_count}. A record whose name does not start
 with a printable character is an unused slot; a named record with extent (0,0) is an absent member. Sizes are
 sector allocations (members are padded to the sector boundary). The script checks that every extent lies inside
-the indexed area and reports overlaps and gaps.
+the indexed area and reports overlaps and gaps. Extraction checks all destinations before writing. Use a fresh
+folder for each run. Duplicate names (including case variants), duplicate pack stems and existing files are refused.
 
 dlf: the SF2 layout. A 0xB8-byte header; +0x2C = offset the header is copied to at load; +0x6C = handler directory
 offset; +0x70 = byte size of the directory with its payload. Directory (offsets relative to its start): +4 count N,
@@ -32,14 +33,16 @@ FOG_RECORD = struct.Struct("<20sII")
 FOG_HEADER = struct.Struct("<4I")
 
 
-def parse_fog(data, slots):
+def parse_fog(data, slots, file_bytes=None):
+    if file_bytes is None:
+        file_bytes = len(data)
     if len(data) < SECTOR:
         raise ValueError("shorter than one sector")
     _tag, end_sectors, _w2, _w3 = FOG_HEADER.unpack_from(data)
-    if not 1 <= end_sectors <= len(data) // SECTOR:
-        raise ValueError(f"indexed area of {end_sectors} sectors does not fit a {len(data)}-byte file")
-    if FOG_HEADER.size + slots * FOG_RECORD.size > SECTOR:
-        raise ValueError("--slots runs past the header sector")
+    if not 1 <= end_sectors <= file_bytes // SECTOR:
+        raise ValueError(f"indexed area of {end_sectors} sectors does not fit a {file_bytes}-byte file")
+    if slots < 1 or FOG_HEADER.size + slots * FOG_RECORD.size > SECTOR:
+        raise ValueError("--slots must be positive and fit in the header sector")
     members = []
     for i in range(slots):
         pos = FOG_HEADER.size + i * FOG_RECORD.size
@@ -63,7 +66,7 @@ def parse_fog(data, slots):
         cursor = max(cursor, m["start_sector"] + m["sectors"])
     if cursor != end_sectors:
         notes.append(f"members end at sector {cursor}, indexed area ends at {end_sectors}")
-    return {"end_sectors": end_sectors, "file_bytes": len(data), "members": members, "notes": notes}
+    return {"end_sectors": end_sectors, "file_bytes": file_bytes, "members": members, "notes": notes}
 
 
 def parse_dlf(data):
@@ -98,6 +101,26 @@ def parse_dlf(data):
     return out
 
 
+def extraction_plan(packs, root):
+    stems = set()
+    plan = []
+    for pack, info in packs:
+        folder = root / pack.stem
+        if pack.stem in (".", "..") or pack.stem.casefold() in stems or folder.is_symlink():
+            raise ValueError(f"duplicate or invalid output folder: {folder}")
+        stems.add(pack.stem.casefold())
+        used = {p.name.casefold() for p in folder.iterdir()} if folder.exists() else set()
+        for m in info["members"]:
+            if m["absent"]:
+                continue
+            name = m["name"]
+            if any(c in name for c in "/\\:") or name.endswith((".", " ")) or name.casefold() in used:
+                raise ValueError(f"{pack}: duplicate, existing or invalid output name: {name}")
+            used.add(name.casefold())
+            plan.append((pack, m, folder / name))
+    return plan
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -112,20 +135,33 @@ def main():
     a = ap.parse_args()
     status = 0
     if a.cmd == "fog":
+        packs = []
         for pack in a.packs:
-            data = pack.read_bytes()
             try:
-                r = parse_fog(data, a.slots)
-            except ValueError as e:
+                with pack.open("rb") as src:
+                    r = parse_fog(src.read(SECTOR), a.slots, pack.stat().st_size)
+            except (OSError, ValueError) as e:
                 print(f"{pack}: REFUSED: {e}", file=sys.stderr)
                 status = 1
                 continue
-            if a.extract:
-                outdir = a.extract / pack.stem
-                outdir.mkdir(parents=True, exist_ok=True)
-                for m in r["members"]:
-                    if not m["absent"]:
-                        (outdir / Path(m["name"]).name).write_bytes(data[m["offset"]:m["offset"] + m["size"]])
+            packs.append((pack, r))
+        if a.extract:
+            if status:
+                return status
+            try:
+                for pack, m, dest in extraction_plan(packs, a.extract):
+                    with pack.open("rb") as src:
+                        src.seek(m["offset"])
+                        data = src.read(m["size"])
+                    if len(data) != m["size"]:
+                        raise ValueError(f"{pack}: short read for {dest.name}")
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    with dest.open("xb") as out:
+                        out.write(data)
+            except (OSError, ValueError) as e:
+                print(f"REFUSED: {e}", file=sys.stderr)
+                return 1
+        for pack, r in packs:
             if a.json:
                 print(json.dumps({"pack": str(pack), **r}, indent=2))
                 continue

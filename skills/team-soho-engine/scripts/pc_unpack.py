@@ -32,6 +32,8 @@ def fail(msg):
 
 
 def decode(data, offset, sector, dbits, min_match, end_word):
+    if offset < 0 or sector <= 4 or not 1 <= dbits <= 16 or min_match < 1 or not 0 <= end_word <= 65535:
+        fail("invalid offset, sector size or match parameters")
     if offset + 4 > len(data):
         fail("file too short for the size word")
     size = struct.unpack_from("<I", data, offset)[0]
@@ -52,6 +54,8 @@ def decode(data, offset, sector, dbits, min_match, end_word):
                 if flags >> bit & 1 == 0:
                     if pos >= sec_end:
                         fail(f"literal past the sector end at {pos:#x}")
+                    if len(out) >= size:
+                        fail(f"literal exceeds declared size {size}")
                     out.append(data[pos])
                     pos += 1
                     continue
@@ -65,6 +69,8 @@ def decode(data, offset, sector, dbits, min_match, end_word):
                 n, back = (w >> dbits) + min_match, (w & mask) + 1
                 if back > len(out):
                     fail(f"match reaches before the first output byte at {pos - 2:#x}")
+                if len(out) + n > size:
+                    fail(f"match exceeds declared size {size}")
                 for _ in range(n):
                     out.append(out[-back])
         sec_start += sector
@@ -95,6 +101,8 @@ def main():
     if a.exe:
         if data[:8] != b"PS-X EXE":
             fail(f"{a.src}: not a PS-X EXE")
+        if len(data) < 0x10 + 12:
+            fail(f"{a.src}: truncated PS-X EXE header")
         entry, _gp, load = struct.unpack_from("<3I", data, 0x10)
         print(f"PS-X EXE header: load {load:#010x}, entry {entry:#010x}")
     img = decode(data, offset, a.sector, a.distance_bits, a.min_match, a.end_word)

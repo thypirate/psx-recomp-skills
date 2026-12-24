@@ -208,6 +208,67 @@ class SmokeBootTest(unittest.TestCase):
         self.assertEqual(r["report"], "stale")
         self.assertFalse(r["liveness"]["checks"]["report_not_stale"])
 
+    def test_immediate_rerun_cannot_reuse_clean_report(self):
+        args = ["--strict", "--watch", "state=256", "--expect-final", "state=4", "--seconds", "3", "--interval", "1"]
+        self.assertEqual(self.run_smoke(args)[0], 0)
+        code, result, _ = self.run_smoke(args, report=False)
+        self.assertEqual(code, 1)
+        self.assertEqual(result["report"], "stale")
+
+    def test_invalid_report_still_writes_a_failed_verdict(self):
+        call = FakeClient.call
+
+        def malformed(client, cmd, **kwargs):
+            reply = call(client, cmd, **kwargs)
+            if cmd == "quit":
+                (self.dir / "psx_last_run_report.json").write_text("{")
+            return reply
+
+        with mock.patch.object(FakeClient, "call", malformed):
+            code, result, _ = self.run_smoke(["--seconds", "3", "--interval", "1"])
+        self.assertEqual(code, 1)
+        self.assertEqual(result["report"], "invalid")
+        self.assertEqual(result["last_sample_age_seconds"], 1)
+
+    def test_changed_report_with_same_timestamp_is_fresh(self):
+        report = self.dir / "psx_last_run_report.json"
+        report.write_text(json.dumps({"frame": 999, "exit_origin": "tcp_quit"}))
+        stamp = report.stat().st_mtime_ns
+        quit_call = FakeClient.call
+
+        def fixed_timestamp(client, cmd, **kwargs):
+            reply = quit_call(client, cmd, **kwargs)
+            if cmd == "quit":
+                os.utime(report, ns=(stamp, stamp))
+            return reply
+
+        with mock.patch.object(FakeClient, "call", fixed_timestamp):
+            code, result, _ = self.run_smoke(["--clean-quit", "--seconds", "3", "--interval", "1"])
+        self.assertEqual(code, 0, result)
+        self.assertEqual(result["report_frame"], result["last_frame"])
+
+    def test_unmet_expect_checked_only_once_per_sample(self):
+        with mock.patch.object(smoke_boot, "holds", wraps=smoke_boot.holds) as holds:
+            code, result, _ = self.run_smoke(["--seconds", "1", "--max-seconds", "30", "--interval", "2",
+                                              "--watch", "state=256", "--expect", "state=3"])
+        self.assertEqual(code, 1)
+        self.assertEqual(holds.call_count, result["samples"])
+
+    def test_reserved_and_duplicate_watches_are_usage_errors(self):
+        for names in [("frame",), ("t",), ("shot",), ("state", "state")]:
+            with self.subTest(names=names), self.assertRaises(SystemExit) as exc:
+                self.run_smoke(["--seconds", "1"] + ["--watch=" + name + "=256" for name in names])
+            self.assertEqual(exc.exception.code, 2)
+
+    def test_streak_reset_and_first_index_during_extension(self):
+        states = iter([4, 3, 4, 4, 4])
+        code, result, _ = self.run_smoke(["--seconds", "2", "--max-seconds", "6", "--interval", "1",
+                                           "--watch", "state=256", "--expect", "state=4", "--expect", "state=4"],
+                                          state_fn=lambda: next(states))
+        self.assertEqual(code, 0, result)
+        self.assertEqual(result["first_met_at_sample"], {"state==0x4": 2})
+        self.assertEqual(result["samples"], 4)
+
     def test_time_only_run_still_passes(self):
         code, r, out = self.run_smoke(["--seconds", "3", "--interval", "1"])
         self.assertEqual(code, 0, r)
