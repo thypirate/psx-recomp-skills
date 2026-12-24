@@ -41,6 +41,7 @@ jobs:
       - name: Scripts compile
         run: |
           python -m py_compile skills/*/scripts/*.py tools/*.py tests/*.py
+          shopt -s nullglob  # no shell scripts is fine
           for f in skills/*/scripts/*.sh; do bash -n "$f"; done
 
   script-tests:
