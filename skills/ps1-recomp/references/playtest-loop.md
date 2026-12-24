@@ -371,7 +371,9 @@ re-read the camera heading after loading it and steer to the sweep's heading (di
 - Muted: `SDL_AUDIO_DRIVER=dummy` (SDL3) and `SDL_AUDIODRIVER=dummy` (SDL2).
 - No stray input: `SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=0` plus disabling the platform joystick backends (on Windows
   SDL3: `SDL_XINPUT_ENABLED=0 SDL_JOYSTICK_RAWINPUT=0 SDL_JOYSTICK_HIDAPI=0 SDL_JOYSTICK_WGI=0
-  SDL_DIRECTINPUT_ENABLED=0 SDL_JOYSTICK_DIRECTINPUT=0 SDL_JOYSTICK_GAMEINPUT=0`). Runs made while a pad was in use may
+  SDL_DIRECTINPUT_ENABLED=0 SDL_JOYSTICK_DIRECTINPUT=0 SDL_JOYSTICK_GAMEINPUT=0
+  SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x0001/0x0001`; the last one hides pads that get past the driver switches,
+  such as a Steam Controller). Runs made while a pad was in use may
   be contaminated; re-run them.
 - Send `quit` once, without the retry loop the other commands use. A client that retries every failed call kept
   calling a game that had already closed, and each try waited for its timeout: minutes per test start.
