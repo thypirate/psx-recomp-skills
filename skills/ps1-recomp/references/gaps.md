@@ -15,9 +15,9 @@ Framework starting points: `docs/RUN_REPORT_CDROM.md`, the SPU event Beetle patc
 
 ## STR / MDEC internals
 
-Covered: filtering decoded movie frames (image-quality.md). Not covered: decoding correctness, frame pacing of movies,
-audio/video sync, high-resolution replacement (`docs/FMV_HD_TIMELINE.md`). Approach: compare decoded frames against
-Beetle at the same movie frame.
+Covered: filtering decoded movie frames (image-quality.md) and high-resolution replacement
+(hd-pictures-and-movies.md). Not covered: decoding correctness, frame pacing of movies, audio/video sync.
+Approach: compare decoded frames against Beetle at the same movie frame.
 
 ## Library identification
 
