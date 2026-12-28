@@ -108,6 +108,13 @@ statement that all have exited; open questions at the end; a short separate summ
 - Timing agents (pace, frame-rate A/B) need a quiet machine while other agents build and play: give them a gate that
   waits and retries disturbed runs (measuring-performance.md, "Keep the machine quiet"), not a single check.
 
+- **After pulling main, check the framework pin.** A pull moves the pin but not the framework checkout: on three of
+  five ports `git status` then showed the submodule as changed, and committing that would have put the old pin back.
+  Check that the submodule has no uncommitted or unpushed work and that no build or game runs from it, then
+  `git submodule update --init --recursive`. Existing builds still hold the old framework: rebuild before you test.
+- **Several ports can build at once** if each gets a share of the cores: `CMAKE_BUILD_PARALLEL_LEVEL=<n>` for
+  `rebuild` and `--jobs <n>` for the emitters. Without them every build starts one job per core.
+
 ## When the host session ends
 
 Background agents run inside the session that started them. When that session ends (for example the user closes
@@ -149,6 +156,28 @@ When many fixes were tested together in one working tree and each needs its own 
    comments: then the playtest still counts for what you push.
 5. A framework submodule needs one commit that holds all its fixes. Stack the framework branches, point the game at the
    top one, and ask for merge commits: a squash or rebase changes the hash the game pins.
+
+## Guarding pushes to a public repo
+
+Rules in an instruction file are only text: an agent can miss one, and a push to a public repo cannot be undone. With
+the user's OK, back the rules with checks:
+
+- **Push protection on the hosting site** (on GitHub: secret scanning and push protection, free for public repos)
+  blocks known token types. It does not see disc data, saves, private notes or a personal email.
+- **A pre-push hook** covers those. Scan every new commit, not only the final files: a secret that a later commit
+  removed is still pushed. Check file names, added lines, commit messages and author addresses. Print commit, file and
+  line, never the value. Agents must not use `--no-verify` unless the user says so for that push.
+- **A check in CI runs after the push**, when the leak is already public. It does not replace the hook.
+- **Hooks are not cloned.** New clones, and submodules in a new worktree, have none. One global folder
+  (`git config --global core.hooksPath <folder>`) covers them all, but Git then ignores every repo's own
+  `.git/hooks`: call the repo's own hook from the global one. It changes Git for every repo of that user, so ask first.
+- **A repo's own `core.hooksPath` beats the global one** and switches the check off without a message. Search the docs,
+  agent notes and hook comments for that command and correct all of them in one go; on one project the third copy
+  turned up only after the first two were fixed. Chain the project's hook from the global one instead.
+- Test the hook with pushes to a local bare repo: a clean push, one per rule that must block, a secret added and then
+  removed, a fresh clone, a submodule in a new worktree. Then run it over real history to find false alarms.
+- **Not every tool reads a parent folder's rules.** Some look only from the repo root down, so put the privacy rules in
+  each game repo's `AGENTS.md` too, and in every brief.
 
 ## Different agent tools
 
