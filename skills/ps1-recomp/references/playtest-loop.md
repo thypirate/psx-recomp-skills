@@ -104,8 +104,9 @@ current:
   same build rarely give byte-identical frames after a load.
 - Harness traps: the first launch of a fresh build copy compiles its BIOS module into `cache/` and can take over two
   minutes, so give it a longer startup timeout or warm the cache first. A probe that kills the game during that
-  compile leaves only a `.tmp` module (the compile child finishes, but the rename is the parent's job), so the next
-  start compiles again: warm each build once with a long timeout before timing runs. A kit build made without the
+  compile leaves only a `.tmp` module, so the next start compiles again. The compile child does finish, but it prints a
+  line to the dead game's pipe just before the rename; that print fails and ends it. Warm each build once with a long
+  timeout before smoke tests and timing runs (pipeline.md, "Warm up a fresh build"). A kit build made without the
   retail BIOS, started with `--bios <retail>`, compiled the retail BIOS on first start (minutes) and smoke tests
   timed out: test such a build with the open BIOS file it ships, and look for its saves in the open-BIOS save
   folder, not the retail one. With an empty overlay cache, the first load
