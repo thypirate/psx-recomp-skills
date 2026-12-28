@@ -242,6 +242,9 @@ commit ids. Different: rebuild the kit and test again.
 - A rolling "test build" (a kit, or a private executable zip if the user allows it) after each push to main (for example from a pre-push hook that runs the builder
   in the background) gets builds to the playtester fast. Upload as a draft first and swap only when the upload
   worked; refuse to build if the main repo pins a framework commit the remote does not have.
+- Do not tell people to enable that hook with a plain `git config core.hooksPath <folder>`: where Git has a global hook
+  folder, this switches the global hooks off for the clone, a secret check included (multi-agent.md, "Guarding pushes
+  to a public repo"). Have them check `git config --global core.hooksPath` first.
 - Root the test build in the main checkout (the parent of git's common dir), not in the checkout the hook started
   from. A push from a linked worktree once nested the test tree inside that worktree, which has no disc or BIOS, and
   the nested checkout's submodules took over the worktree's own submodule folders: the build stopped at

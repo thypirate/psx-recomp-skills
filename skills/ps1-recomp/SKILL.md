@@ -4,7 +4,7 @@ description: Recompile a PlayStation 1 (PS1/PSX) game into a native PC port with
 license: MIT
 compatibility: Needs a PSXRecomp checkout (https://github.com/mstan/psxrecomp), git, Python 3, a C/C++ toolchain, and the user's own disc dump and BIOS. Bundled scripts are Python 3 (some need numpy and Pillow) and bash. Optionally a MIPS-capable decompiler such as Ghidra, directly or through the REA MCP server.
 metadata:
-  version: "0.39.0"
+  version: "0.40.0"
   status: draft
 ---
 
@@ -168,7 +168,8 @@ diffs where interrupts land). Read
 
 Give each task its own git worktree, build directory and debug port; never kill processes by image name; brief
 subagents with the save, the settings, what is ruled out and what "done" means.
-Read [references/multi-agent.md](references/multi-agent.md) before starting a second agent.
+Read [references/multi-agent.md](references/multi-agent.md) before starting a second agent, and its
+"Guarding pushes to a public repo" section before the first push to a public repo.
 
 ## Bundled scripts
 
