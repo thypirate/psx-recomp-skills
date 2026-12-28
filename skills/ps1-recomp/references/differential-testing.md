@@ -20,6 +20,20 @@ against the other by switching ports. Framework docs: `docs/TCP_COMMANDS.md`, `d
   STATIC_LINKING archive comes out named `.dll`; copy it to the archive name the runtime build expects. A Beetle
   checkout shared by several ports can vanish under one of them: give each port its own patched copy and check the
   link target before building.
+- **A missing Beetle checkout stays hidden.** The `psx-beetle` built from it earlier keeps running, and the runtime's
+  CMake file only adds the target when `libmednafen_psx.a` exists: without it, configure succeeds and prints one
+  status line ("skipping psx-beetle"). On two ports the link had pointed to an empty, then missing folder for two
+  weeks. If the target is unknown, check the link first.
+- **A second copy from a sibling port** needs no download: clone its Beetle folder locally
+  (`git clone -c core.autocrlf=false <sibling copy> <new copy>`), check out the commit the framework doc names, and set
+  `origin` back to the public URL. A clone does not carry uncommitted edits, so apply the hook patches again. Take
+  them from git (`git -C <framework> show HEAD:docs/<patch> | git -C <new copy> apply -`): on Windows the checked-out
+  patch files can have CRLF line ends. Then compare the patched files with the sibling's, ignoring line ends.
+- **Save your own Beetle edits as a patch file** outside the Beetle folder, and name the file in the project's notes.
+  One port's opt-in switch (report another CD controller version) was an uncommitted edit in the shared checkout. It
+  was lost with it, and could be rewritten only because the notes gave the file, the command and the values.
+- To run Beetle without a window set `SDL_VIDEODRIVER=dummy` and `SDL_RENDER_DRIVER=software`. With the first alone it
+  stopped at start on one port (`SDL_CreateRenderer failed`).
 - Beetle picks its BIOS by file name and region; without the expected name it may silently boot its own OpenBIOS.
   Copy the user's BIOS under the name it expects into a gitignored folder, and check its log for the BIOS hash.
 - Some protocol details differ: Beetle may ignore `quit` (stop the process you started, by its PID), its `ping`
