@@ -155,9 +155,16 @@ the authority for commands; `docs/config_schema.md` for `game.toml`; `docs/BUILD
   without the cache.
 - Generate output should be reproducible across hosts; when it is not byte-identical, find out which files differ
   and why (on one port only the overlay shards that record the compiler path differed).
-- A fresh build may compile the BIOS backend on its first start (the retail BIOS module took about 30 s on one
-  port), and the debug server stays silent meanwhile, so a boot smoke test on a fresh build fails. Start it once
-  first, or give the first start a longer timeout.
+- **Warm up a fresh build before its first smoke test.** Without `--bios` on `generate`, the build compiles the retail
+  BIOS module on its first start (30 s on one port, 267 s on another while other builds ran). The debug server stays
+  silent meanwhile. `smoke_boot.py` waits only 30 s for it, then reports "debug server never answered", which looks
+  like a broken build. The run log tells them apart: its last lines are "building ... backend (one-time ...)" and the
+  compile command.
+  - Start the runtime once, muted, with the test's own flags. Wait up to 25 minutes for `ping` to answer, send `quit`,
+    then run the smoke test.
+  - Do not only rerun the test: each run stops the game before the module is in place, so the next one compiles again
+    (playtest-loop.md, "Harness traps"). Stop a compiler left over from the failed run first, by its PID.
+  - Rebuilding with a new framework commit can need a new module, so an old build folder is not warm either.
 
 ## 4. Boot smoke test
 
