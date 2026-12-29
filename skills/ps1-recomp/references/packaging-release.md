@@ -65,6 +65,13 @@ executable; keep them local and private.
   Check that the game's packaging script has such an option at all before you plan a pin-bump test kit: a sibling
   port's had none, and its test kits needed a small wrapper that archived the temporary-index tree and read the
   pins from it.
+- **An "allow dirty tree" kit can pack your own leftovers.** One packaging script also took untracked files that no ignore
+  rule covers, so a second output folder next to `dist/` was picked up. Put test output only in ignored folders.
+- **A built kit remembers where the disc was.** Building it from a disc in a temporary worktree writes that path into
+  its disc settings (`disc.cfg`, also in the build folder). The kit then breaks when the worktree is deleted. Build
+  test kits from the main checkout's disc, and search the kits for a worktree's name before you remove it.
+- **Check which BIOS a kit build used.** In the version used, the setup window built with the open BIOS unless the
+  retail one was picked there or passed with `--bios`. Test both builds, and name the BIOS in the report.
 - On Windows, `git archive` with `core.autocrlf=true` wrote CRLF files and a vendor script then failed with
   `curl: (3) URL rejected`: archive with `core.autocrlf=false`.
 - `git archive` applies the `.gitattributes` line-ending rules, the working copy may not. Copy kit scripts from
