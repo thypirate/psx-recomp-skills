@@ -74,6 +74,8 @@ wrong conclusion on a real port before it was found. Framework docs: `docs/HOST_
 - **Windows power throttling.** Windows throttled hidden-window game runs (efficiency mode, EcoQoS) on one host.
   Opt the process out from the harness (`SetProcessInformation` with `ProcessPowerThrottling`, execution-speed
   throttling off).
+- **VSync on in a hidden window** capped runs at 34-35 pictures a second on one host; the same build made 59-60 with it
+  off. Measure hidden runs with VSync off, and VSync itself only in a visible window.
 - Freeze reports and single long hitches seen only while several game instances run at once are host contention,
   not bugs: rerun the run alone before you log one. This covers timing only. A script step that times out under load
   usually has a race of its own (playtest-loop.md, "A menu step that times out"). To test under contention on purpose without disturbing other

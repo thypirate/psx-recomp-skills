@@ -89,6 +89,10 @@ statement that all have exited; open questions at the end; a short separate summ
   deleting one name leaves the other. Git asks for `--force` whenever the worktree has submodules, so check each
   submodule for uncommitted and unpushed work yourself. Afterwards, check that the main checkout's disc and BIOS files
   are still there.
+- **Before removing a worktree, search for its path outside it:** test kits, start scripts, build caches and other
+  sessions' notes. On one project a playtest kit still read its disc from the worktree.
+- **Keep the test scripts, delete the tree.** Move the few reusable ones to one folder with a short README that says what
+  they expect. Then update every note that names the old paths.
 - **Fetch before reordering or merging into main.** Another session may push main at any moment, even a release
   commit. On one project local main was rewritten to put a fix before an unpushed release commit; the other session
   had pushed that release commit minutes earlier, and `git status` then showed main "ahead 2, behind 1". Never
