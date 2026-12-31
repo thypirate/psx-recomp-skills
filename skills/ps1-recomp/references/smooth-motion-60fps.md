@@ -292,6 +292,20 @@ Keep a safety net for slow PCs: skip in-betweens while the game cannot keep its 
   runs. When porting a provider from a sibling game that has such a rule, measure how often the signal fires on
   the new game first; one port left the rule out and kept only the rate-based governor above.
 
+## A second renderer
+
+In-betweens that work with one renderer (OpenGL) prove nothing about another (Vulkan), even when the game frames match.
+
+- **Read the drawn counter per renderer and per aspect ratio.** One port drew 0 in-betweens on Vulkan and looked like the
+  original game, so no picture test failed. The renderer asked for an in-between only when one already existed, so
+  the first was never made, and the widescreen path never asked at all.
+- **Expect older faults behind the first one.** Once in-betweens appeared, they alternated with game frames that this
+  renderer drew wrongly (walls beside the camera missing, a split-screen view over the divider). Compare its game frames
+  with the first renderer's before you judge the in-betweens.
+- **"Drawn" is not "smooth".** After the fix every requested in-between was drawn in the test runs, but at default
+  settings on a quiet PC the heaviest scenes showed only 1-50% of them, against 99-100% on OpenGL. The changelog
+  already said "now works" and had to be corrected. Measure the share shown, in heavy scenes, before you write the entry.
+
 ## Testing
 
 - **Headless runs have no presenter.** With `--headless` (one framework version) nothing is presented, so no

@@ -219,3 +219,16 @@ record it. Then:
   machine-local settings files set different internal resolutions.
 - If a number swings 2x between identical runs, find out why before using it (another process, a connected pad,
   a capture bug, background load on the machine).
+
+## A crash seen once
+
+- **Save the evidence before you run again.** The next start overwrites the runtime's last-run report. Copy the report, the
+  log and the system's crash event to a safe folder first. On one port the report was deleted before the repeat runs, and only the
+  notes taken from it were left.
+- Note the module and offset, the runtime function that called it, and what was being drawn. A fault inside a graphics driver
+  does not show whose fault it is. Run the API's validation layer: a clean run is a hint, not proof.
+- **Give both sides the same number of tries.** One crash in about 330 loads of the new build and none in about 317 of
+  the old one does not separate them: a fault that rare can easily miss 317 loads. Say "cause unknown, not known if
+  new", with both counts.
+- Then it is the user's decision, not the script's. An automatic "ship when checks pass" stops here. If they ship, name
+  the crash in the pull request and the changelog.

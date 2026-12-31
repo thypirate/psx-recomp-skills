@@ -232,6 +232,11 @@ A release sets it in one commit, `chore: release X.Y.Z`, which changes `VERSION`
 number and date. Between releases the file holds the newest released version. Make the workflow refuse to publish a
 tag that already exists: that catches a release started without the bump.
 
+**A build folder can hold an old version.** A version once passed with `-D` stays in `CMakeCache.txt` and beats the `VERSION`
+file from then on: one main folder reported a version that was weeks and many releases old, while kits built in fresh
+folders were right. After a release build, read the version from the built program. Clear the cached value, not the
+whole folder.
+
 Do not work the version out from commit subjects. The ports did, with a script, and it had to be overridden by hand
 at release after release: it missed commits under merge pull requests, and every project's copy drifted. If a sibling
 port still has a `version.sh`, do not copy it.
@@ -340,6 +345,10 @@ checks the result independently, on a folder, zip or tar.gz:
   test kits of five ports all had it in the launcher; the published, CI-built kits of four ports had none. The
   contents check refuses such a kit.
 
+**List every picture in the kit.** The framework's source tree carries README screenshots and launcher art, and a kit that
+copies the tree ships them: kits of several ports held pictures of other games and console logos. Allow pictures by
+name and refuse the rest.
+
 A clean audit says the package matched the rules, not that the packaging script is right: test the script itself
 with a planted file (a `plan.md` at the root, a `*_full_01.c` in `src/`) and check that it refuses to package.
 
@@ -351,6 +360,9 @@ with a planted file (a `plan.md` at the root, a `*_full_01.c` in `src/`) and che
 - A `bash -e` test step that expects a failure ends at the first failure: capture exit codes explicitly.
 - Publishing a draft release can fire both "published" and "edited" events; filter on the type you mean.
 - A release created by a workflow with its own token triggers no other workflow: start the release check by hand.
+- **No free macOS runner.** Hosted macOS jobs were cancelled after about 15 minutes without a machine. Rerun only the
+  failed job (`gh run rerun <run> --failed`), a few times with pauses: the built kits stay, and one port got a machine on
+  the first repeat. A check that never ran may be skipped only if the user says so. A check that ran and failed may not.
 - A job that never ran in CI (a new kit or cache step merged without checks) is untested: watch it on the first
   release run.
 - Windows PowerShell 5.1 with `$ErrorActionPreference = 'Stop'` treats a native tool's stderr output as fatal.
@@ -365,6 +377,8 @@ with a planted file (a `plan.md` at the root, a `*_full_01.c` in `src/`) and che
   conversion can drop.
 - In Git Bash, `git show <rev>:.github/...` can fail with "ambiguous argument" and a `\` in the path: MSYS rewrites the
   argument. Set `MSYS_NO_PATHCONV=1` for that command, or export the tree with `git archive`.
+  Do not `export` it: a shell that keeps it breaks other commands with `/c/...` paths (`git -C /c/...` fails, and a scan
+  script reported itself incomplete). Unset it at the start of scripts that take such paths.
 - Line endings: keep shell scripts LF (`.gitattributes`); Windows checkouts with autocrlf can otherwise break them.
 
 ## Windows packaging notes
