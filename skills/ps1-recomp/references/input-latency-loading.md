@@ -39,6 +39,14 @@ Framework docs: `docs/CONTROLLER_MODE.md`, `docs/NATIVE_PERIPHERALS.md`, `docs/P
   format makes ghosts drift. Test the transform, the recorder and the player together over all inputs.
 - **The D-pad may be dead in analog mode.** For a step in which only the D-pad steers, set that pad back to digital in the
   game's own flag, after the game's pad reader has run.
+- **Or keep the pad digital and answer "analog" for one part.** Some games ask "is this pad analog?" at each use, and
+  then ignore the D-pad and buttons. Leave the pad digital, answer yes only at the question for steering or pedals,
+  feed the stick to the game's own curve routine, and put back the button bits that the analog path skips. The control
+  used last stays in charge.
+- **Shortcuts against game buttons.** A game that acts when Select goes **down** also changes the view on Select + L3.
+  Hold the press back and send it on release, or not at all after a shortcut.
+- **Which buffer?** The interrupt fills a raw pad buffer and the game reads its own copy. Change the one the game
+  reads, after it was copied.
 - **Multitap.** More than two players needs three settings: the player count, `MAX_PLAYERS` of 5 or more in the CMake (below
   that the multitap is compiled out, without a message), and `multitap_port`. The tap is plugged in whenever the
   player count asks for it, even with one pad, and made its pads plain digital. Choose the port so that player 1 stays off

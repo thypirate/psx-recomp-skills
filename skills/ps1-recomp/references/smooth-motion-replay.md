@@ -74,6 +74,42 @@ Two pictures in the time of one need more than the console had.
   differ from the original there: random numbers drawn per picture are drawn more often. Remove the slowdown in both
   runs before you compare.
 
+### When to open the fast mode
+
+The CPU scale and the GPU time scale are a gate that you open and close. A gate left open caused faults on every port
+that used it.
+
+- **Open it only around the work of the extra picture.** Close it for every wait: GPU, disc, pad, swap. A wait in a
+  loop then costs the host the whole scale. On one port a wait for packet memory inside the renderer cost 8 times its
+  work and held one level at 26 pictures a second.
+- **Close it when no picture came for some vblanks** (2 to 8). The game is loading or left the loop. Loads crawled,
+  sound broke, or a movie scene ran at half speed while the gate stayed open.
+- **Close it on every vblank outside the mode it is for.** A race can end without one more turn of its loop. A results
+  page was skipped that way.
+- **Waits that count loop rounds end early:** the library's VSync (above), the disc library, and the pad read of
+  OpenBIOS. With that BIOS the game took the pad for pulled and opened its pause menu.
+- **Savestates.** The CPU gate is part of a savestate, the GPU scale is not. After every load set both again. A state
+  made with 60 fps on and loaded with it off ran the game too fast.
+
+## Nested calls instead of a second pass
+
+When draw, clean-up and flip are separate routines, one hook is enough: at the entry of draw, set the halfway state,
+call draw and flip as guest calls (`psx_mod_call_guest`), put everything back, and let the original draw go on. Pads
+and logic never see the extra picture. The rules above still hold, and these came on top:
+
+- **Things drawn outside draw.** Texts linked by the logic step before draw, or by a routine after it, are missing in
+  one of the two pictures and flicker. Copy those packets, or call that routine again.
+- **Per-player code inside draw** (inventory, quick keys) now runs twice, and what it changes in the extra picture is
+  put back. Your own hooks there must act only in the real one.
+- **The first update after a load or a level start** has no older state: draw no in-between.
+- **Take the bounds of level data from the game's own pointer.** A fixed start address was right for most levels and
+  wiped the world of one.
+- Debug writes to a restored range get lost. Write them between two passes.
+
+If the loop draws first and steps after, the halfway state must stay in RAM until the next turn has drawn it. Put the
+real values back before any game code reads them, and check what the game derives from them **while it prepares the
+picture**: one racer makes the collision box of a person from the drawn pose, so a smoother pose changed the race.
+
 ## Proof
 
 Use all of these; each found bugs that the others did not.
@@ -84,6 +120,8 @@ Use all of these; each found bugs that the others did not.
   player counts. They must be identical.
 - **Hash all restored data per game pass,** on against off, with buttons scripted by game pass and not by frame. This found
   the buffer-number effects and a list of sprites given back twice.
+- **Compare runs with steering,** recorded, from several savestates. Straight runs were equal while a steered one
+  split off after some seconds.
 - **Stress what is not driving:** pause, race end, result page, leaving, again and again (30 rounds), and random buttons
   in the menus. A race-only test passed while the race end froze the game.
 - **Every level with every option at its heaviest together** (widest view, full models, longest view). Each option alone

@@ -76,6 +76,12 @@ widening one cull constant filled the empty widescreen margins immediately, whic
 - A hook inside a main loop that never returns did not fire after a savestate load on one port (cause unknown). Hook a
   function the loop calls instead, and test every hook right after a load.
 
+- **A default that is silently off.** In a mod manifest write `default = "true"`, as a string. A bare `true` was read
+  as "false" in the version used, so the feature was off for every player without saved settings. Test a start without
+  saved settings.
+- **Label ids** (`:label`) work for overrides only. A filter hook registered with one never runs, without a message.
+- `fn_filter` ranges leave out their upper end: for one function use `lo = f, hi = f + 4`.
+
 ## Calling the game's own code from a hook
 
 `psx_mod_call_guest` runs a game function from a hook, for example to draw a model with the game's own renderer. Lower

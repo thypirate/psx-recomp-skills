@@ -7,6 +7,8 @@ as inferred until observed, and add what you learn back to the skill.
 
 Covered: when an XA voice line starts against Beetle (drive seek time, a game that counts sectors to end a line;
 differential-testing.md, "CD timing differences worth knowing"), and music from CD audio tracks (cd-audio.md).
+Also covered: a check of the XA sound path against the disc (differential-testing.md, "Check XA sound against the
+disc").
 Not covered: XA streaming and SPU timing at 60 fps presentation, under host turbo (fast loading) and with in-between frames. Unknowns: whether audio drifts when
 the host runs faster than real time during loads, and how streaming audio interacts with a faster emulated drive.
 Approach: measure with the framework's SPU event hooks and run reports; compare against Beetle with the same route;

@@ -51,6 +51,29 @@ that window: the same number of drops thins out the middle, and the random numbe
 that leaves through a side into a list of your own, let it fall on until it leaves the wide picture, and draw it with the
 game's own packet. The game's drops and its random numbers then stay as they are.
 
+### Where the view limits hide
+
+- **A frustum in the GTE's light or colour matrix.** Some engines build side planes in RAM, load them as a light
+  matrix and test corners with a light command. No screen width appears anywhere. Widen the planes where they are
+  built.
+- **One view rectangle per view.** Engines with rooms and portals often start from one rectangle. Widen it before the
+  world draw and put it back after it: room choice, portal clipping and objects follow, and the HUD stays.
+- **A test whose result is also a mark.** `sltiu` against the screen width can set the value that is stored as "off to
+  the left / right". Changing only the limit then gives a corner inside the left margin the mark "right", and whole
+  faces are dropped. Hook the place and set both.
+- **Tests for new corners.** Code that splits near faces repeats the side test for each new corner, often in many
+  copies.
+- **The game's own "none" value.** To make the game load or build something again, write the value it uses itself. One
+  game skips only -1 and used a -2 as an index.
+
+### When the picture falls back to 4:3
+
+- **Loading between two scenes:** nothing is drawn, and the held picture changes its shape.
+  `psx_mod_set_retained_scene_predicate` keeps the shape. Give it a clear end, or menus come out wide.
+- **MDEC used inside the world** (painted hills, video walls) looks like a movie to the framework:
+  `psx_mod_set_world_scene_uses_mdec`.
+- **Still pictures read back from VRAM** (pause, results) can hold only the 4:3 part.
+
 ## Near-camera geometry revealed by the margin
 
 The worst widescreen bugs are polygons with a vertex behind or beside the camera:
@@ -72,6 +95,10 @@ The worst widescreen bugs are polygons with a vertex behind or beside the camera
   available, drop the packet rather than draw it from its wrong screen words.
 - Corners far to the side can be clamped before the divide: RTPT saturates the view x/y (IR1/IR2, 16 bits), so the
   screen x stops at `H * 0x7FFF / SZ`, which can lie inside a wide screen at large depth. Count those as clamped too.
+- **Fill gaps from behind.** A wall that the game drops can be drawn with its true corners in the **farthest** usable
+  slot of the ordering table. It then shows only where nothing else was drawn. In its own slot such a wall covered
+  half the picture on one port; from behind it filled 5 to 24 % at 21:9 and covered nothing. Marks set on such a
+  packet stay with its memory: clear them before the game uses that memory again.
 - **Split screen.** A widened side bound that assumes a full-width viewport (for example a per-vertex X bound the
   renderer computes from the projection distance) can be wrong for a half-width one. Test every split-screen mode
   in each width, both halves, and 4:3 too.

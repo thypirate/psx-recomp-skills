@@ -46,6 +46,18 @@ wrong conclusion on a real port before it was found. Framework docs: `docs/HOST_
 - **Measure a race or level start on a warm process.** The first seconds after a launch add the runtime's own start-up
   work (about 20 ms per vblank on one port). Reload the savestate in the running game and measure from there.
 
+- **Two builds side by side.** On a busy machine run A and B at the same time, from the same savestate, and compare
+  CPU time (or cycles) **per picture**. Both then meet the same load. Refreshes per second follow what else the
+  machine does; this figure hardly does. Repeat in turns and take the middle value.
+- **Speed switches of the framework.** `PSX_DIRECT_GUEST_MEMORY`, `PSX_NATIVE_STATIC_CALLS` and
+  `PSX_NATIVE_TAIL_CHAINS` gave 6 to 7 % less CPU time per picture on one port. They are part of the savestate format:
+  decide before you make the library. They need generated code, so a setup build without it must leave them off.
+- **Check that the switch is on.** A rebuild can wipe the CMake cache, and the "fast" build then is the normal one.
+  Read `CMakeCache.txt` before you compare.
+- **Compiled code is charged less than the console needs** (`PSX_NATIVE_CPU_SPANS`, on by default). A game without a
+  fixed rate then shows more pictures than on Beetle in heavy scenes. That is not a fault of the port; decide with the
+  user, before the savestate library.
+
 ## Keep the measurement from changing the result
 
 - Polling the debug server once a second slowed one game (44-47 pictures a second polled, 56-60 unpolled). Read

@@ -34,6 +34,28 @@ partial coverage can look worse than none.
   `lw`/`sw`.
 - **Measure per level.** The levels with a special effect stand out in a table, not by eye.
 
+## A light mode: name the copies yourself
+
+Full tracking of loads and stores is the largest cost of PGXP. On two ports it took 60 to 77 % more CPU time in play.
+Both now tell PGXP only about the places where the game copies a corner, for 2 to 12 %, and let the full tracking run
+in menus.
+
+1. List the copies from the disassembly with a script: GTE to table, table to packet, table back to the GTE. One
+   engine needed 4 hooks, another about 100.
+2. Compare with full tracking on fixed scenes: share of exact triangles, and the pictures.
+3. Log real scenes for a corner that reaches the GPU without an entry.
+
+Rules that each came from a visible fault:
+
+- **A move into a GTE register makes PGXP forget the exact corner.** Where the game loads corners back for an area
+  test (NCLIP), hand over the exact ones right at that instruction.
+- **Leave clamped and oversized polygons rounded:** a corner at the screen limit, or a side longer than the GPU
+  accepts (1023 x 511). With exact corners a polygon that the console drops was drawn, as a beam over the whole
+  picture.
+- **New corners of split walls** belong at the middle weighted by depth, on the game's own edge line.
+- Texture levels and anisotropic filtering need the depth of a corner. They do nothing on polygons that PGXP does not
+  follow.
+
 ## Packed vertex formats
 
 PGXP follows exact values through moves, loads/stores and 16-bit halves. Many engines pack a projected vertex into

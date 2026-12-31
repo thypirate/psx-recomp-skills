@@ -4,7 +4,7 @@ description: Recompile a PlayStation 1 (PS1/PSX) game into a native PC port with
 license: MIT
 compatibility: Needs a PSXRecomp checkout (https://github.com/mstan/psxrecomp), git, Python 3, a C/C++ toolchain, and the user's own disc dump and BIOS. Bundled scripts are Python 3 (some need numpy and Pillow) and bash. Optionally a MIPS-capable decompiler such as Ghidra, directly or through the REA MCP server.
 metadata:
-  version: "0.43.0"
+  version: "0.44.0"
   status: draft
 ---
 
@@ -125,6 +125,7 @@ then the topic reference:
 | Widescreen (Hor+), black wedges or missing objects at the wide edges | [references/widescreen.md](references/widescreen.md) |
 | Sub-pixel geometry (PGXP), wobble, face slivers, holes, depth buffer | [references/pgxp-geometry.md](references/pgxp-geometry.md) |
 | 60 fps when the logic counts elapsed vblanks: let the game draw the in-betweens (try first) | [references/smooth-motion-replay.md](references/smooth-motion-replay.md) |
+| 60 fps by letting elapsed-time logic run on every vblank, and finding what counts passes | [references/variable-step-60fps.md](references/variable-step-60fps.md) |
 | 60 fps in-between frames from recorded geometry and their flicker/stretch bugs | [references/smooth-motion-60fps.md](references/smooth-motion-60fps.md) |
 | Camera collision, draw distance, fog, level-of-detail swaps | [references/camera-and-draw-distance.md](references/camera-and-draw-distance.md) |
 | Texture filtering, dithering, post shaders, movie (MDEC) filters | [references/image-quality.md](references/image-quality.md) |
