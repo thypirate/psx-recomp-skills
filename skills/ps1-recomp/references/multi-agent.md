@@ -22,6 +22,8 @@ so every agent (whatever tool it runs in) reads them.
 - **A new worktree needs the framework's submodules.** Initialize them recursively in the worktree
   (`git -C <worktree>/<framework> submodule update --init --recursive`) before the first generate, or it fails with
   `Missing shared component` (pipeline.md, "1. Scaffold").
+- **Look before you write a brief or report file.** A second brief for the same task got the first one's name and overwrote
+  it. Put the version or date in the name.
 - **Never kill processes by image name** (`taskkill /IM`, `pkill name`): other sessions run the same executable. Stop
   the process you started, by its PID, or by asking it to quit over its own port.
 - **One owner per hot file.** Files every fix touches (the 60 fps renderer, the near-clip code, `game.toml`) get one

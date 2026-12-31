@@ -22,6 +22,9 @@ wrong conclusion on a real port before it was found. Framework docs: `docs/HOST_
 - **Compare cost as CPU time per vblank**, with the in-between governor off and old and new runs interleaved or side by
   side. The number of drawn in-betweens is no measure of cost: the same build drew between 5 and 274 of about 280
   under changing load.
+- **CPU time of the whole process is not frame time.** It adds up all threads, so 18 or 24 ms per vblank does not mean that
+  a 16.7 ms budget is missed. One port was called too slow on that figure and held its full rate. To answer "does it
+  hold 60?", report the guest rate, the share of in-betweens shown, and the time of the busiest thread.
 - **CPU time per second of game** shows how much margin is left. Vblanks a second read 60 until the margin is gone, then drop
   with any other load on the machine. One spot used 84-92% of a thread: one run
   showed dips to 53-58 that did not come back in later runs.
@@ -80,6 +83,12 @@ wrong conclusion on a real port before it was found. Framework docs: `docs/HOST_
   not bugs: rerun the run alone before you log one. This covers timing only. A script step that times out under load
   usually has a race of its own (playtest-loop.md, "A menu step that times out"). To test under contention on purpose without disturbing other
   sessions, run two busy loops and pin them and the game to the same two CPUs (an affinity mask).
+- **Name what starves the game before you call it a hang.** Games stood still for 1 to 4 s and wrote freeze reports. Sample
+  once a second: idle CPU, the CPU time and state of the game's main thread, and process starts. A main thread that is
+  `Ready` (it wants to run and gets no core) while idle CPU is near 0 is a full machine, not a game fault. A list of
+  the top programs did not explain it: bursts of 50-100 very short `git` processes a second did, started by an
+  editor that watched dozens of repositories, each start scanned by the virus scanner. Log starts with the parent
+  process, not only CPU use.
 - Headless modes are not real-time measurements: one version's `--headless` used the software rasterizer at about
   a third of real time (pipeline.md, "4. Boot smoke test"); do not read its rate as a slowdown. Measure pacing in a
   visible or hidden window (`--hidden-window`), not headless.

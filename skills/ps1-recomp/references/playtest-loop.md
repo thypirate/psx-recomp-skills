@@ -376,6 +376,9 @@ re-read the camera heading after loading it and steer to the sweep's heading (di
   SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x0001/0x0001`; the last one hides pads that get past the driver switches,
   such as a Steam Controller). Runs made while a pad was in use may
   be contaminated; re-run them.
+- **A run in the player's own folder uses the player's memory cards.** One boot test left a few new bytes in an empty card:
+  the game had written to the card's write-test frame (frame 63), and no save was touched. Give tests their own cards. If
+  they must run in that folder, hash the cards before and after, and compare the directory frames when they differ.
 - Send `quit` once, without the retry loop the other commands use. A client that retries every failed call kept
   calling a game that had already closed, and each try waited for its timeout: minutes per test start.
 - Before trusting a run, check that the debug port you talk to belongs to the process you started (a stale headless
