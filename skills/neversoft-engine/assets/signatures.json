@@ -1,0 +1,1753 @@
+{
+ "about": "Instruction templates for the engine of Spider-Man (Neversoft, 2000), in the disassembly syntax of scripts/find_sites.py (see its --help). No game bytes and no game addresses: each pattern is a short list of instruction descriptions with '*' for jump and branch targets, address halves and gp-relative offsets; the scanner prints each site's address and instruction word from the user's own file. All sites are in the boot EXE. Written from the USA disc (SLUS-00875); usa records the result there. confidence: high = a site hooked or measured in a working port, medium = role from disassembly or notes. A hit in another region or game is a lead: disassemble it before hooking.",
+ "signatures": [
+  {
+   "id": "module_loader",
+   "area": "modules",
+   "role": "Entry of the code-module loader (name): hashes the name, walks the resident list, allocates, reads the image, relocates it and calls its first instruction.",
+   "pattern": [
+    "addiu sp,sp,-0x48",
+    "sw s2,0x38(sp)",
+    "addu s2,a0,zero",
+    "sw s3,0x3c(sp)",
+    "addu s3,a1,zero",
+    "sw ra,0x40(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "module_name_hash",
+   "area": "modules",
+   "role": "Entry of the name hash used for modules (CRC-32 without the final inversion; its table is built at run time).",
+   "pattern": [
+    "addu a1,a0,zero",
+    "addiu v1,zero,-0x1",
+    "lui v0,*",
+    "addiu a3,v0,*",
+    "lui a2,0xff",
+    "ori a2,a2,0xffff"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "module_relocator",
+   "area": "modules",
+   "role": "Entry of the relocator: applies the .rel records (word, high half, low half, jump) to an image linked at base 0.",
+   "pattern": [
+    "lw a3,0x0(a0)",
+    "addiu v0,zero,-0x1",
+    "beq a3,v0,*",
+    "addiu t6,zero,-0x4",
+    "addiu t5,zero,0x1",
+    "lui t1,0xffff"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "module_unload",
+   "area": "modules",
+   "role": "Entry of the unload by hash: calls the module's shutdown, frees the image and unlinks the node.",
+   "pattern": [
+    "addiu sp,sp,-0x18",
+    "sw s0,0x10(sp)",
+    "lw s0,*(gp)",
+    "nop",
+    "beq s0,zero,*",
+    "sw ra,0x14(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "medium",
+   "usa": "matched"
+  },
+  {
+   "id": "module_spawn_actor",
+   "area": "modules",
+   "role": "Entry of the spawn helper (module name, export index): finds the resident module and calls that export.",
+   "pattern": [
+    "addiu sp,sp,-0x20",
+    "sw s0,0x10(sp)",
+    "addu s0,a1,zero",
+    "sw s1,0x14(sp)",
+    "addu s1,a2,zero",
+    "sw s2,0x18(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "medium",
+   "usa": "matched"
+  },
+  {
+   "id": "trigger_level_pass",
+   "area": "triggers",
+   "role": "Entry of the trigger-file pass at level load: spawns the records whose flag byte says 'at load'.",
+   "pattern": [
+    "lw v0,*(gp)",
+    "addiu sp,sp,-0x28",
+    "sw s0,0x20(sp)",
+    "addu s0,zero,zero",
+    "blez v0,*",
+    "sw ra,0x24(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "medium",
+   "usa": "matched"
+  },
+  {
+   "id": "trigger_activate",
+   "area": "triggers",
+   "role": "Entry of the record activator (record index): spawns an actor or sends the event to the linked records.",
+   "pattern": [
+    "addiu sp,sp,-0x18",
+    "sw s0,0x10(sp)",
+    "addu s0,a0,zero",
+    "lw a1,*(gp)",
+    "sll v0,s0,2",
+    "sw ra,0x14(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "medium",
+   "usa": "matched"
+  },
+  {
+   "id": "level_loop",
+   "area": "pacing",
+   "role": "Entry of the level loop: one update pass, then the waits, then the swap.",
+   "pattern": [
+    "lw v0,*(gp)",
+    "nop",
+    "bne v0,zero,*",
+    "nop",
+    "jal *",
+    "nop",
+    "lui s0,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "level_wait_first",
+   "area": "pacing",
+   "role": "Level loop: call of the vblank wait that runs only if the pass took less than one vblank.",
+   "pattern": [
+    "addiu a1,zero,0x1000",
+    "lui v0,*",
+    "lw v0,*(v0)",
+    "nop",
+    "bne v0,s0,*",
+    "nop",
+    "jal *",
+    "addiu a0,zero,0x1"
+   ],
+   "site_offset": 24,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "level_wait_second",
+   "area": "pacing",
+   "role": "Level loop: call of the vblank wait that always runs. With the first it makes the 2-vblank minimum (30 fps).",
+   "pattern": [
+    "jal *",
+    "addiu a0,zero,0x1",
+    "jal *",
+    "addiu a0,zero,0x1",
+    "bne v0,zero,*",
+    "nop",
+    "jal *",
+    "nop",
+    "lui v0,*",
+    "lw v0,*(v0)",
+    "nop",
+    "bne v0,zero,*",
+    "nop",
+    "jal *",
+    "nop",
+    "addiu v0,zero,0x1",
+    "lui at,*",
+    "sw v0,*(at)",
+    "lui a0,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "pass_counters_add",
+   "area": "pacing",
+   "role": "The add of the pass counter that module code reads; its twin counter goes up right after it.",
+   "pattern": [
+    "addiu v0,v0,0x1",
+    "addiu v1,v1,0x1",
+    "sw v0,*(gp)",
+    "sw v1,*(gp)",
+    "jal *",
+    "nop"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "vblank_wait",
+   "area": "pacing",
+   "role": "Entry of the busy wait (n): returns when the total vblank count has gone up by n.",
+   "pattern": [
+    "lw v1,*(gp)",
+    "lw v0,*(gp)",
+    "addu v1,v1,a0",
+    "sltu v0,v0,v1",
+    "beq v0,zero,*",
+    "nop"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "object_tick",
+   "area": "pacing",
+   "role": "Entry of the per-object clock: elapsed vblanks since the object's last tick, at most 6.",
+   "pattern": [
+    "addu a1,a0,zero",
+    "lhu v1,0x46(a1)",
+    "nop",
+    "andi v0,v1,0x4",
+    "beq v0,zero,*",
+    "andi v0,v1,0xfffb"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "object_update",
+   "area": "pacing",
+   "role": "Entry of the generic object update: tick, animation step, handler.",
+   "pattern": [
+    "addiu sp,sp,-0x18",
+    "sw s0,0x10(sp)",
+    "addu s0,a0,zero",
+    "sw ra,0x14(sp)",
+    "lhu v0,0x0(s0)",
+    "nop",
+    "andi v0,v0,0x2"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "animation_step",
+   "area": "pacing",
+   "role": "Entry of the animation step (object).",
+   "pattern": [
+    "lw v1,0x80(a0)",
+    "lw a1,0x148(a0)",
+    "slti v0,v1,0x3",
+    "bne v0,zero,*",
+    "addiu v0,v1,-0x2",
+    "mult a1,v0"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "animation_step_add",
+   "area": "pacing",
+   "role": "Animation step: the step of this pass is ready in a register, before it is added to the frame.",
+   "pattern": [
+    "lh v0,0x124(a0)",
+    "lhu v1,0x142(a0)",
+    "sll v0,v0,16",
+    "or v0,v0,v1",
+    "lb v1,0x13d(a0)",
+    "addiu a3,zero,0x1"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "random_number",
+   "area": "pacing",
+   "role": "Entry of the random number routine (n).",
+   "pattern": [
+    "lw v1,*(gp)",
+    "lw a1,*(gp)",
+    "nop",
+    "mult v1,a1",
+    "lw a3,*(gp)",
+    "mflo v1"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "hero_movement",
+   "area": "pacing",
+   "role": "Entry of the hero's normal movement.",
+   "pattern": [
+    "addiu sp,sp,-0x178",
+    "sw s3,0x15c(sp)",
+    "addu s3,a0,zero",
+    "sw ra,0x174(sp)",
+    "sw fp,0x170(sp)",
+    "sw s7,0x16c(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "hero_step_ready",
+   "area": "pacing",
+   "role": "Hero movement: this pass's step is on the stack, before it is applied.",
+   "pattern": [
+    "lw v0,0x1018(s3)",
+    "nop",
+    "beq v0,zero,*",
+    "addiu s0,sp,0x50",
+    "lui a3,*",
+    "lw a3,*(a3)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "hero_velocity_saved",
+   "area": "pacing",
+   "role": "Hero movement: the velocity was just written back from the step.",
+   "pattern": [
+    "lw v0,0xd8(sp)",
+    "lw s1,0x8(s3)",
+    "bne v0,zero,*",
+    "addiu a0,s3,0x4",
+    "jal *",
+    "addiu a1,sp,0x30"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "hero_wall_feeler",
+   "area": "pacing",
+   "role": "Hero movement: the state test in front of the wall feeler, which turns by a random step per pass.",
+   "pattern": [
+    "addiu v0,zero,0x1",
+    "bne v1,v0,*",
+    "addiu s0,sp,0x70",
+    "lw v0,0x4(s3)",
+    "lw a3,0x8(s3)",
+    "lw a1,0xc(s3)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "hero_fall_step",
+   "area": "pacing",
+   "role": "Hero movement: the fall step of this pass is ready.",
+   "pattern": [
+    "lui v1,*",
+    "ori v1,v1,*",
+    "lui a1,*",
+    "ori a1,a1,*",
+    "lw a2,0x4(s3)",
+    "addiu s0,sp,0x70"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "hero_movement_exit",
+   "area": "pacing",
+   "role": "The common exit of the hero's movement.",
+   "pattern": [
+    "lw ra,0x174(sp)",
+    "lw fp,0x170(sp)",
+    "lw s7,0x16c(sp)",
+    "lw s6,0x168(sp)",
+    "lw s5,0x164(sp)",
+    "lw s4,0x160(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "wall_movement",
+   "area": "pacing",
+   "role": "Entry of the separate movement routine used while the hero is on a wall.",
+   "pattern": [
+    "addiu sp,sp,-0x1c0",
+    "sw s4,0x1a8(sp)",
+    "addu s4,a0,zero",
+    "sw s3,0x1a4(sp)",
+    "addiu s3,s4,0x60",
+    "addu a0,s3,zero"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "wall_step_ready",
+   "area": "pacing",
+   "role": "Wall movement: this pass's step is on the stack.",
+   "pattern": [
+    "lw v0,0x60(s4)",
+    "lw v1,0x64(s4)",
+    "lw a0,0x68(s4)",
+    "or v0,v0,v1",
+    "or v0,v0,a0",
+    "bne v0,zero,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "jump_last_rise",
+   "area": "pacing",
+   "role": "Jump: the last, partial pass of the rise. Sets the jump height.",
+   "pattern": [
+    "lw v0,0xfa0(s6)",
+    "nop",
+    "sra v0,v0,12",
+    "mult v0,v1",
+    "mflo v0",
+    "sra v0,v0,16"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "aim_ramp",
+   "area": "pacing",
+   "role": "Aiming: the stick ramp after its per-pass add, before the store.",
+   "pattern": [
+    "sw v0,0x910(s0)",
+    "slti v0,v0,0x101",
+    "bne v0,zero,*",
+    "addiu v0,zero,0x100",
+    "sw v0,0x910(s0)",
+    "lb a0,0xf4d(s0)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "input_lock_set",
+   "area": "pacing",
+   "role": "The store of the input lock (vblanks) set by scripts and player code.",
+   "pattern": [
+    "sw a1,0xf38(a0)",
+    "lhu v0,0x148(a0)",
+    "lw v1,0x900(a0)",
+    "nop",
+    "beq v1,zero,*",
+    "sh v0,0xf30(a0)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "player_input",
+   "area": "pacing",
+   "role": "Entry of the player's input routine: clears the buttons while the lock runs.",
+   "pattern": [
+    "addiu sp,sp,-0x20",
+    "sw s0,0x10(sp)",
+    "addu s0,a0,zero",
+    "sw ra,0x18(sp)",
+    "sw s1,0x14(sp)",
+    "lw v0,0x528(s0)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "input_lock_read",
+   "area": "cutscene",
+   "role": "Player input: the read of the lock. The scene test for 'no control during cutscenes' goes here.",
+   "pattern": [
+    "lw v1,0xf38(s0)",
+    "addu v0,v0,a0",
+    "sw v0,0x354(s0)",
+    "sw a1,0x350(s0)",
+    "beq v1,zero,*",
+    "sw a2,0x34c(s0)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "vector_add",
+   "area": "pacing",
+   "role": "Entry of the vector add. Movement calls it for the acceleration.",
+   "pattern": [
+    "addu v0,a0,zero",
+    "lw v1,0x0(v0)",
+    "lw a2,0x0(a1)",
+    "lw a0,0x4(v0)",
+    "addu v1,v1,a2",
+    "sw v1,0x0(v0)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "vector_friction",
+   "area": "pacing",
+   "role": "Entry of the vector friction (subtracts a shifted part of each axis).",
+   "pattern": [
+    "addu v0,a0,zero",
+    "lbu a0,0x0(a1)",
+    "lw v1,0x0(v0)",
+    "nop",
+    "srav a0,v1,a0",
+    "subu v1,v1,a0"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "vector_cut",
+   "area": "pacing",
+   "role": "Entry of the vector cut (small components become zero).",
+   "pattern": [
+    "lw v0,0x0(a0)",
+    "nop",
+    "addiu v0,v0,0x800",
+    "sltiu v0,v0,0x1001",
+    "beq v0,zero,*",
+    "nop"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "module_movement",
+   "area": "pacing",
+   "role": "Entry of the movement of module objects (enemies).",
+   "pattern": [
+    "addiu sp,sp,-0x80",
+    "sw s5,0x74(sp)",
+    "addu s5,a0,zero",
+    "sw ra,0x78(sp)",
+    "sw s4,0x70(sp)",
+    "sw s3,0x6c(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "module_movement_dt",
+   "area": "pacing",
+   "role": "Module movement: the movement dt of this call is on the stack.",
+   "pattern": [
+    "lw v0,0x2a4(s5)",
+    "nop",
+    "andi v0,v0,0x1",
+    "beq v0,zero,*",
+    "addiu s0,s5,0x60",
+    "lw v0,0x2a8(s5)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "render_transform",
+   "area": "pacing",
+   "role": "Entry of the routine that writes an object's render matrix and translation.",
+   "pattern": [
+    "addiu sp,sp,-0x18",
+    "sw s0,0x10(sp)",
+    "addu s0,a0,zero",
+    "sw ra,0x14(sp)",
+    "lw v0,0x128(s0)",
+    "nop"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "script_object_a",
+   "area": "pacing",
+   "role": "Entry of the first scripted-object handler (emitters and props): some waits count calls, others dt.",
+   "pattern": [
+    "addiu sp,sp,-0x20",
+    "sw s1,0x14(sp)",
+    "addu s1,a0,zero",
+    "sw ra,0x1c(sp)",
+    "sw s2,0x18(sp)",
+    "sw s0,0x10(sp)",
+    "lhu v1,0x44(s1)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "script_object_b",
+   "area": "pacing",
+   "role": "Entry of the second scripted-object handler: waits and turns per call.",
+   "pattern": [
+    "addiu sp,sp,-0x58",
+    "sw s1,0x44(sp)",
+    "addu s1,a0,zero",
+    "sw ra,0x54(sp)",
+    "sw s4,0x50(sp)",
+    "sw s3,0x4c(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "slide_controller",
+   "area": "pacing",
+   "role": "Entry of the 'slide toward a goal' controller (attack lunges).",
+   "pattern": [
+    "addiu sp,sp,-0x18",
+    "addu a3,a0,zero",
+    "sw ra,0x10(sp)",
+    "lw a1,0x4(a3)",
+    "lw v0,0x3c(a3)",
+    "lw t0,0x80(a1)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "slide_dt",
+   "area": "pacing",
+   "role": "Slide controller: the target's dt is in a register.",
+   "pattern": [
+    "lw v0,0x20(a3)",
+    "lw a1,0x4(a3)",
+    "beq v0,zero,*",
+    "mult v0,t0",
+    "lw a0,0x4(a1)",
+    "lw a2,0x30(a3)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "pickup_handler",
+   "area": "pacing",
+   "role": "Entry of the pickup handler.",
+   "pattern": [
+    "addiu sp,sp,-0x18",
+    "sw s0,0x10(sp)",
+    "addu s0,a0,zero",
+    "sw ra,0x14(sp)",
+    "lhu v0,0x0(s0)",
+    "nop",
+    "andi v0,v0,0x1"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "pickup_lifetime",
+   "area": "pacing",
+   "role": "Pickup: the store of the lifetime after its per-call decrement.",
+   "pattern": [
+    "sh v0,0x128(s0)",
+    "addu a0,v0,zero",
+    "andi v0,a0,0xffff",
+    "sltiu v0,v0,0x3c",
+    "beq v0,zero,*",
+    "lui v0,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "pickup_fade",
+   "area": "pacing",
+   "role": "Pickup: the fade-in value after its per-call decrement.",
+   "pattern": [
+    "sll a0,v0,8",
+    "lhu v1,0x0(s0)",
+    "subu a0,a0,v0",
+    "sw v0,0x124(s0)",
+    "ori v1,v1,0x400",
+    "bgez a0,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "pickup_motion",
+   "area": "pacing",
+   "role": "Entry of the pickup's spin, fall and floor check.",
+   "pattern": [
+    "addiu sp,sp,-0x20",
+    "sw s0,0x10(sp)",
+    "addu s0,a0,zero",
+    "sw ra,0x18(sp)",
+    "sw s1,0x14(sp)",
+    "lh v1,0x86(s0)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "effect_list_update",
+   "area": "pacing",
+   "role": "Entry of the walk that updates one effect list (first element).",
+   "pattern": [
+    "addiu sp,sp,-0x18",
+    "sw s0,0x10(sp)",
+    "addu s0,a0,zero",
+    "beq s0,zero,*",
+    "sw ra,0x14(sp)",
+    "lbu v0,0x33(s0)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "beam_update",
+   "area": "pacing",
+   "role": "Entry of the electric beam effect's update.",
+   "pattern": [
+    "addiu sp,sp,-0x78",
+    "sw s0,0x68(sp)",
+    "addu s0,a0,zero",
+    "sw ra,0x70(sp)",
+    "jal *",
+    "sw s1,0x6c(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "medium",
+   "usa": "matched"
+  },
+  {
+   "id": "strip_effect_step",
+   "area": "pacing",
+   "role": "Entry of the strip effect's step, called by an object outside the effect lists.",
+   "pattern": [
+    "addiu sp,sp,-0x48",
+    "sw s1,0x24(sp)",
+    "addu s1,a0,zero",
+    "sw ra,0x44(sp)",
+    "sw fp,0x40(sp)",
+    "sw s7,0x3c(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "camera_update",
+   "area": "camera",
+   "role": "Entry of the camera's main routine.",
+   "pattern": [
+    "addiu sp,sp,-0x278",
+    "sw s2,0x258(sp)",
+    "addu s2,a0,zero",
+    "sw ra,0x274(sp)",
+    "sw fp,0x270(sp)",
+    "sw s7,0x26c(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "camera_slerp",
+   "area": "camera",
+   "role": "Entry of the quaternion slerp. The camera calls it with a fixed share per pass.",
+   "pattern": [
+    "addiu sp,sp,-0x28",
+    "sw s1,0x14(sp)",
+    "addu s1,a0,zero",
+    "sw s3,0x1c(sp)",
+    "addu s3,a1,zero",
+    "sw ra,0x24(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "camera_target_ease",
+   "area": "camera",
+   "role": "Camera: the eased target point of this pass is ready.",
+   "pattern": [
+    "lw a2,0x104(s1)",
+    "lw v1,0x130(s1)",
+    "sra a2,a2,4",
+    "mult a2,v1",
+    "addiu t0,zero,0x10",
+    "lw t2,0x10(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "camera_distance_half",
+   "area": "camera",
+   "role": "Camera: the store of the distance after an ease by one half.",
+   "pattern": [
+    "sw v0,0x1d0(s2)",
+    "addu a0,s0,zero",
+    "addiu a1,sp,0x248",
+    "addiu v1,zero,0xc",
+    "jal *",
+    "sw v1,0x248(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "camera_distance_eighth",
+   "area": "camera",
+   "role": "Camera: the store of the distance after an ease by one eighth.",
+   "pattern": [
+    "sw v0,0x1d0(s2)",
+    "addu t0,v0,zero",
+    "lw a0,0x90(sp)",
+    "nop",
+    "mult a0,t0",
+    "mflo a0"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "camera_shake_decay",
+   "area": "camera",
+   "role": "Camera: the stores of the three shake amplitudes after their per-pass decay (x, y, z).",
+   "pattern": [
+    "lbu v0,*(s1)",
+    "nop",
+    "subu v0,v1,v0",
+    "sh v0,*(s1)",
+    "*",
+    "lhu v1,*(s1)"
+   ],
+   "site_offset": 12,
+   "expect_count": 3,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "camera_follow_mode",
+   "area": "camera",
+   "role": "Entry of the normal follow-camera mode (camera object): builds the view from the stored yaw and pitch. Right-stick control goes here.",
+   "pattern": [
+    "addiu sp,sp,-0xa0",
+    "sw s1,0x7c(sp)",
+    "addu s1,a0,zero",
+    "addiu a0,sp,0x40",
+    "sw s4,0x88(sp)",
+    "lui s4,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "camera_boss_mode",
+   "area": "camera",
+   "role": "Entry of the boss-lock modes: they turn the yaw toward the boss first.",
+   "pattern": [
+    "lui v0,*",
+    "lw v0,*(v0)",
+    "addiu sp,sp,-0x28",
+    "sw s2,0x20(sp)",
+    "addu s2,a0,zero",
+    "sw ra,0x24(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "camera_timed_turn",
+   "area": "camera",
+   "role": "Entry of the routine that sets the camera yaw, at once or as a timed turn.",
+   "pattern": [
+    "sll a1,a1,16",
+    "sra v1,a1,16",
+    "andi a2,a2,0xffff",
+    "lw a1,0x2a0(a0)",
+    "addiu v0,zero,0xf",
+    "beq a1,v0,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "medium",
+   "usa": "matched"
+  },
+  {
+   "id": "cutscene_camera_angle",
+   "area": "cutscene",
+   "role": "The store of the cutscene camera's view angle.",
+   "pattern": [
+    "sh v0,0xc(s0)",
+    "jal *",
+    "nop",
+    "jal *",
+    "nop",
+    "lui a0,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "pose_source",
+   "area": "poses",
+   "role": "Entry of the pose source (object): returns the matrices of an angle, keyed or stored pose.",
+   "pattern": [
+    "addiu sp,sp,-0x40",
+    "sw s5,0x2c(sp)",
+    "addu s5,a0,zero",
+    "lui v0,*",
+    "addiu v0,v0,*",
+    "addiu a0,zero,0x2a"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "pose_stored",
+   "area": "poses",
+   "role": "Pose source: the branch for models with stored matrices.",
+   "pattern": [
+    "lh v1,0x124(s5)",
+    "nop",
+    "mult v1,a1",
+    "lw a0,0x4(v0)",
+    "nop",
+    "addu a0,s1,a0"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "pose_cache_check",
+   "area": "poses",
+   "role": "Pose source: the check whether the angle pose of this frame is already built.",
+   "pattern": [
+    "lh v1,0x124(s5)",
+    "nop",
+    "bne v0,v1,*",
+    "mult s3,v1",
+    "beq a2,zero,*",
+    "addu v0,a1,zero"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "pose_built",
+   "area": "poses",
+   "role": "Pose source: the angle pose is built.",
+   "pattern": [
+    "lhu v0,0x124(s5)",
+    "lw a1,0x130(s5)",
+    "sh v0,0x138(s5)",
+    "addu v0,a1,zero",
+    "lw ra,0x3c(sp)",
+    "lw fp,0x38(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "pose_exit",
+   "area": "poses",
+   "role": "Pose source: the exit, with the pose in v0.",
+   "pattern": [
+    "lw ra,0x3c(sp)",
+    "lw fp,0x38(sp)",
+    "lw s7,0x34(sp)",
+    "lw s6,0x30(sp)",
+    "lw s5,0x2c(sp)",
+    "lw s4,0x28(sp)",
+    "lw s3,0x24(sp)",
+    "lw s2,0x20(sp)",
+    "lw s1,0x1c(sp)",
+    "lw s0,0x18(sp)",
+    "jr ra",
+    "addiu sp,sp,0x40",
+    "addiu sp,sp,-0x18",
+    "sw s0,0x10(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "pose_key_weight",
+   "area": "poses",
+   "role": "Keyed poses: the divide that gives the weight between two key poses.",
+   "pattern": [
+    "div v0,v1",
+    "mflo t2",
+    "nop",
+    "nop",
+    "mult t5,t0",
+    "mflo a0"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "character_draw_pose",
+   "area": "poses",
+   "role": "Articulated character draw: pose and position are final. The place for a blend between animations.",
+   "pattern": [
+    "lw t3,0x38(s2)",
+    "nop",
+    "lw t4,0x0(t3)",
+    "lw t5,0x4(t3)",
+    "ctc2 t4,gtec0",
+    "ctc2 t5,gtec1"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "character_draw_end",
+   "area": "poses",
+   "role": "Articulated character draw: its only exit. Put a changed shared pose back here.",
+   "pattern": [
+    "lw ra,0xdc(sp)",
+    "lw fp,0xd8(sp)",
+    "lw s7,0xd4(sp)",
+    "lw s6,0xd0(sp)",
+    "lw s5,0xcc(sp)",
+    "lw s4,0xc8(sp)",
+    "lw s3,0xc4(sp)",
+    "lw s2,0xc0(sp)",
+    "lw s1,0xbc(sp)",
+    "lw s0,0xb8(sp)",
+    "jr ra"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "character_draw_scope",
+   "area": "geometry",
+   "role": "Entry of the character draw.",
+   "pattern": [
+    "addiu sp,sp,-0xe0",
+    "sw s2,0xc0(sp)",
+    "addu s2,a0,zero",
+    "sw ra,0xdc(sp)",
+    "sw fp,0xd8(sp)",
+    "sw s7,0xd4(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "part_mesh_distance",
+   "area": "detail",
+   "role": "Character draw: the first distance compare of a body part (which mesh of the chain).",
+   "pattern": [
+    "slt v0,v0,s5",
+    "beq v0,zero,*",
+    "ori t2,zero,0xffff",
+    "lui v0,*",
+    "addiu t1,v0,*",
+    "addu a3,a0,zero"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "fog_setter",
+   "area": "draw_distance",
+   "role": "Entry of the fog setter (frames to ease, start, length).",
+   "pattern": [
+    "addu a3,a0,zero",
+    "blez a3,*",
+    "addu v0,a1,zero",
+    "lui v1,*",
+    "lw v1,*(v1)",
+    "nop"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "fog_end_read",
+   "area": "draw_distance",
+   "role": "View set-up: just after the read of the fog end, which is also the far plane.",
+   "pattern": [
+    "lui a0,*",
+    "lw a0,*(a0)",
+    "lhu v1,*(gp)",
+    "lui s1,*",
+    "lw s1,*(s1)",
+    "addiu a1,sp,0x10"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "fog_start_read_a",
+   "area": "draw_distance",
+   "role": "First of three places just after a read of the fog start.",
+   "pattern": [
+    "lhu v1,*(gp)",
+    "lhu a0,*(gp)",
+    "lhu a1,*(gp)",
+    "lhu a2,*(gp)",
+    "lw a3,*(gp)",
+    "lw t0,*(gp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "fog_start_read_b",
+   "area": "draw_distance",
+   "role": "Second place just after a read of the fog start.",
+   "pattern": [
+    "lw v1,*(gp)",
+    "lui at,0x1f80",
+    "sh zero,*(at)",
+    "lui at,0x1f80",
+    "sh v0,*(at)",
+    "sh s0,0xa(v1)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "fog_start_read_c",
+   "area": "draw_distance",
+   "role": "Third place just after a read of the fog start.",
+   "pattern": [
+    "lui at,0x1f80",
+    "sh v0,*(at)",
+    "lw ra,0x88(sp)",
+    "lw s5,0x84(sp)",
+    "lw s4,0x80(sp)",
+    "lw s3,0x7c(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "frustum_build",
+   "area": "widescreen",
+   "role": "Entry of the view set-up that builds the world frustum's planes from the view width.",
+   "pattern": [
+    "addiu sp,sp,-0x38",
+    "sw s5,0x2c(sp)",
+    "addu s5,a0,zero",
+    "sw s4,0x28(sp)",
+    "sw ra,0x30(sp)",
+    "sw s3,0x24(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "frustum_side_planes_a",
+   "area": "widescreen",
+   "role": "View set-up: the half width is in a register for the side planes (first of three).",
+   "pattern": [
+    "subu v0,v0,a0",
+    "mflo s2",
+    "sll s3,v0,11",
+    "srl v1,s3,12",
+    "mult v1,v1",
+    "mflo v1",
+    "srl a0,s2,12",
+    "nop",
+    "mult a0,a0",
+    "addiu s1,s1,0xc"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "frustum_side_planes_b",
+   "area": "widescreen",
+   "role": "The same, second place.",
+   "pattern": [
+    "subu v0,v0,a0",
+    "mflo s2",
+    "sll s3,v0,11",
+    "srl v1,s3,12",
+    "mult v1,v1",
+    "mflo v1",
+    "srl a0,s2,12",
+    "nop",
+    "mult a0,a0",
+    "mflo a0"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "frustum_side_planes_c",
+   "area": "widescreen",
+   "role": "The same, third place.",
+   "pattern": [
+    "subu v0,v0,v1",
+    "sra s3,v0,1",
+    "mult s3,s3",
+    "mflo a1",
+    "lhu s2,0xe(s4)",
+    "nop",
+    "mult s2,s2",
+    "mflo a0",
+    "jal *",
+    "addu a0,a1,a0",
+    "addu a2,v0,zero",
+    "sll v1,s2,12",
+    "divu v1,a2",
+    "mflo v1",
+    "sll v0,s3,12"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "mesh_object_fold",
+   "area": "widescreen",
+   "role": "Mesh transforms: the AND of all vertex words that drops a whole object (two of three).",
+   "pattern": [
+    "and v0,v0,t2",
+    "addiu a0,a0,0x8",
+    "addiu a1,a1,-0x1",
+    "bne a1,zero,*",
+    "addiu v1,v1,0x8",
+    "lui t0,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 2,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "mesh_object_fold_scratch",
+   "area": "widescreen",
+   "role": "The same in the transform that writes to the scratchpad.",
+   "pattern": [
+    "and v0,v0,t2",
+    "addu t2,t0,t6",
+    "addu t3,t0,t7",
+    "xor t0,t2,t3",
+    "andi t0,t0,0xffff",
+    "xor t0,t0,t3"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "mesh_polygon_fold",
+   "area": "widescreen",
+   "role": "Mesh drawer: the AND of the four vertex words that drops one polygon.",
+   "pattern": [
+    "and t7,t7,s3",
+    "bgez t7,*",
+    "and t7,t7,t4",
+    "bne t7,zero,*",
+    "nop",
+    "mfc2 t6,gte24"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "world_clip_box",
+   "area": "widescreen",
+   "role": "World vertex transforms: the view's clip box limits are in two registers (five transforms).",
+   "pattern": [
+    "lw s4,0x8(*)",
+    "srl s2,s0,16",
+    "andi s0,s0,0xffff",
+    "srl s3,s1,16",
+    "andi s1,s1,0xffff"
+   ],
+   "site_offset": 20,
+   "expect_count": 5,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "grid_split",
+   "area": "geometry",
+   "role": "Entry of the routine that cuts a large near polygon into a grid and projects each point.",
+   "pattern": [
+    "addiu sp,sp,-0x8",
+    "sw s1,0x0(sp)",
+    "sw s2,0x4(sp)",
+    "lui a0,0x1f80",
+    "sub a0,a1,a0",
+    "lui s1,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "grid_point_store",
+   "area": "widescreen",
+   "role": "Grid: the store of a point's packed screen word. The word also holds the clip bits.",
+   "pattern": [
+    "sw s0,0x0(a1)",
+    "mfc2 t9,gte22",
+    "bgez s6,*",
+    "sw t9,0x8(a1)",
+    "mvmva sf1,mx2,v0,cv3,lm1",
+    "gpf sf1,lm0"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "letterbox_bars",
+   "area": "cutscene",
+   "role": "Entry of the per-frame bar routine: sets the draw area and draws the two bars.",
+   "pattern": [
+    "lw a2,*(gp)",
+    "lui v1,*",
+    "lw v1,*(v1)",
+    "addiu sp,sp,-0x20",
+    "sw s0,0x18(sp)",
+    "lui s0,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "letterbox_bar_step",
+   "area": "cutscene",
+   "role": "The step after each bar's packet.",
+   "pattern": [
+    "addiu a3,a3,0x1",
+    "lw a1,*(gp)",
+    "lw v1,0x0(a2)",
+    "lw v0,0x3ffc(a1)",
+    "and v1,v1,t2",
+    "and v0,v0,t0"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "screen_wipe_join",
+   "area": "widescreen",
+   "role": "Screen wipe: its four quads around the shrinking box are ready.",
+   "pattern": [
+    "lui a2,*",
+    "lw a2,*(a2)",
+    "addiu t0,t0,0x1",
+    "lw a0,0x70(a2)",
+    "lw v1,0x0(a3)",
+    "lw v0,0x0(a0)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "pause_tint_face",
+   "area": "widescreen",
+   "role": "Pause tint: one face of the mirrored emblem mesh is ready.",
+   "pattern": [
+    "sw v1,0x0(t0)",
+    "lw v0,0x0(t2)",
+    "lui t0,*",
+    "lw t0,*(t0)",
+    "and v0,v0,t8",
+    "or v0,v0,a0"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "menu_box",
+   "area": "widescreen",
+   "role": "Entry of the menu box draw (x, width).",
+   "pattern": [
+    "addiu sp,sp,-0x50",
+    "sw a3,0x5c(sp)",
+    "lw a3,0x6c(sp)",
+    "lw t3,0x64(sp)",
+    "sw s4,0x38(sp)",
+    "addu s4,a0,zero"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "menu_strip",
+   "area": "widescreen",
+   "role": "Entry of the menu strip draw (x, width).",
+   "pattern": [
+    "addiu sp,sp,-0x28",
+    "sw s2,0x18(sp)",
+    "addu s2,a0,zero",
+    "lui a0,*",
+    "ori a0,a0,*",
+    "sw s0,0x10(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "exit_tint",
+   "area": "widescreen",
+   "role": "Entry of the level-end tint: reads the picture back from VRAM and recolours it row by row.",
+   "pattern": [
+    "addiu sp,sp,-0x48",
+    "addu a0,zero,zero",
+    "sw ra,0x40(sp)",
+    "sw s3,0x3c(sp)",
+    "sw s2,0x38(sp)",
+    "sw s1,0x34(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "exit_tint_copied",
+   "area": "widescreen",
+   "role": "Level-end tint: the picture was copied to the other frame buffer.",
+   "pattern": [
+    "sb zero,0x90(s0)",
+    "jal *",
+    "sb zero,0x18(s0)",
+    "jal *",
+    "addu s2,zero,zero",
+    "addiu a0,zero,0x1000"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "exit_tint_done",
+   "area": "widescreen",
+   "role": "Level-end tint: the recoloured picture is complete.",
+   "pattern": [
+    "lw a0,0x18(sp)",
+    "jal *",
+    "nop",
+    "jal *",
+    "nop",
+    "jal *"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "game_over_copied",
+   "area": "widescreen",
+   "role": "Game over: the still was copied once more.",
+   "pattern": [
+    "sb zero,0x18(s0)",
+    "jal *",
+    "sb zero,0x90(s0)",
+    "addu s1,v0,zero",
+    "beq s1,zero,*",
+    "addiu a1,zero,0x100"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "game_over_loop",
+   "area": "widescreen",
+   "role": "Game over: the loop that draws only the menu over the still.",
+   "pattern": [
+    "addu a0,s1,zero",
+    "lui s0,*",
+    "lw s0,*(s0)",
+    "jal *",
+    "nop",
+    "addiu a0,zero,0x7f"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "world_vertex_store",
+   "area": "geometry",
+   "role": "World transforms: the projected vertex was stored (three transforms).",
+   "pattern": [
+    "sra t8,t7,16",
+    "sll t7,t7,16",
+    "sra t7,t7,16",
+    "slt t0,s0,t7",
+    "slt t7,t7,s1",
+    "sll t7,t7,1"
+   ],
+   "site_offset": 0,
+   "expect_count": 3,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "face_visibility_world",
+   "area": "geometry",
+   "role": "World faces: the sign of the area is about to be tested.",
+   "pattern": [
+    "sub t4,zero,t4",
+    "addiu sp,sp,-0x4",
+    "sw s0,0x0(sp)",
+    "andi s0,t8,0x10",
+    "beq s0,zero,*",
+    "nop"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "face_visibility_mesh_a",
+   "area": "geometry",
+   "role": "Mesh faces: the first visibility branch.",
+   "pattern": [
+    "bgtz t6,*",
+    "nop",
+    "bgez t7,*",
+    "nop",
+    "j *",
+    "nop"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "face_visibility_mesh_b",
+   "area": "geometry",
+   "role": "Mesh faces: the second visibility branch.",
+   "pattern": [
+    "bltz t6,*",
+    "nop",
+    "blez t7,*",
+    "nop",
+    "sltu t9,v0,at",
+    "beq t9,zero,*"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "grid_packet_scratch",
+   "area": "geometry",
+   "role": "Grid: a finished piece's packet (four of the eight builders).",
+   "pattern": [
+    "lui s7,0x1f80",
+    "lw s1,0x84(s7)",
+    "lw s4,0x74(s7)",
+    "andi s3,s1,0x400",
+    "beq s3,zero,*",
+    "sub s3,a0,s7"
+   ],
+   "site_offset": 0,
+   "expect_count": 4,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "pad_update",
+   "area": "input",
+   "role": "Entry of the pad routine: copies the raw pad buffer, then builds the button bytes. Change the raw buffer, not the bytes.",
+   "pattern": [
+    "lw v0,*(gp)",
+    "addiu sp,sp,-0x30",
+    "sw ra,0x28(sp)",
+    "sw s5,0x24(sp)",
+    "sw s4,0x20(sp)",
+    "sw s3,0x1c(sp)"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  },
+  {
+   "id": "general_menu_update",
+   "area": "input",
+   "role": "Entry of the general menu object's update (held-direction repeat).",
+   "pattern": [
+    "addiu sp,sp,-0x18",
+    "sw s0,0x10(sp)",
+    "addu s0,a0,zero",
+    "j *",
+    "sw ra,0x14(sp)",
+    "sll v0,a0,3"
+   ],
+   "site_offset": 0,
+   "expect_count": 1,
+   "confidence": "high",
+   "usa": "matched"
+  }
+ ]
+}
