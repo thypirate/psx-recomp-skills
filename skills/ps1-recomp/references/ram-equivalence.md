@@ -144,6 +144,18 @@ then `compare`. With the savestate library (playtest-loop.md) this covers every 
   and locate the code; a debugger write on NEW only must be caught at the next checkpoint. Run BASE against itself
   too.
 
+- **Steer.** Recorded input with turns, from several states, found faults that straight runs did not show
+  (smooth-motion-replay.md, "Proof").
+
+## Prove the unit test too
+
+A plugin's unit test can pass because it checks nothing. Plant faults: change one operator, limit or address in a copy
+of the source, run the test, and expect it to fail. Do that for each rule in the file.
+
+- On one port the first test caught 17 of 33 planted faults. Rewritten with expected values worked out **by hand**, it
+  caught all 53.
+- A planted fault that no test catches is a missing test or a line that does nothing. Find out which.
+
 ## When to run it
 
 - **Every enhancement**, before the playtester sees it: module on vs off vs a build without the module, at least in

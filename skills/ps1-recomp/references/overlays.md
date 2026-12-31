@@ -113,6 +113,34 @@ text range, every overlay loaded there is classed as EXE text, fails the text gu
 - Function pointers kept in globals (`$gp`-relative tables, callbacks) make static seeds incomplete. Expect runtime
   discovery and capture it.
 
+### Modules that the game relocates
+
+Some games keep code modules in an archive, linked at base 0 with a list of places to fix, and load them into the
+heap. The AOT pipeline compiles one native copy per **placement** (methods `counted_relocated_members`,
+`indexed_relocated_members`); a placement that is not listed runs interpreted, and still works.
+
+- **Survey the placements** with the game's own list of loaded modules: poll it and name each image. Compare with the
+  disc file relocated to that base by **best match**: an image read right after its entry appears is half loaded, a
+  later one has changed data.
+- The base repeats for one route and moves between routes. Cover every level, training, demos and sub-areas, then run
+  the survey twice.
+- Check the list against the level data, which often names its modules. A named module that you never saw is a gap.
+- Declare the entries that the loader calls directly (`entry_offsets`, `entry_pointer_offsets`).
+- Hook the EXE routines that modules call, not a module address: that is right on one route only.
+
+### Settings that stop the build, or stay silent
+
+- `expected_records` counts **all** recipes, those for the BIOS too.
+- A profile with `static_output` needs `GAME_OVERLAY_STATIC_C` in the game's CMake call, or nothing links it.
+- **`runtime_patches`** (method `fixed_address_extents`) is for code that changes itself in the same way every time:
+  give address, old word, new word and reason. The compiler then makes the patched version. On one port start-up code
+  changed two instructions of the hottest GTE routine, and this one entry took 79 % of the interpreted instructions
+  on one level away (no gain in speed was measured). Leave code that gets **different** words each time to the
+  interpreter.
+- The run folder needs the matching `overlay_toolchain/` and `psxrecomp_codegen_include/` with every new exe.
+  Otherwise the log says "OVERLAY CACHE HASH MISMATCH" and all code compiled at run time is interpreted.
+- An old overlay cache can hide a missing entry. Test coverage once with an empty cache.
+
 ## Seeds that point into the arena
 
 First-pass seeds are direct-JAL targets of the boot EXE. Targets inside the zero-filled arena are calls into
@@ -180,6 +208,9 @@ Typical causes of interpreted code, and fixes:
 | **Self-modifying code** | a function in the EXE fails its text guard forever after some frame | find the writer (`wtrace` on the code word), declare the patched variant (runtime-patch / profile image of the patched bytes) so both variants compile |
 | Small runtime-written stubs (lazy linkers, trampolines) | a few interpreted dispatches per second | correct and usually negligible; a recompiler gap if it decodes past the stub into data |
 | Recompiler cannot translate an instruction | `TODO`-style markers counted by the generated-code audit | fix the recompiler; a stub with more "unsupported" instructions than it has instructions means the walk ran into data |
+| Handler set only as a pointer (timer, callback) | one EXE function, at a steady rate per frame | seed it |
+| Jump into a row of stores (unrolled clear loop) | a few neighbouring PCs in one function | seed every store of the row |
+| Switch not recognised: an instruction of the case set-up fills the delay slot of the bounds branch | some cases of one switch interpreted, the rest native | recompiler: accept that order; check the hot PCs against the known forms first |
 | BIOS kernel code | interpreted PCs in kernel RAM | usually framework scope |
 | Code copied into a zero hole of the EXE | hot interpreted PC whose disc bytes are zeros | declare the copied bytes as an image there; floor below it |
 | Handler code in a heap allocation | hot interpreted PCs in the heap, one object can dominate | runtime compile cache, proven per PC (below) |

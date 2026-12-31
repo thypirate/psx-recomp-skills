@@ -56,6 +56,7 @@ python -m venv .venv
 .venv/bin/skills-ref validate skills/ps1-recomp
 .venv/bin/skills-ref validate skills/eidetic-engine
 .venv/bin/skills-ref validate skills/team-soho-engine
+.venv/bin/skills-ref validate skills/neversoft-engine
 python -m py_compile skills/*/scripts/*.py
 python -m unittest discover -s tests   # script regression tests, synthetic inputs only
 ```

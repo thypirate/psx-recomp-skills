@@ -95,6 +95,34 @@ earlier, all from the CD drive model). So:
   savestate load on one version, so comparisons from level saves could not show the seek bug. Test drive timing from
   a cold boot.
 
+- **Seek after a pause.** A drive model that answers too fast after `Pause` let one game take the header of the wrong
+  sector when a scene was skipped: the wrong scene played and the hero stood in a dark room. A savestate made after
+  such a fault looks valid, so check this before you make a library.
+
+## Check XA sound against the disc
+
+You can prove the sound path without a console: take the port's CD input samples and find them in your own decode of
+the disc.
+
+1. Get file, channel and sectors from the drive's sector history. Do not guess them.
+2. Decode each sector by its own coding byte: a channel can change between stereo and mono.
+3. Apply the runtime's resampling rule and the game's CD volume matrix. Without the matrix nothing matches; a constant
+   ratio between both sides is the sign.
+4. Search for blocks of the capture in the result. The match must be exact.
+
+Not every sound is XA: music can come from the SPU. The fork (thypirate/psxrecomp) resampled XA in a straight line
+until PR 36; since then it uses the console's filter.
+
+## Differences of OpenBIOS
+
+A game that works with a retail BIOS can fail with OpenBIOS. Test both before a release: boot, a new game, saving, a
+race or level start.
+
+- Its `atoi` and `strtol` read letters after a number as digits. Text tables came out wrong, and one game started
+  another race. Fixed in the fork (thypirate/psxrecomp, PR 70); older OpenBIOS savestates are then refused.
+- Its pad code waits with short counted loops, which a raised CPU speed ends too early (smooth-motion-replay.md, "When
+  to open the fast mode").
+
 ## Beetle as an image oracle
 
 - **Frame-exact captures.** Keep one connection open and send each `ping` and `screenshot` as a pair in one write

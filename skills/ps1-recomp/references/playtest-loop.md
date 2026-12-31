@@ -147,6 +147,12 @@ current:
 - **Hidden entries.** Before driving menus for a save library, look for unlock bytes that gate list entries (one
   racer had a "track sets" count). Poking the unlock at the main menu reaches all content without playing through;
   the saves then carry the unlock, so say so in the library README.
+- **The game's own cheats first.** Look for a table of short codes next to texts such as "level select". Entering a
+  code is a normal route; RAM writes can leave the game in a state it never has.
+- **Enemies that only a script wakes:** call the game's own record activator from a hook (`psx_mod_call_guest`) and
+  make a savestate.
+- **A practice mode starts in play at once.** It gives a clean sample where a level start passes through movies. Look
+  at a picture with every measurement.
 - **Two-player menus** often appear only with a second pad connected: connect port 2 through the debug server before
   the main menu, and again in the verify process before loading a two-player save.
 - **One library per build flavour.** A PGXP build flavour and the 8 MB RAM mode change what a save holds: the whole
